@@ -5,15 +5,10 @@ import { DataBankView } from './DataBankView';
 import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
-import { Database, Building2, Sliders, RotateCcw, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type, MoveVertical } from 'lucide-react';
+import { Database, Building2, Sliders, RotateCcw, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
 import { TipsButton } from './TipsButton';
-import {
-  useTheme,
-  SECOND_NAV_MIN_HEIGHT,
-  SECOND_NAV_DEFAULT_HEIGHT,
-  SECOND_NAV_MAX_HEIGHT,
-} from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
 import { COLOR_THEMES, TextScaleMode } from '../types/theme';
 
 export type OptionsSubTab = 'databank' | 'divisions' | 'lineItems' | 'transfer' | 'theme';
@@ -85,28 +80,25 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
     setUseContrastAccent,
     textScale,
     setTextScale,
-    secondNavHeight,
-    setSecondNavHeight,
-    resetSecondNavHeight,
   } = useTheme();
   const activeTheme = COLOR_THEMES.find((t) => t.id === themeId) ?? COLOR_THEMES[0];
   const activeTonalHex = isDark ? activeTheme.tonalAccent.dark : activeTheme.tonalAccent.light;
 
   return (
-    <div className="w-full max-w-[1780px] mx-auto px-2 sm:px-4 py-4 space-y-6">
+    <div className="w-full space-y-6">
       {/* Options Header & Sub-Tab Bar */}
-      <div className="bg-th-surface border border-th-border rounded-xl p-6 shadow-xs transition-colors">
+      <div className="civic-card p-5 sm:p-6 transition-colors">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-th-border">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="p-3 bg-th-primary text-th-primary-fg border border-th-border-strong rounded-xl shrink-0">
+            <div className="p-3 bg-th-primary text-th-primary-fg rounded-xl shrink-0">
               <Settings className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-                <span>System Options &amp; Administrative Tools</span>
-                <TipsButton>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
+                <span>Data, Offices &amp; Display</span>
+                <TipsButton heading="Settings & Management">
                   <p>
-                    Manage the financial data bank, schools division offices, chart of accounts, data transfers, and appearance themes.
+                    Choose a section below to look up figures in the Data Bank, manage Schools Division Offices, customize the Accounts List, transfer data across years/offices, or adjust text size and Dark Mode.
                   </p>
                 </TipsButton>
               </h2>
@@ -117,10 +109,10 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             <button
               type="button"
               onClick={() => setIsResetBenchmarkModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover rounded-lg transition-colors whitespace-nowrap border border-th-border-strong cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover rounded-xl transition-colors whitespace-nowrap border border-th-border-strong cursor-pointer"
             >
               <RotateCcw className="w-4 h-4 text-th-muted" />
-              <span>Reload PDF Benchmark Data</span>
+              <span>Restore Official Baseline Data</span>
             </button>
           </div>
         </div>
@@ -130,66 +122,66 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('databank')}
-            className={`px-4 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs border ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'databank'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <Database className="w-4 h-4" />
-            <span>1. Data Bank</span>
+            <span>1. Data Bank &amp; Lookup</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSubTab('divisions')}
-            className={`px-4 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs border ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'divisions'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <Building2 className="w-4 h-4" />
-            <span>2. Divisions ({divisions.length})</span>
+            <span>2. Offices ({divisions.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSubTab('lineItems')}
-            className={`px-4 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs border ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'lineItems'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <Sliders className="w-4 h-4" />
-            <span>3. Line Items ({lineItems.length})</span>
+            <span>3. Accounts List ({lineItems.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSubTab('transfer')}
-            className={`px-4 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs border ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'transfer'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <ArrowLeftRight className="w-4 h-4" />
-            <span>4. Transfer / Reassign Data</span>
+            <span>4. Move or Copy Office Data</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSubTab('theme')}
-            className={`px-4 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs border ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'theme'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <Palette className="w-4 h-4" />
-            <span>5. Themes &amp; Display</span>
+            <span>5. Display, Theme &amp; Text Size</span>
           </button>
         </div>
       </div>
@@ -240,60 +232,128 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
         )}
 
         {subTab === 'theme' && (
-          <div className="bg-th-surface border border-th-border rounded-xl p-6 sm:p-8 shadow-xs space-y-6 transition-colors">
+          <div className="civic-card p-5 sm:p-7 space-y-6 transition-colors">
             <div>
-              <h3 className="text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-                <Palette className="w-5 h-5 text-th-muted shrink-0" />
-                <span>Themes, Text Size &amp; Display Mode</span>
-                <TipsButton>
+              <h3 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
+                <Palette className="w-5 h-5 text-th-accent-text shrink-0" />
+                <span>Display Mode, Text Size &amp; Color Theme</span>
+                <TipsButton heading="Display & Accessibility">
                   <p>
-                    Adjust screen text size for comfortable reading, select a calm color theme, or switch between Light and Dark mode.
+                    All display changes save automatically and apply right away across every screen.
+                  </p>
+                  <p>
+                    Use Dark Mode to reduce glare in dim rooms, or choose Large / Extra Large text size for effortless reading.
                   </p>
                 </TipsButton>
               </h3>
             </div>
 
+            {/* Light / Dark / System Mode Selection (Top for Immediate Discovery) */}
+            <div className="p-5 bg-th-subtle/60 border border-th-border rounded-2xl space-y-3.5">
+              <div className="flex items-center gap-2">
+                <h4 className="text-base sm:text-lg font-bold text-th-text">
+                  1. Screen Brightness (Light or Dark Mode)
+                </h4>
+                <TipsButton heading="Screen Brightness">
+                  <p>
+                    Dark Mode reduces screen glare in dim rooms; Light Mode matches printed paper sheets; Match Device follows your computer setting.
+                  </p>
+                </TipsButton>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => setMode('light')}
+                  className={`p-4 min-h-[60px] rounded-xl border text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
+                    mode === 'light'
+                      ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
+                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Sun className={`w-5 h-5 ${mode === 'light' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
+                    <span>Light Mode</span>
+                  </div>
+                  {mode === 'light' && <Check className="w-5 h-5 text-th-primary-fg" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMode('dark')}
+                  className={`p-4 min-h-[60px] rounded-xl border text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
+                    mode === 'dark'
+                      ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
+                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Moon className={`w-5 h-5 ${mode === 'dark' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
+                    <span>Dark Mode</span>
+                  </div>
+                  {mode === 'dark' && <Check className="w-5 h-5 text-th-primary-fg" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMode('system')}
+                  className={`p-4 min-h-[60px] rounded-xl border text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
+                    mode === 'system'
+                      ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
+                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Sparkles className={`w-5 h-5 ${mode === 'system' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
+                    <span>Match Device</span>
+                  </div>
+                  {mode === 'system' && <Check className="w-5 h-5 text-th-primary-fg" />}
+                </button>
+              </div>
+            </div>
+
             {/* Text Size & Readability Comfort */}
-            <div className="p-6 bg-th-subtle border-2 border-th-border-strong rounded-xl space-y-4">
+            <div className="p-5 bg-th-subtle/60 border border-th-border rounded-2xl space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h4 className="text-base sm:text-lg font-bold text-th-text flex items-center gap-2 flex-wrap">
-                    <Type className="w-5 h-5 text-th-muted shrink-0" />
-                    <span>Screen Text Size &amp; Readability</span>
-                    <TipsButton>
-                      <p>Make labels, numbers, and buttons larger across the whole application.</p>
+                    <Type className="w-5 h-5 text-th-accent-text shrink-0" />
+                    <span>2. Screen Text Size &amp; Readability</span>
+                    <TipsButton heading="Text Size">
+                      <p>
+                        Choose a larger size to make labels, amounts, and buttons easier to read on your monitor.
+                      </p>
                     </TipsButton>
                   </h4>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
                 {(
                   [
                     {
                       id: 'xs',
-                      title: 'Extra Small (XS)',
-                      desc: 'Ultra-compact view to fit maximum data (12.5px base)',
+                      title: 'Extra Small',
+                      desc: 'Fits maximum rows on small monitors',
                     },
                     {
                       id: 'small',
                       title: 'Small',
-                      desc: 'Compact layout for wide tables (14px base)',
+                      desc: 'Compact layout for wide tables',
                     },
                     {
                       id: 'standard',
                       title: 'Normal',
-                      desc: 'Standard balanced size (16px base)',
+                      desc: 'Standard balanced size',
                     },
                     {
                       id: 'large',
                       title: 'Large (Recommended)',
-                      desc: 'Easier on the eyes for daily work',
+                      desc: 'Comfortable everyday reading',
                     },
                     {
                       id: 'xlarge',
                       title: 'Extra Large',
-                      desc: 'Maximum print size for comfortable reading',
+                      desc: 'Biggest print for effortless reading',
                     },
                   ] as { id: TextScaleMode; title: string; desc: string }[]
                 ).map((option) => {
@@ -303,9 +363,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                       key={option.id}
                       type="button"
                       onClick={() => setTextScale(option.id)}
-                      className={`p-4 min-h-[76px] rounded-xl border-2 text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                      className={`p-4 min-h-[76px] rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
                         selected
-                          ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-sm'
+                          ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
                           : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
                       }`}
                     >
@@ -319,72 +379,6 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                     </button>
                   );
                 })}
-              </div>
-            </div>
-
-            {/* Second Navigation Bar Height */}
-            <div className="p-6 bg-th-subtle border-2 border-th-border-strong rounded-xl space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <h4 className="text-base sm:text-lg font-bold text-th-text flex items-center gap-2 flex-wrap">
-                    <MoveVertical className="w-5 h-5 text-th-muted shrink-0" />
-                    <span>Office &amp; Year Bar Height</span>
-                    <TipsButton>
-                      <p>
-                        Adjust the height of the frozen second navigation bar (you can also drag its bottom border directly).
-                      </p>
-                    </TipsButton>
-                  </h4>
-                </div>
-                <span className="font-mono text-sm font-bold text-th-text bg-th-surface px-3 py-1.5 rounded-lg border border-th-border-strong tabular-nums">
-                  {secondNavHeight}px
-                </span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                <input
-                  type="range"
-                  min={SECOND_NAV_MIN_HEIGHT}
-                  max={SECOND_NAV_MAX_HEIGHT}
-                  step={2}
-                  value={secondNavHeight}
-                  onChange={(e) => setSecondNavHeight(Number(e.target.value))}
-                  aria-label="Office and Fiscal Year Bar Height"
-                  className="flex-1 accent-th-accent cursor-pointer h-2 rounded-lg"
-                />
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {[
-                    { label: 'Compact (46px)', value: 46 },
-                    { label: 'Standard (64px)', value: SECOND_NAV_DEFAULT_HEIGHT },
-                    { label: 'Tall (88px)', value: 88 },
-                  ].map((preset) => {
-                    const active = secondNavHeight === preset.value;
-                    return (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => setSecondNavHeight(preset.value)}
-                        className={`px-3.5 py-2 rounded-xl text-sm font-bold border-2 transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-xs'
-                            : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                  {secondNavHeight !== SECOND_NAV_DEFAULT_HEIGHT && (
-                    <button
-                      type="button"
-                      onClick={resetSecondNavHeight}
-                      className="px-3 py-2 rounded-xl text-sm font-bold text-th-muted hover:text-th-text bg-th-surface border border-th-border hover:border-th-border-strong cursor-pointer"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
               </div>
             </div>
 
@@ -405,9 +399,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                     key={preset.id}
                     type="button"
                     onClick={() => setThemeId(preset.id)}
-                    className={`p-4 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                    className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                       isSelected
-                        ? 'bg-th-surface border-th-primary dark:border-th-border-strong ring-2 ring-th-border-strong shadow-sm'
+                        ? 'bg-th-surface border-th-accent ring-2 ring-th-accent/35 shadow-sm'
                         : 'bg-th-surface border-th-border hover:border-th-border-strong'
                     }`}
                   >
@@ -421,7 +415,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                         </p>
                       </div>
                       {isSelected && (
-                        <span className="w-6 h-6 rounded-full bg-th-primary text-th-primary-fg flex items-center justify-center shrink-0 border border-th-border-strong">
+                        <span className="w-6 h-6 rounded-full bg-th-accent text-th-accent-fg flex items-center justify-center shrink-0">
                           <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                         </span>
                       )}
@@ -460,13 +454,13 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               return (
                 <div className="space-y-5">
                   {/* Recommended Themes */}
-                  <div className="p-6 bg-th-subtle border-2 border-th-border-strong rounded-xl space-y-4">
+                  <div className="p-5 bg-th-subtle/60 border border-th-border rounded-2xl space-y-4">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2.5">
                         <h4 className="text-base font-bold text-th-text">
                           Recommended Themes
                         </h4>
-                        <span className="px-2.5 py-0.5 rounded-md bg-th-primary text-th-primary-fg text-xs font-bold border border-th-border-strong">
+                        <span className="px-2.5 py-0.5 rounded-md bg-th-primary text-th-primary-fg text-xs font-bold">
                           {recommendedThemes.length} Presets
                         </span>
                       </div>
@@ -500,12 +494,12 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             })()}
 
             {/* Accent Color Mode Selection */}
-            <div className="p-6 bg-th-subtle border border-th-border rounded-xl space-y-4">
+            <div className="p-5 bg-th-subtle/60 border border-th-border rounded-2xl space-y-4">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
                   <h4 className="text-base font-bold text-th-text flex items-center gap-2 flex-wrap">
                     <span>Accent Color Style</span>
-                    <TipsButton>
+                    <TipsButton heading="Accent Color Style">
                       <p>
                         Choose whether primary action buttons and focus indicators use the theme&apos;s contrasting 3rd color or a tonal shade of its 1st primary color.
                       </p>
@@ -521,9 +515,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setUseContrastAccent(true)}
-                  className={`p-4 rounded-xl border-2 text-left flex items-center justify-between gap-4 transition-all cursor-pointer ${
+                  className={`p-4 rounded-xl border text-left flex items-center justify-between gap-4 transition-all cursor-pointer ${
                     useContrastAccent
-                      ? 'bg-th-surface text-th-text border-th-primary dark:border-th-border-strong ring-2 ring-th-border-strong shadow-sm'
+                      ? 'bg-th-surface text-th-text border-th-accent ring-2 ring-th-accent/35 shadow-sm'
                       : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
                   }`}
                 >
@@ -542,7 +536,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                     </div>
                   </div>
                   {useContrastAccent && (
-                    <span className="w-6 h-6 rounded-full bg-th-primary text-th-primary-fg flex items-center justify-center shrink-0 border border-th-border-strong">
+                    <span className="w-6 h-6 rounded-full bg-th-accent text-th-accent-fg flex items-center justify-center shrink-0">
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     </span>
                   )}
@@ -551,9 +545,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setUseContrastAccent(false)}
-                  className={`p-4 rounded-xl border-2 text-left flex items-center justify-between gap-4 transition-all cursor-pointer ${
+                  className={`p-4 rounded-xl border text-left flex items-center justify-between gap-4 transition-all cursor-pointer ${
                     !useContrastAccent
-                      ? 'bg-th-surface text-th-text border-th-primary dark:border-th-border-strong ring-2 ring-th-border-strong shadow-sm'
+                      ? 'bg-th-surface text-th-text border-th-accent ring-2 ring-th-accent/35 shadow-sm'
                       : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
                   }`}
                 >
@@ -572,7 +566,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                     </div>
                   </div>
                   {!useContrastAccent && (
-                    <span className="w-6 h-6 rounded-full bg-th-primary text-th-primary-fg flex items-center justify-center shrink-0 border border-th-border-strong">
+                    <span className="w-6 h-6 rounded-full bg-th-accent text-th-accent-fg flex items-center justify-center shrink-0">
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     </span>
                   )}
@@ -580,61 +574,6 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               </div>
             </div>
 
-            {/* Light / Dark / System Mode Selection */}
-            <div className="p-6 bg-th-subtle border border-th-border rounded-xl space-y-4">
-              <h4 className="text-base font-bold text-th-text">
-                Display Mode
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setMode('light')}
-                  className={`p-4 rounded-xl border-2 text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
-                    mode === 'light'
-                      ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-sm'
-                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Sun className={`w-5 h-5 ${mode === 'light' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
-                    <span>Light Mode</span>
-                  </div>
-                  {mode === 'light' && <Check className="w-5 h-5 text-th-primary-fg" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMode('dark')}
-                  className={`p-4 rounded-xl border-2 text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
-                    mode === 'dark'
-                      ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-sm'
-                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Moon className={`w-5 h-5 ${mode === 'dark' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
-                    <span>Dark Mode</span>
-                  </div>
-                  {mode === 'dark' && <Check className="w-5 h-5 text-th-primary-fg" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMode('system')}
-                  className={`p-4 rounded-xl border-2 text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
-                    mode === 'system'
-                      ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-sm'
-                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Sparkles className={`w-5 h-5 ${mode === 'system' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
-                    <span>System Default</span>
-                  </div>
-                  {mode === 'system' && <Check className="w-5 h-5 text-th-primary-fg" />}
-                </button>
-              </div>
-            </div>
           </div>
         )}
       </div>

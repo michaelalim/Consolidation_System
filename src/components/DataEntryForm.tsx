@@ -28,7 +28,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Lock,
   FileSpreadsheet,
   Zap,
   ArrowDown,
@@ -41,12 +40,17 @@ import {
   PanelRight, // [live_edit]
 } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
-import { FinancialStatementSidebar, FinancialStatementType } from './FinancialStatementSidebar';
+import { FinancialStatementType } from './FinancialStatementSidebar';
 import { BudgetComparisonEntryTable } from './BudgetComparisonEntryTable';
-import { ExcelPositionImportModal } from './ExcelPositionImportModal';
+import { ExcelPositionImportModal, MultiStatementSaveItem } from './ExcelPositionImportModal';
 import { TipsButton } from './TipsButton';
 import { calculateCashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
+import {
+  loadBudgetComparisonNotes,
+  saveBudgetComparisonNotes,
+} from '../utils/budgetComparisonCalculations';
+import { STATEMENT_DISPLAY_NAMES } from '../utils/excelImportPosition';
 import {
   buildLiveEditOverlay,
   LiveEditStatementPanel,
@@ -54,52 +58,6 @@ import {
 } from '../live_edit'; // [live_edit]
 
 export type { FinancialStatementType };
-
-interface FinancialStatementOption {
-  id: FinancialStatementType;
-  title: string;
-  subtitle: string;
-  isLocked: boolean;
-  lockNotice: string;
-}
-
-const FINANCIAL_STATEMENTS: FinancialStatementOption[] = [
-  {
-    id: 'position',
-    title: 'Statement of Financial Position',
-    subtitle: 'All Funds Balance Sheet (DepEd RO VI Benchmark)',
-    isLocked: false,
-    lockNotice: '',
-  },
-  {
-    id: 'performance',
-    title: 'Statement of Financial Performance',
-    subtitle: 'Income Statement / Revenue & Expenses',
-    isLocked: false,
-    lockNotice: 'Statement of Financial Performance is locked for now pending upcoming instructions.',
-  },
-  {
-    id: 'cash_flows',
-    title: 'Statement of Cash Flows',
-    subtitle: 'Operating, Investing & Financing Activities',
-    isLocked: false,
-    lockNotice: '',
-  },
-  {
-    id: 'net_assets',
-    title: 'Statement of Changes in Net Assets/Equity',
-    subtitle: 'Accumulated Surplus/Deficit & Equity Reserves',
-    isLocked: false,
-    lockNotice: '',
-  },
-  {
-    id: 'budget_comparison',
-    title: 'Statement of Comparison of Budget and Actual Amounts',
-    subtitle: 'Receipts & Payments: Original, Final, Actual & Difference',
-    isLocked: false,
-    lockNotice: '',
-  },
-];
 
 interface StatementEncodingMeta {
   topPlaceholder: string;
@@ -202,7 +160,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   const selectedStatement = controlledStatement ?? internalStatement;
   const setSelectedStatement = onSelectStatement ?? setInternalStatement;
   const batchKey = `${selectedYear}::${selectedDivisionId}::${selectedStatement}`;
-  const [lockedStatementModal, setLockedStatementModal] = useState<{ title: string; message: string } | null>(null);
   
   // Default: Remove balances that are zero balance as requested!
   const [showZeroBalancesInLedger, setShowZeroBalancesInLedger] = useState(false);
@@ -274,6 +231,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   const topAmountInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadFeedback, setUploadFeedback] = useState<{ message: string; isError?: boolean } | null>(null);
+  const [budgetImportRefreshKey, setBudgetImportRefreshKey] = useState(0);
   const [positionImportModal, setPositionImportModal] = useState<{
     isOpen: boolean;
     workbook: XLSX.WorkBook | null;
@@ -1014,47 +972,78 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[1780px] mx-auto px-2 sm:px-4 py-2">
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        <FinancialStatementSidebar
-          selectedStatement={selectedStatement}
-          onSelectStatement={setSelectedStatement}
-          onLockedClick={(title, message) => setLockedStatementModal({ title, message })}
+    <div className="w-full space-y-5">
+      <div className="w-full space-y-6">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          onChange={handleFileUpload}
+          className="hidden"
         />
-        <div className="flex-1 min-w-0 w-full space-y-6">
       {selectedStatement === 'budget_comparison' ? (
-        <BudgetComparisonEntryTable
-          key={`${selectedYear}::${selectedDivisionId}`}
-          divisionId={selectedDivisionId}
-          divisionName={currentDivision?.name || ''}
-          selectedYear={selectedYear}
-          dataStore={dataStore}
-          onSaveBatchAmounts={(yr, divId, entries) => onSaveBatchAmounts(yr, divId, entries)}
-          onDeleteAmount={onDeleteAmount}
-          onNavigateToViewFS={onNavigateToViewFS}
-          savedDraft={budgetDraftsByKey?.[`${selectedYear}::${selectedDivisionId}`]}
-          onDraftStateChange={onBudgetDraftChange}
-        />
+        <div className="space-y-4">
+          {uploadFeedback && (
+            <div
+              className={`px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 border ${
+                uploadFeedback.isError
+                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800'
+                  : 'bg-th-subtle text-th-text border-th-border-strong'
+              }`}
+            >
+              {uploadFeedback.isError ? (
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-th-text" />
+              )}
+              <span>{uploadFeedback.message}</span>
+            </div>
+          )}
+          {saveSuccessMsg && (
+            <div className="p-4 bg-th-subtle text-th-text border border-th-border-strong rounded-xl text-base font-bold flex items-center gap-2.5 animate-in fade-in shadow-xs">
+              <CheckCircle2 className="w-5 h-5 text-th-accent-text shrink-0" />
+              <span>{saveSuccessMsg}</span>
+            </div>
+          )}
+          <BudgetComparisonEntryTable
+            key={`${selectedYear}::${selectedDivisionId}::${budgetImportRefreshKey}`}
+            divisionId={selectedDivisionId}
+            divisionName={currentDivision?.name || ''}
+            selectedYear={selectedYear}
+            dataStore={dataStore}
+            onSaveBatchAmounts={(yr, divId, entries) => onSaveBatchAmounts(yr, divId, entries)}
+            onDeleteAmount={onDeleteAmount}
+            onNavigateToViewFS={onNavigateToViewFS}
+            onUploadExcelClick={() => fileInputRef.current?.click()}
+            savedDraft={budgetDraftsByKey?.[`${selectedYear}::${selectedDivisionId}`]}
+            onDraftStateChange={onBudgetDraftChange}
+          />
+        </div>
       ) : (
       /* [live_edit] Side-by-side wrapper around Data Entry column + LiveEditStatementPanel */
       <div className="flex flex-col xl:flex-row gap-5 items-start">
       <div className="@container flex-1 min-w-0 w-full space-y-6">
-      {/* Batch Multiple Entries Form */}
-      <div className="bg-th-surface border-2 border-th-border rounded-2xl p-4 sm:p-6 shadow-xs transition-colors">
-        {/* Header with Title and Presets */}
+      {/* Batch & Quick Data Entry Card */}
+      <div className="civic-card p-5 sm:p-6 transition-colors">
+        {/* Header with Plain-English Title and Actions */}
         <div className="flex flex-col @3xl:flex-row @3xl:items-center justify-between pb-4 border-b border-th-border gap-4 mb-5">
           <div className="min-w-0 flex-1">
-            <h3 className="text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-              <Layers className="w-5 h-5 text-th-muted shrink-0" />
-              <span>Batch Data Entry</span>
+            <h3 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
+              <Layers className="w-5 h-5 text-th-accent-text shrink-0" />
+              <span>1. Quick Add &amp; Batch Entry</span>
               {validStagedCount > 0 && (
-                <span className="text-xs font-bold text-th-text bg-th-subtle px-2.5 py-0.5 rounded-lg border border-th-border-strong whitespace-nowrap">
+                <span className="text-xs font-bold text-th-accent-text bg-th-accent-soft px-2.5 py-0.5 rounded-lg whitespace-nowrap">
                   {validStagedCount} ready to save
                 </span>
               )}
-              <TipsButton>
+              <TipsButton heading="Quick Add & Batch Tips">
                 <p>
-                  Select or type any line item from the official list. Missing hyphens and spaces are automatically matched (for example, typing{' '}
+                  Add figures one by one below or upload an Excel file, then click{' '}
+                  <strong className="text-th-text font-bold">&quot;Save All Entries&quot;</strong>{' '}
+                  to record them.
+                </p>
+                <p className="pt-2 border-t border-th-border">
+                  Select or type any account from the official list. Missing hyphens and spaces are matched automatically (for example, typing{' '}
                   <strong className="text-th-text font-bold">
                     &quot;{activeEncodingMeta.batchExampleTyped}&quot;
                   </strong>{' '}
@@ -1064,13 +1053,8 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                   </strong>
                   ).
                 </p>
-                <p className="pt-2 border-t border-th-border">
-                  Select or type the official line item, enter the monetary balance, then click{' '}
-                  <strong className="text-th-text font-bold">&quot;Add to Batch&quot;</strong>{' '}
-                  or press <strong className="text-th-text font-bold">Enter</strong>.
-                </p>
                 <div className="pt-2 border-t border-th-border space-y-1">
-                  <div className="font-bold text-th-text">Fast Entry Keyboard Shortcuts:</div>
+                  <div className="font-bold text-th-text">Fast Keyboard Shortcuts:</div>
                   <ul className="list-disc pl-4 space-y-0.5">
                     <li>Use ↑ and ↓ arrow keys to highlight an option</li>
                     <li>Press Tab or Enter to select &amp; enter amount</li>
@@ -1085,26 +1069,19 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[40px] text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover px-3.5 py-2 rounded-xl border-2 border-th-excel-border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+              className="min-h-[42px] text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover px-4 py-2 rounded-xl border border-th-excel-border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
               title="Upload any financial statement Excel (.xlsx, .xls) file with Year headers (e.g. 2025, 2024) and line items before amounts"
             >
               <Upload className="w-4 h-4 shrink-0" />
-              <span>Upload Excel</span>
+              <span>Upload Excel File</span>
             </button>
             <button
               type="button"
               onClick={handleAddStagedRow}
-              className="min-h-[40px] text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border-2 border-th-border-strong px-3.5 py-2 rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[42px] text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong px-3.5 py-2 rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4 text-th-muted shrink-0" />
               <span>Add 1 Row</span>
@@ -1112,7 +1089,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <button
               type="button"
               onClick={handleAdd5StagedRows}
-              className="min-h-[40px] text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border-2 border-th-border-strong px-3.5 py-2 rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[42px] text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong px-3.5 py-2 rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4 text-th-muted shrink-0" />
               <span>Add 5 Rows</span>
@@ -1121,22 +1098,22 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <button
               type="button"
               onClick={() => setIsLiveEditOpen((prev) => !prev)}
-              className={`min-h-[40px] text-sm font-bold px-3.5 py-2 rounded-xl border-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[42px] text-sm font-bold px-3.5 py-2 rounded-xl border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 isLiveEditOpen
                   ? 'bg-th-accent text-th-accent-fg border-th-accent'
                   : 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
               }`}
-              title="Toggle Live Financial Statement side preview"
+              title="Open or hide a live report preview beside your entries"
             >
               <PanelRight className="w-4 h-4 shrink-0" />
-              <span>Live FS</span>
+              <span>Live Statement Preview</span>
             </button>
           </div>
         </div>
 
         {uploadFeedback && (
           <div
-            className={`mb-4 px-4 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2 border ${
+            className={`mb-4 px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 border ${
               uploadFeedback.isError
                 ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800'
                 : 'bg-th-subtle text-th-text border-th-border-strong'
@@ -1152,17 +1129,17 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         )}
 
         {/* PRIMARY DATA ENTRY & ENCODING STATION */}
-        <div className="mb-7 p-4 sm:p-6 bg-th-subtle border-2 border-th-border-strong rounded-2xl shadow-sm transition-all">
-          <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-2.5 mb-4 pb-3 border-b border-th-border">
+        <div className="mb-5 p-4 sm:p-5 bg-th-subtle/65 border border-th-border rounded-2xl transition-all">
+          <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-2 mb-3.5 pb-3 border-b border-th-border">
             <div className="flex items-center gap-2.5 min-w-0">
-              <PenTool className="w-5 h-5 text-th-muted shrink-0" />
-              <h3 className="text-lg sm:text-xl font-extrabold text-th-text">
-                Enter Line Item &amp; Balance Here
-              </h3>
+              <PenTool className="w-5 h-5 text-th-accent-text shrink-0" />
+              <h4 className="text-base sm:text-lg font-bold text-th-text">
+                Quick Add an Account
+              </h4>
             </div>
-            <div className="flex items-center gap-2 text-sm font-bold text-th-text shrink-0">
-              <Calendar className="w-4 h-4 text-th-muted shrink-0" />
-              <span className="whitespace-nowrap">Operating Year: FY {selectedYear}</span>
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-th-muted shrink-0">
+              <Calendar className="w-4 h-4 shrink-0" />
+              <span className="whitespace-nowrap">FY {selectedYear}</span>
             </div>
           </div>
 
@@ -1221,7 +1198,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                       }
                     }}
                     placeholder="0.00"
-                    className="w-full h-[52px] pl-9 pr-4 py-2.5 text-base sm:text-lg font-mono font-bold tabular-nums text-right bg-th-input border-2 border-th-border-strong rounded-xl text-th-text focus:outline-hidden focus:border-th-accent focus:ring-4 focus:ring-th-accent/20 shadow-xs"
+                    className="w-full h-[52px] pl-9 pr-4 py-2.5 text-base sm:text-lg font-mono font-bold tabular-nums text-right bg-th-input border border-th-border-strong rounded-xl text-th-text focus:outline-hidden focus:border-th-accent focus:ring-3 focus:ring-th-accent/20 shadow-xs"
                   />
                 </div>
               </div>
@@ -1231,7 +1208,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                 <button
                   type="submit"
                   disabled={!topSelectedItemId && !topRawText.trim()}
-                  className="w-full @xl:w-auto h-[52px] py-2.5 px-5 text-sm sm:text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-md transition-all flex items-center justify-center gap-2 border-2 border-th-accent whitespace-nowrap cursor-pointer"
+                  className="w-full @xl:w-auto h-[52px] py-2.5 px-5 text-sm sm:text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
                 >
                   <Plus className="w-5 h-5 stroke-[2.5] shrink-0" />
                   <span>Add to Batch</span>
@@ -1348,9 +1325,31 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             }
           }}
         >
+          {stagedEntries.length === 0 ? (
+            <div className="px-4 py-3 rounded-xl bg-th-subtle/60 border border-th-border flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-sm font-semibold text-th-muted min-w-0">
+                <Layers className="w-4 h-4 text-th-accent-text shrink-0" />
+                <span>No pending entries in batch yet — add above or upload Excel.</span>
+                <TipsButton heading="About the Pending Batch List">
+                  <p>
+                    Accounts added via <strong className="text-th-text">Quick Add</strong> or <strong className="text-th-text">Upload Excel File</strong> appear here for final review before saving to the official ledger.
+                  </p>
+                </TipsButton>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddStagedRow}
+                className="min-h-[38px] px-3.5 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Blank Row</span>
+              </button>
+            </div>
+          ) : (
+            <>
           {/* If there are invalid/unrecognized items highlighted in red, display clear notice */}
           {invalidStagedCount > 0 && (
-            <div className="mb-4 px-4 sm:px-5 py-3.5 bg-red-50 dark:bg-red-950/60 border-2 border-red-300 dark:border-red-800 rounded-xl flex flex-wrap items-center justify-between gap-3 text-sm sm:text-base animate-in fade-in">
+            <div className="mb-4 px-4 sm:px-5 py-3.5 bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 rounded-xl flex flex-wrap items-center justify-between gap-3 text-sm sm:text-base animate-in fade-in">
               <div className="flex items-center gap-3 text-red-950 dark:text-red-100 min-w-0">
                 <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />
                 <span>
@@ -1364,27 +1363,27 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           )}
 
           {/* Live Batch Tape Summary & Running Total Bar */}
-          <div className="mb-4 px-4 sm:px-5 py-3.5 bg-th-subtle border border-th-border-strong rounded-xl flex flex-wrap items-center justify-between gap-3 text-base shadow-2xs">
+          <div className="mb-4 px-4 sm:px-5 py-3 bg-th-subtle/80 border border-th-border rounded-xl flex flex-wrap items-center justify-between gap-3 text-base">
             <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
               <div className="flex items-center gap-2 font-bold text-th-text">
                 <Calculator className="w-5 h-5 text-th-muted" />
-                <span>Batch Tape Summary:</span>
+                <span>Batch Summary:</span>
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-th-muted font-semibold">Rows:</span>
-                <span className="font-bold font-mono text-th-text bg-th-surface px-2.5 py-0.5 rounded-md border border-th-border-strong">
+                <span className="font-bold font-mono text-th-text bg-th-surface px-2.5 py-0.5 rounded-md border border-th-border">
                   {stagedEntries.length}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-th-muted font-semibold">Ready to Save:</span>
-                <span className="font-bold font-mono text-th-text bg-th-surface px-2.5 py-0.5 rounded-md border border-th-border-strong">
+                <span className="font-bold font-mono text-th-text bg-th-surface px-2.5 py-0.5 rounded-md border border-th-border">
                   {validStagedCount}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-sm flex-wrap">
-                <span className="text-th-text font-bold">Total Batch Balance:</span>
-                <span className="font-extrabold font-mono text-base sm:text-lg text-th-text bg-th-surface px-3 py-1 rounded-lg border-2 border-th-border-strong shadow-2xs">
+                <span className="text-th-text font-bold">Total:</span>
+                <span className="font-extrabold font-mono text-base sm:text-lg text-th-text bg-th-surface px-3 py-1 rounded-lg border border-th-border-strong">
                   ₱ {formatAccounting(stagedBatchTotal)}
                 </span>
               </div>
@@ -1404,43 +1403,20 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             </div>
           </div>
 
-          <div className="border-2 border-th-border rounded-xl mb-5 shadow-xs overflow-visible bg-th-surface">
-            <div className="bg-th-table-head px-4 py-2.5 border-b-2 border-th-border rounded-t-xl flex @lg:hidden items-center justify-between text-xs font-bold text-th-table-head-fg uppercase tracking-wider">
+          <div className="border border-th-border-strong rounded-xl mb-5 shadow-xs overflow-visible bg-th-surface">
+            <div className="bg-th-table-head px-4 py-2.5 border-b border-th-border rounded-t-xl flex @lg:hidden items-center justify-between text-xs font-bold text-th-table-head-fg uppercase tracking-wider">
               <span>Staged Entries</span>
               <span>Line Item &amp; Balance</span>
             </div>
-            <div className="bg-th-table-head px-5 py-3.5 border-b-2 border-th-border rounded-t-xl hidden @lg:grid @lg:grid-cols-12 gap-3 text-xs sm:text-sm font-bold text-th-table-head-fg uppercase tracking-wider">
+            <div className="bg-th-table-head px-5 py-3.5 border-b border-th-border rounded-t-xl hidden @lg:grid @lg:grid-cols-12 gap-3 text-xs sm:text-sm font-bold text-th-table-head-fg uppercase tracking-wider">
               <div className="col-span-1 text-center">#</div>
               <div className="col-span-6 @2xl:col-span-7">Line Item (Type to Search)</div>
               <div className="col-span-4 @2xl:col-span-3 text-right">Amount (₱ Balance)</div>
               <div className="col-span-1" aria-hidden="true" />
             </div>
 
-            <div className="divide-y-2 divide-th-border overflow-visible rounded-b-xl">
-              {stagedEntries.length === 0 ? (
-                <div className="py-12 px-6 text-center bg-th-surface rounded-b-xl">
-                  <div className="w-14 h-14 rounded-2xl bg-th-subtle border-2 border-th-border-strong flex items-center justify-center mx-auto mb-3.5 text-th-text">
-                    <Layers className="w-7 h-7" />
-                  </div>
-                  <h4 className="text-lg font-bold text-th-text">
-                    No Line Items in Batch Table (0 Items)
-                  </h4>
-                  <p className="text-sm sm:text-base text-th-muted max-w-lg mx-auto mt-2 mb-6 leading-relaxed">
-                    Use the <strong className="text-th-text font-bold">Data Encoding Station</strong> above to quickly enter an account and amount, or click below to add a blank row directly to this table.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-3.5">
-                    <button
-                      type="button"
-                      onClick={handleAddStagedRow}
-                      className="px-5 py-3 text-base font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-xl shadow-xs transition-colors inline-flex items-center gap-2 cursor-pointer"
-                    >
-                      <Plus className="w-5 h-5" />
-                      <span>Add 1 Blank Row to Table</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                stagedEntries.map((row, idx) => {
+            <div className="divide-y divide-th-border overflow-visible rounded-b-xl">
+              {stagedEntries.map((row, idx) => {
                   const isThisRowDropdownOpen = activeDropdownRowId === row.id;
                   // Line items dropdown opens on top so it is never cut off and choices are easy to see
                   const preferredPlacement = 'top';
@@ -1634,7 +1610,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                     </div>
                   </div>
                 );
-              }))}
+              })}
             </div>
           </div>
 
@@ -1644,7 +1620,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               <button
                 type="button"
                 onClick={handleAddStagedRow}
-                className="px-4 sm:px-5 py-2.5 min-h-[44px] text-sm sm:text-base font-bold text-th-text bg-th-subtle border-2 border-th-border-strong hover:bg-th-subtle-hover rounded-xl transition-colors inline-flex items-center gap-2 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 sm:px-5 py-2.5 min-h-[44px] text-sm sm:text-base font-bold text-th-text bg-th-subtle border border-th-border-strong hover:bg-th-subtle-hover rounded-xl transition-colors inline-flex items-center gap-2 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-5 h-5 text-th-muted shrink-0" />
                 <span>Add Row</span>
@@ -1670,7 +1646,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               <button
                 type="submit"
                 disabled={validStagedCount === 0 && invalidStagedCount === 0}
-                className="w-full @sm:w-auto px-5 sm:px-7 py-3 min-h-[48px] text-sm sm:text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-md transition-all flex items-center justify-center gap-2.5 border-2 border-th-accent text-center cursor-pointer"
+                className="w-full @sm:w-auto px-5 sm:px-7 py-3 min-h-[48px] text-sm sm:text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-md transition-all flex items-center justify-center gap-2.5 text-center cursor-pointer"
               >
                 <Check className="w-5 h-5 shrink-0" />
                 <span>
@@ -1679,9 +1655,11 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               </button>
             </div>
           </div>
+            </>
+          )}
 
           {saveSuccessMsg && (
-            <div className="mt-4 p-4 bg-th-subtle text-th-text border-2 border-th-border-strong rounded-xl text-base font-bold flex items-center gap-2.5 animate-in fade-in shadow-xs">
+            <div className="mt-4 p-4 bg-th-subtle text-th-text border border-th-border-strong rounded-xl text-base font-bold flex items-center gap-2.5 animate-in fade-in shadow-xs">
               <CheckCircle2 className="w-5 h-5 text-th-accent-text shrink-0" />
               <span>{saveSuccessMsg}</span>
             </div>
@@ -1689,20 +1667,20 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         </form>
       </div>
 
-      {/* 4. Encoded Items for this Division & Fiscal Year (Zero balances removed by default) */}
-      <div className="bg-th-surface border-2 border-th-border rounded-2xl shadow-sm overflow-hidden transition-colors">
-        <div className="px-4 sm:px-6 py-5 border-b-2 border-th-border bg-th-subtle space-y-4">
+      {/* 2. Saved Balances for this Office & Fiscal Year */}
+      <div className="civic-card overflow-hidden transition-colors">
+        <div className="px-5 sm:px-6 py-5 border-b border-th-border bg-th-subtle/50 space-y-4">
           {/* Row 1: Title on Left, Primary Report Navigation CTA on Right */}
           <div className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3">
             <div className="min-w-0">
-              <h4 className="text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-                <FileText className="w-5 h-5 text-th-muted shrink-0" />
-                <span>Recorded Balances: {currentDivision?.name} (FY {selectedYear})</span>
-                <TipsButton>
+              <h4 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
+                <FileText className="w-5 h-5 text-th-accent-text shrink-0" />
+                <span>2. Saved Balances: {currentDivision?.name} (FY {selectedYear})</span>
+                <TipsButton heading="Saved Balances Ledger">
                   <p>
                     {showZeroBalancesInLedger
                       ? 'Currently showing all accounts including zero balances. Click "Hide Zero Balances" to hide empty lines.'
-                      : 'Zero-balance items are hidden by default. Line items appear automatically here as amounts are saved.'}
+                      : 'Zero-balance accounts are hidden automatically so this list stays clean and easy to read. Click "Show All Accounts" to inspect every account.'}
                   </p>
                 </TipsButton>
               </h4>
@@ -1711,7 +1689,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <button
               type="button"
               onClick={onNavigateToViewFS}
-              className="self-start @2xl:self-auto inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-xl transition-colors border-2 border-th-primary dark:border-th-border-strong text-left cursor-pointer shadow-xs"
+              className="self-start @2xl:self-auto inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-xl transition-colors text-left cursor-pointer shadow-xs"
             >
               <span>
                 {selectedStatement === 'performance'
@@ -1732,7 +1710,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               <button
                 type="button"
                 onClick={() => setShowZeroBalancesInLedger(!showZeroBalancesInLedger)}
-                className="px-4 py-2 min-h-[40px] text-sm font-bold text-th-text bg-th-surface border-2 border-th-border-strong rounded-xl hover:bg-th-subtle-hover transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
+                className="px-4 py-2 min-h-[40px] text-sm font-bold text-th-text bg-th-surface border border-th-border-strong rounded-xl hover:bg-th-subtle-hover transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {showZeroBalancesInLedger ? (
                   <EyeOff className="w-4 h-4 text-th-muted shrink-0" />
@@ -1748,9 +1726,9 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                   setIsSelectMultipleMode((prev) => !prev);
                   setSelectedRecordedIds([]);
                 }}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-bold rounded-xl border-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-bold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isSelectMultipleMode
-                    ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
+                    ? 'bg-th-primary text-th-primary-fg border-th-primary'
                     : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
                 }`}
               >
@@ -1777,7 +1755,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                   setDeletedHistory((prev) => prev.slice(0, -1));
                 }}
                 disabled={deletedHistory.length === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-bold rounded-xl border-2 border-th-border-strong bg-th-surface text-th-text hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-bold rounded-xl border border-th-border-strong bg-th-surface text-th-text hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title={deletedHistory.length > 0 ? 'Undo last delete' : 'Nothing to undo'}
               >
                 <RotateCcw className="w-4 h-4 shrink-0" />
@@ -1788,7 +1766,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <button
               type="button"
               onClick={() => setIsDeleteAllConfirmOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] text-sm font-bold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 border-2 border-red-200 dark:border-red-800 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] text-sm font-bold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Delete all records and reset all balances to zero for this division and year"
             >
               <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
@@ -2110,37 +2088,37 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         )}
 
         {/* Ledger Search Filter */}
-        <div className="px-4 sm:px-6 py-4 bg-th-subtle border-b-2 border-th-border flex flex-col @lg:flex-row items-stretch @lg:items-center gap-3">
+        <div className="px-4 sm:px-6 py-3.5 bg-th-subtle/50 border-b border-th-border flex flex-col @lg:flex-row items-stretch @lg:items-center gap-3">
           <input
             type="text"
             value={ledgerSearch}
             onChange={(e) => setLedgerSearch(e.target.value)}
             placeholder="Search within recorded accounts..."
-            className="flex-1 min-w-0 px-4 py-3 text-base bg-th-input border-2 border-th-border-strong rounded-xl text-th-text font-medium placeholder:text-th-muted focus:outline-hidden focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 shadow-xs"
+            className="flex-1 min-w-0 px-4 py-2.5 text-base bg-th-input border border-th-border-strong rounded-xl text-th-text font-medium placeholder:text-th-muted focus:outline-hidden focus:border-th-accent focus:ring-2 focus:ring-th-accent/20"
           />
-          <span className="self-start @lg:self-auto text-sm font-bold text-th-text whitespace-nowrap bg-th-surface px-3.5 py-2.5 rounded-xl border border-th-border-strong">
+          <span className="self-start @lg:self-auto text-sm font-bold text-th-text whitespace-nowrap bg-th-surface px-3.5 py-2 rounded-xl border border-th-border">
             {ledgerAccountsList.length} {showZeroBalancesInLedger ? 'accounts listed' : 'recorded items'}
           </span>
         </div>
 
         {/* Ledger Table or Empty State */}
         {ledgerAccountsList.length === 0 ? (
-          <div className="py-16 px-6 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-th-subtle border-2 border-th-border-strong flex items-center justify-center mx-auto mb-4 text-th-text">
-              <FileText className="w-8 h-8" />
+          <div className="py-12 px-6 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-th-subtle border border-th-border flex items-center justify-center mx-auto mb-3 text-th-muted">
+              <FileText className="w-6 h-6" />
             </div>
-            <h5 className="text-lg font-bold text-th-text">
+            <h5 className="text-base sm:text-lg font-bold text-th-text">
               No balances recorded yet for {currentDivision?.name} (FY {selectedYear})
             </h5>
-            <p className="text-sm sm:text-base text-th-muted max-w-xl mx-auto mt-2 leading-relaxed font-medium">
-              Zero balance items are removed by default. Enter line items and amounts in the batch entry form above and click &quot;Save All Entries to Database&quot;—they will automatically appear here as amounts are added.
+            <p className="text-sm text-th-muted mt-1">
+              Encode or upload amounts above, or show empty accounts to edit directly.
             </p>
             <button
               type="button"
               onClick={() => setShowZeroBalancesInLedger(true)}
-              className="mt-6 inline-flex items-center gap-2 px-5 py-3 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border-2 border-th-border-strong rounded-xl transition-colors cursor-pointer shadow-xs"
+              className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong rounded-xl transition-colors cursor-pointer"
             >
-              <Eye className="w-5 h-5" />
+              <Eye className="w-4 h-4" />
               <span>Show All Accounts (Include Zeroes)</span>
             </button>
           </div>
@@ -2549,18 +2527,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         onCancel={() => setIsDiscardConfirmOpen(false)}
       />
 
-      {/* Notice Modal for Locked Statements */}
-      <ConfirmModal
-        isOpen={lockedStatementModal !== null}
-        title={lockedStatementModal?.title || 'Financial Statement Locked'}
-        message={lockedStatementModal?.message || ''}
-        confirmLabel="Understood"
-        cancelLabel="Close"
-        variant="primary"
-        onConfirm={() => setLockedStatementModal(null)}
-        onCancel={() => setLockedStatementModal(null)}
-      />
-
       {/* Prompt Modal: Option to save all except the line items that are highlighted red / erroneous */}
       {erroneousModalState.isOpen && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
@@ -2715,7 +2681,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         onCancel={() => setPendingConfirmJan1_2024(null)}
       />
 
-      {/* Smart Financial Statement Excel/CSV Preview & Mapping Modal */}
+      {/* Smart Multi-Sheet Financial Statement Excel/CSV Preview & Mapping Modal */}
       <ExcelPositionImportModal
         isOpen={positionImportModal.isOpen}
         statementType={selectedStatement}
@@ -2726,10 +2692,14 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         selectedYear={selectedYear}
         dataStore={dataStore}
         encodableItems={excelImportEncodableItems}
+        allLineItems={lineItems}
         onClose={() =>
           setPositionImportModal({ isOpen: false, workbook: null, fileName: '' })
         }
-        onStageToBatch={(targetYear, entries) => {
+        onStageToBatch={(targetYear, entries, targetStatement) => {
+          const effectiveStmt: FinancialStatementType =
+            (targetStatement as FinancialStatementType | undefined) || selectedStatement;
+          const targetBatchKey = `${selectedYear}::${selectedDivisionId}::${effectiveStmt}`;
           const importedEntries: StagedEntry[] = entries.map((entry, idx) => ({
             id: `import-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
             lineItemId: entry.lineItemId,
@@ -2737,23 +2707,37 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             amount: entry.amount,
             aggregationRecord: entry.aggregationRecord,
           }));
-          setStagedEntries((prev) => {
-            const nonBlankPrev = prev.filter((r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim());
-            return [...nonBlankPrev, ...importedEntries];
+          setStagedBatchesMap((prevMap) => {
+            const currRows = prevMap[targetBatchKey] ?? [];
+            const nonBlankPrev = currRows.filter(
+              (r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim()
+            );
+            const nextRows = [...nonBlankPrev, ...importedEntries];
+            if (nextRows.length === 0) return prevMap;
+            return {
+              ...prevMap,
+              [targetBatchKey]: nextRows,
+            };
           });
+          if (effectiveStmt !== selectedStatement) {
+            setSelectedStatement(effectiveStmt);
+          }
           const matchedCount = importedEntries.filter((e) => Boolean(e.lineItemId)).length;
           const unmatchedCount = importedEntries.length - matchedCount;
+          const stmtLabel = STATEMENT_DISPLAY_NAMES[effectiveStmt] || effectiveStmt;
           const yearNote =
             targetYear !== selectedYear
               ? ` (Note: extracted from FY ${targetYear} column — active workspace is FY ${selectedYear})`
               : '';
           setUploadFeedback({
-            message: `Loaded ${importedEntries.length} row${importedEntries.length === 1 ? '' : 's'} into Batch Table (${matchedCount} matched, ${unmatchedCount} need review)${yearNote}.`,
+            message: `Loaded ${importedEntries.length} row${importedEntries.length === 1 ? '' : 's'} into ${stmtLabel} Batch Table (${matchedCount} matched, ${unmatchedCount} need review)${yearNote}.`,
             isError: false,
           });
           setTimeout(() => setUploadFeedback(null), 8000);
         }}
-        onSaveYearsDirectly={(savesByYear, unmatchedToStage) => {
+        onSaveYearsDirectly={(savesByYear, unmatchedToStage, targetStatement) => {
+          const effectiveStmt: FinancialStatementType =
+            (targetStatement as FinancialStatementType | undefined) || selectedStatement;
           let totalSaved = 0;
           const yearSummaries: string[] = [];
           savesByYear.forEach(({ year, entries, aggregationRecords }) => {
@@ -2764,16 +2748,23 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             }
           });
 
-          if (unmatchedToStage && unmatchedToStage.length > 0) {
+          if (unmatchedToStage && unmatchedToStage.length > 0 && effectiveStmt !== 'budget_comparison') {
+            const targetBatchKey = `${selectedYear}::${selectedDivisionId}::${effectiveStmt}`;
             const stagedUnmatched: StagedEntry[] = unmatchedToStage.map((entry, idx) => ({
               id: `import-unmatched-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
               lineItemId: '',
               rawText: entry.rawText,
               amount: entry.amount,
             }));
-            setStagedEntries((prev) => {
-              const nonBlankPrev = prev.filter((r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim());
-              return [...nonBlankPrev, ...stagedUnmatched];
+            setStagedBatchesMap((prevMap) => {
+              const currRows = prevMap[targetBatchKey] ?? [];
+              const nonBlankPrev = currRows.filter(
+                (r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim()
+              );
+              return {
+                ...prevMap,
+                [targetBatchKey]: [...nonBlankPrev, ...stagedUnmatched],
+              };
             });
           }
 
@@ -2783,13 +2774,93 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                 ? ` ${unmatchedToStage.length} unmatched item(s) loaded into Batch Table for manual selection.`
                 : '';
             setSaveSuccessMsg(
-              `Imported & saved for ${currentDivision?.name}: ${yearSummaries.join(', ')}.${extraUnmatched}`
+              `Imported & saved ${STATEMENT_DISPLAY_NAMES[effectiveStmt]} for ${currentDivision?.name}: ${yearSummaries.join(', ')}.${extraUnmatched}`
             );
             setTimeout(() => setSaveSuccessMsg(null), 6000);
           }
         }}
+        onSaveMultiStatementWorkbook={(items: MultiStatementSaveItem[], unmatchedByStatement) => {
+          let totalSaved = 0;
+          const statementSummaries = new Map<string, string[]>();
+          let touchedBudgetComparison = false;
+
+          items.forEach((item) => {
+            if (item.entries.length > 0) {
+              onSaveBatchAmounts(
+                item.year,
+                selectedDivisionId,
+                item.entries,
+                item.aggregationRecords
+              );
+              totalSaved += item.entries.length;
+              const stmtName = STATEMENT_DISPLAY_NAMES[item.statementType];
+              const list = statementSummaries.get(stmtName) || [];
+              list.push(`FY ${item.year}: ${item.entries.length}`);
+              statementSummaries.set(stmtName, list);
+            }
+
+            if (item.statementType === 'budget_comparison') {
+              touchedBudgetComparison = true;
+              if (item.budgetNotes && Object.keys(item.budgetNotes).length > 0) {
+                const existingNotes = loadBudgetComparisonNotes(item.year, selectedDivisionId);
+                saveBudgetComparisonNotes(item.year, selectedDivisionId, {
+                  ...existingNotes,
+                  ...item.budgetNotes,
+                });
+              }
+              onBudgetDraftChange?.(`${item.year}::${selectedDivisionId}`, null);
+            }
+          });
+
+          if (touchedBudgetComparison) {
+            setBudgetImportRefreshKey((prev) => prev + 1);
+          }
+
+          let totalUnmatched = 0;
+          if (unmatchedByStatement) {
+            setStagedBatchesMap((prevMap) => {
+              let nextMap = prevMap;
+              (Object.keys(unmatchedByStatement) as FinancialStatementType[]).forEach((stmt) => {
+                if (stmt === 'budget_comparison') return;
+                const list = unmatchedByStatement[stmt];
+                if (!list || list.length === 0) return;
+                totalUnmatched += list.length;
+                const targetBatchKey = `${selectedYear}::${selectedDivisionId}::${stmt}`;
+                const currRows = nextMap[targetBatchKey] ?? [];
+                const nonBlankPrev = currRows.filter(
+                  (r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim()
+                );
+                const stagedUnmatched: StagedEntry[] = list.map((entry, idx) => ({
+                  id: `import-unmatched-${Date.now()}-${stmt}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+                  lineItemId: '',
+                  rawText: entry.rawText,
+                  amount: entry.amount,
+                }));
+                nextMap = {
+                  ...nextMap,
+                  [targetBatchKey]: [...nonBlankPrev, ...stagedUnmatched],
+                };
+              });
+              return nextMap;
+            });
+          }
+
+          if (totalSaved > 0 || touchedBudgetComparison) {
+            const parts: string[] = [];
+            statementSummaries.forEach((yrList, stmtName) => {
+              parts.push(`${stmtName} (${yrList.join(', ')})`);
+            });
+            const extraUnmatched =
+              totalUnmatched > 0
+                ? ` ${totalUnmatched} unmatched item(s) staged into their respective Batch Tables for review.`
+                : '';
+            setSaveSuccessMsg(
+              `Imported & saved for ${currentDivision?.name}: ${parts.join(' · ')}.${extraUnmatched}`
+            );
+            setTimeout(() => setSaveSuccessMsg(null), 8000);
+          }
+        }}
       />
-        </div>
       </div>
     </div>
   );

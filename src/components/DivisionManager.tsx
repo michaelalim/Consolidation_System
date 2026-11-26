@@ -51,11 +51,11 @@ export const DivisionManager: React.FC<DivisionManagerProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[1780px] mx-auto px-2 sm:px-4 py-4 space-y-6">
+    <div className="w-full space-y-6">
       <div className="mb-2">
         <h2 className="text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
           <span>Schools Division Offices &amp; Regional Management</span>
-          <TipsButton>
+          <TipsButton heading="Offices Management">
             <p>
               Manage reporting divisions for Region VI Western Visayas. Confirmation is required before adding or deleting any division.
             </p>
@@ -64,7 +64,7 @@ export const DivisionManager: React.FC<DivisionManagerProps> = ({
       </div>
 
       {/* Add Division Card */}
-      <div className="bg-th-surface border border-th-border rounded-xl p-6 shadow-xs transition-colors">
+      <div className="civic-card p-6 transition-colors">
         <h3 className="text-lg font-bold text-th-text mb-4 flex items-center gap-2">
           <Building2 className="w-5 h-5 text-th-muted" />
           Add New Division
@@ -89,7 +89,7 @@ export const DivisionManager: React.FC<DivisionManagerProps> = ({
       </div>
 
       {/* Existing Divisions List */}
-      <div className="bg-th-surface border border-th-border rounded-xl overflow-hidden shadow-xs transition-colors">
+      <div className="civic-card overflow-hidden transition-colors">
         <div className="px-4 sm:px-6 py-4 border-b border-th-border bg-th-subtle flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-base font-bold text-th-text">Registered Divisions</span>

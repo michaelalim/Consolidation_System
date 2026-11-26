@@ -26,6 +26,7 @@ import {
   ArrowLeft,
   Printer,
   Download,
+  Upload,
 } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
 import { TipsButton } from './TipsButton';
@@ -44,6 +45,7 @@ interface BudgetComparisonEntryTableProps {
   onNavigateToViewFS: () => void;
   savedDraft?: BudgetComparisonDraft;
   onDraftStateChange?: (draftKey: string, draft: BudgetComparisonDraft | null) => void;
+  onUploadExcelClick?: () => void;
 }
 
 type CellDraft = {
@@ -146,6 +148,7 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
   onNavigateToViewFS,
   savedDraft,
   onDraftStateChange,
+  onUploadExcelClick,
 }) => {
   const draftKey = `${selectedYear}::${divisionId}`;
   const savedDraftRef = useRef(savedDraft);
@@ -721,6 +724,18 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {onUploadExcelClick && (
+              <button
+                type="button"
+                onClick={onUploadExcelClick}
+                className="min-h-[42px] px-4 py-2 text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover rounded-xl border border-th-excel-border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                title="Upload a single-sheet or multi-sheet Excel workbook (.xlsx, .xls, .csv)"
+              >
+                <Upload className="w-4 h-4 shrink-0" />
+                <span>Upload Excel File</span>
+              </button>
+            )}
+
             {isDirty && (
               <button
                 type="button"

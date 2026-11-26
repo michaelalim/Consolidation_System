@@ -1,6 +1,7 @@
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type ColorThemeId =
+  | 'civic-ledger'
   | 'midnight-magenta'
   | 'oxford-coral'
   | 'forest-violet'
@@ -37,6 +38,21 @@ export interface ColorThemeDefinition {
 }
 
 export const COLOR_THEMES: ColorThemeDefinition[] = [
+  {
+    id: 'civic-ledger',
+    name: 'Civic Ledger (Default)',
+    description: 'High-contrast institutional navy, warm alabaster paper, and clear sapphire blue.',
+    recommended: true,
+    colors: {
+      primary: '#0F2744',
+      light: '#F5F7FA',
+      accent: '#1D4ED8',
+    },
+    tonalAccent: {
+      light: '#1B3B66',
+      dark: '#60A5FA',
+    },
+  },
   {
     id: 'midnight-magenta',
     name: 'Midnight Magenta',

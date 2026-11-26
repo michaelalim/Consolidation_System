@@ -3,7 +3,8 @@ import { LineItemDefinition, SubsectionType } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { Plus, Trash2, Search, SlidersHorizontal, RotateCcw, Pencil, X, Check } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
-import { FinancialStatementSidebar, FinancialStatementType } from './FinancialStatementSidebar';
+import { FinancialStatementType } from './FinancialStatementSidebar';
+import { StatementSwitcherBar } from './StatementSwitcherBar';
 import { TipsButton } from './TipsButton';
 
 interface LineItemManagerProps {
@@ -459,13 +460,12 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[1780px] mx-auto px-2 sm:px-4 py-4">
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        <FinancialStatementSidebar
-          selectedStatement={selectedStatement}
-          onSelectStatement={handleSelectStatement}
-        />
-        <div className="@container flex-1 min-w-0 w-full space-y-6">
+    <div className="w-full space-y-5">
+      <StatementSwitcherBar
+        selectedStatement={selectedStatement}
+        onSelectStatement={handleSelectStatement}
+      />
+      <div className="@container w-full space-y-6">
       <div className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-4">
         <div className="min-w-0">
           <h2 className="text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
@@ -488,10 +488,10 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
 
       {/* Add Line Item Form Card (or fixed-structure notice for fixed statements) */}
       {selectedStatement === 'net_assets' ? (
-        <div className="bg-th-surface border border-th-border rounded-xl p-5 shadow-xs transition-colors">
+        <div className="civic-card p-5 transition-colors">
           <h3 className="text-base font-bold text-th-text flex items-center gap-2 flex-wrap">
             <span>Fixed Canonical Structure — Statement of Changes in Net Assets/Equity</span>
-            <TipsButton>
+            <TipsButton heading="Net Assets Structure">
               <p>
                 This statement uses only the standard Government Equity line items (Balance at January 1, Changes in Accounting Policy, Prior period errors, Other Adjustments, Restated Balance, Surplus/(Deficit) for the Period, Adjustment of net revenue recognized directly in net assets/equity, Others, and Balance at December 31). Itemized breakdowns in uploaded Excel files are automatically summed into their parent line item. You may still assign or edit UACS codes below.
               </p>
@@ -499,10 +499,10 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
           </h3>
         </div>
       ) : selectedStatement === 'budget_comparison' ? (
-        <div className="bg-th-surface border border-th-border rounded-xl p-5 shadow-xs transition-colors">
+        <div className="civic-card p-5 transition-colors">
           <h3 className="text-base font-bold text-th-text flex items-center gap-2 flex-wrap">
             <span>Fixed Canonical Structure — Statement of Comparison of Budget and Actual Amounts</span>
-            <TipsButton>
+            <TipsButton heading="Budget Comparison Structure">
               <p>
                 This statement uses the standard Receipts (Tax Revenue, Service and Business Income, Assistance and Subsidy, Shares, Grants and Donations, Gains, Others) and Payments (Personnel Services, Maintenance and Other Operating Expenses, Capital Outlays, Financial Expenses, Others) line items. Totals, Differences (Final Budget less Actual), and Net Receipts/Payment are computed automatically. You may assign or edit UACS codes below.
               </p>
@@ -510,7 +510,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
           </h3>
         </div>
       ) : (
-      <div className="bg-th-surface border border-th-border rounded-xl p-6 shadow-xs transition-colors">
+      <div className="civic-card p-6 transition-colors">
         <h3 className="text-lg font-bold text-th-text mb-4 flex items-center gap-2">
           <Plus className="w-5 h-5 text-th-muted" />
           Add Custom Line Item
@@ -693,7 +693,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-th-surface border border-th-border rounded-xl p-4 shadow-xs flex flex-col @2xl:flex-row items-stretch @2xl:items-center gap-3">
+      <div className="civic-card p-4 flex flex-col @2xl:flex-row items-stretch @2xl:items-center gap-3">
         <div className="relative flex-1 min-w-0 w-full">
           <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -736,7 +736,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       </div>
 
       {/* Items List Table */}
-      <div className="bg-th-surface border border-th-border rounded-xl overflow-hidden shadow-xs">
+      <div className="civic-card overflow-hidden">
         <div className="px-4 sm:px-6 py-3.5 border-b border-th-border bg-th-table-head flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-th-table-head-fg uppercase tracking-wider">
           <span>Account Title / Line Item &amp; UACS</span>
           <span>Classification &amp; Actions</span>
@@ -1170,7 +1170,6 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
           </div>
         </div>
       )}
-        </div>
       </div>
     </div>
   );

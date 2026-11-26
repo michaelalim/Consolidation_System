@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   BudgetComparisonDraft,
   Division,
@@ -25,8 +25,12 @@ import {
 } from './data/defaultLineItems';
 import { BENCHMARK_FINANCIAL_DATA } from './data/benchmarkData';
 import { buildCrossStatementAuditReport } from './utils/auditChecks';
-import { YEAR_RANGE, getComparativeYear, getDefaultFiscalYear } from './utils/yearUtils';
-import { Navbar, ActiveTab } from './components/Navbar';
+import { YEAR_RANGE, getDefaultFiscalYear } from './utils/yearUtils';
+import { ActiveTab } from './components/Navbar';
+import { SidebarNav } from './components/SidebarNav';
+import { TopContextBar } from './components/TopContextBar';
+import { StatementSwitcherBar } from './components/StatementSwitcherBar';
+import { WorkspaceOverviewStrip } from './components/WorkspaceOverviewStrip';
 import { AccountingAuditDrawer } from './components/AccountingAuditDrawer';
 import { FinancialStatementType } from './components/FinancialStatementSidebar';
 import { DataEntryForm } from './components/DataEntryForm';
@@ -35,12 +39,7 @@ import { ConsolidatedFSView } from './components/ConsolidatedFSView';
 import { ConsolidatedMatrixView } from './components/ConsolidatedMatrixView';
 import { OptionsView, OptionsSubTab } from './components/OptionsView';
 import { ConfirmModal } from './components/ConfirmModal';
-import {
-  useTheme,
-  SECOND_NAV_MIN_HEIGHT,
-  SECOND_NAV_MAX_HEIGHT,
-} from './context/ThemeContext';
-import { X, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { X, CheckCircle2 } from 'lucide-react';
 
 const LOCAL_STORAGE_KEY_DATA = 'deped_ro6_fs_data_v1';
 const LOCAL_STORAGE_KEY_DIVISIONS = 'deped_ro6_divisions_v1';
@@ -76,6 +75,7 @@ export default function App() {
   });
   const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isAuditPinned, setIsAuditPinned] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [optionsSubTab, setOptionsSubTab] = useState<OptionsSubTab>('databank');
 
   const handleNavigateToOptions = (subTab: OptionsSubTab = 'lineItems') => {
@@ -717,255 +717,82 @@ export default function App() {
 
   const isBalanced = auditReport.allPassed;
 
-  const currentDivisionIndex = divisions.findIndex((d) => d.id === selectedDivisionId);
-  const hasPrevDivision = currentDivisionIndex > 0;
-  const hasNextDivision = currentDivisionIndex >= 0 && currentDivisionIndex < divisions.length - 1;
-
-  const { secondNavHeight, setSecondNavHeight, resetSecondNavHeight } = useTheme();
-  const [isResizingSecondNav, setIsResizingSecondNav] = useState(false);
-  const secondNavRef = useRef<HTMLDivElement>(null);
-
-  const handleStartResizeSecondNav = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const startY = e.clientY;
-    const startHeight =
-      secondNavRef.current?.getBoundingClientRect().height || secondNavHeight;
-    setIsResizingSecondNav(true);
-
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      const deltaY = moveEvent.clientY - startY;
-      setSecondNavHeight(startHeight + deltaY);
-    };
-
-    const handlePointerUp = () => {
-      setIsResizingSecondNav(false);
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-    };
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
-  };
-
-  const isSecondNavCompact = secondNavHeight <= 54;
-  const navControlHeightClass = isSecondNavCompact ? 'min-h-[34px] py-1' : 'min-h-[42px] py-2';
-  const navIconButtonClass = isSecondNavCompact ? 'min-w-[34px] min-h-[34px]' : 'min-w-[42px] min-h-[42px]';
-
   return (
-    <div className="min-h-screen bg-th-canvas text-th-text flex flex-col antialiased transition-colors overflow-x-clip">
-      {/* Unified Sticky Dual Navigation Bars (Main Navbar + Contextual Institutional Ribbon) */}
-      <div className="sticky top-0 z-40 no-print shadow-md">
-        <Navbar
+    <div className="min-h-screen bg-th-canvas text-th-text flex antialiased transition-colors overflow-x-clip">
+      {/* Persistent Left Rail Navigation (Desktop) & Slide-Over Drawer (Mobile/Tablet) */}
+      <SidebarNav
+        activeTab={activeTab}
+        onTabChange={(tab) => setActiveTab(tab)}
+        isMobileOpen={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
+        isBalanced={isBalanced}
+        failedChecksCount={auditReport.failedChecksCount}
+        passedChecksCount={auditReport.passedEvaluations}
+        totalChecksCount={auditReport.totalApplicableEvaluations}
+        onOpenAudit={() => setIsAuditOpen(true)}
+      />
+
+      {/* Right Column: Top Context Bar + Main Workspace + Audit Drawer + Footer */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <TopContextBar
           activeTab={activeTab}
-          onTabChange={(tab) => setActiveTab(tab)}
+          divisions={divisions}
+          selectedDivisionId={selectedDivisionId}
+          onSelectDivision={setSelectedDivisionId}
+          selectedYear={selectedYear}
+          onSelectYear={setSelectedYear}
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
           onPrint={() => window.print()}
           isAuditOpen={isAuditOpen}
           onToggleAudit={() => setIsAuditOpen((prev) => !prev)}
           isBalanced={isBalanced}
           failedChecksCount={auditReport.failedChecksCount}
+          passedChecksCount={auditReport.passedEvaluations}
+          totalChecksCount={auditReport.totalApplicableEvaluations}
         />
 
-        {/* Contextual Institutional Ribbon (Frozen + Vertically Adjustable Height) */}
-        <div
-          ref={secondNavRef}
-          style={{ minHeight: `${secondNavHeight}px` }}
-          className={`relative group bg-th-surface border-b border-th-border text-sm sm:text-base text-th-muted px-3 sm:px-6 lg:px-8 flex items-center transition-colors ${
-            isSecondNavCompact ? 'py-1.5' : 'py-2.5'
-          }`}
-        >
-          <div className="max-w-[1780px] w-full mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
-            <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap min-w-0 max-w-full">
-              <div className="inline-flex items-center gap-2 flex-wrap min-w-0 max-w-full">
-                <span className="font-bold text-th-muted">Office:</span>
-                {activeTab === 'consolidated' || activeTab === 'matrix' ? (
-                  <span
-                    className={`font-bold text-th-text bg-th-subtle px-3.5 rounded-xl border border-th-border flex items-center min-w-0 max-w-full ${navControlHeightClass}`}
-                  >
-                    <span className="truncate">{currentEntityName}</span>
-                  </span>
-                ) : (
-                  <div className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (hasPrevDivision) {
-                          setSelectedDivisionId(divisions[currentDivisionIndex - 1].id);
-                        }
-                      }}
-                      disabled={!hasPrevDivision}
-                      className={`${navIconButtonClass} flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border-2 border-th-border-strong text-th-text transition-colors cursor-pointer shrink-0`}
-                      title="Previous Division"
-                      aria-label="Previous Division"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <select
-                      value={selectedDivisionId}
-                      onChange={(e) => setSelectedDivisionId(e.target.value)}
-                      aria-label="Reporting Office / Schools Division"
-                      className={`${navControlHeightClass} min-w-0 max-w-[55vw] sm:max-w-none font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover px-3 rounded-xl border-2 border-th-border-strong focus:outline-hidden focus:ring-2 focus:ring-th-accent focus:border-th-accent cursor-pointer transition-colors`}
-                    >
-                      {divisions.map((div) => (
-                        <option key={div.id} value={div.id}>
-                          {div.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (hasNextDivision) {
-                          setSelectedDivisionId(divisions[currentDivisionIndex + 1].id);
-                        }
-                      }}
-                      disabled={!hasNextDivision}
-                      className={`${navIconButtonClass} flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border-2 border-th-border-strong text-th-text transition-colors cursor-pointer shrink-0`}
-                      title="Next Division"
-                      aria-label="Next Division"
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  </div>
-                )}
+        {/* Transfer Notification Banner */}
+        {transferToastMessage && (
+          <div className="bg-th-subtle border-b border-th-border-strong px-4 sm:px-6 lg:px-8 py-3 transition-colors no-print">
+            <div className="max-w-[1680px] mx-auto flex items-center justify-between gap-3 text-sm font-bold text-th-text">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                <span>{transferToastMessage}</span>
               </div>
-
-              <span className="hidden sm:inline text-th-muted" aria-hidden="true">·</span>
-
-              <div className="inline-flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-th-muted">Fiscal Year:</span>
-                <div className="inline-flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const prevYr = String(Number(selectedYear) - 1);
-                      if (YEAR_RANGE.includes(prevYr)) setSelectedYear(prevYr);
-                    }}
-                    disabled={!YEAR_RANGE.includes(String(Number(selectedYear) - 1))}
-                    className={`${navIconButtonClass} flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border-2 border-th-border-strong text-th-text transition-colors cursor-pointer`}
-                    title="Previous Fiscal Year"
-                    aria-label="Previous Fiscal Year"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  <select
-                    value={selectedYear}
-                    onChange={(e) => setSelectedYear(e.target.value)}
-                    aria-label="Fiscal Year"
-                    className={`${navControlHeightClass} font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover px-3 rounded-xl border-2 border-th-border-strong focus:outline-hidden focus:ring-2 focus:ring-th-accent focus:border-th-accent cursor-pointer transition-colors`}
-                  >
-                    {YEAR_RANGE.map((yr) => (
-                      <option key={yr} value={yr}>
-                        FY {yr}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextYr = String(Number(selectedYear) + 1);
-                      if (YEAR_RANGE.includes(nextYr)) setSelectedYear(nextYr);
-                    }}
-                    disabled={!YEAR_RANGE.includes(String(Number(selectedYear) + 1))}
-                    className={`${navIconButtonClass} flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border-2 border-th-border-strong text-th-text transition-colors cursor-pointer`}
-                    title="Next Fiscal Year"
-                    aria-label="Next Fiscal Year"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </div>
-                <span className="text-sm font-mono font-semibold text-th-muted whitespace-nowrap">
-                  Prior: FY {getComparativeYear(selectedYear)}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 flex-wrap">
               <button
                 type="button"
-                onClick={() => setIsAuditOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 font-bold px-3.5 rounded-xl text-sm border-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${navControlHeightClass} ${
-                  isBalanced
-                    ? 'bg-th-subtle hover:bg-th-subtle-hover text-th-text border-th-border-strong'
-                    : 'bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/80 dark:hover:bg-amber-900/80 text-amber-900 dark:text-amber-200 border-amber-400 dark:border-amber-800'
-                }`}
-                title="Click to inspect the 6 Cross-Statement Audit Checks (both years)"
+                onClick={() => setTransferToastMessage(null)}
+                className="text-th-muted hover:text-th-text p-1 rounded-md cursor-pointer"
+                title="Dismiss"
               >
-                {isBalanced
-                  ? `Audit Checks Passed (${auditReport.passedEvaluations}/${auditReport.totalApplicableEvaluations})`
-                  : `${auditReport.failedChecksCount} Audit Check${
-                      auditReport.failedChecksCount === 1 ? '' : 's'
-                    } with Variance`}
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
+        )}
 
-          {/* Bottom-edge Drag Handle to Adjust Second Nav Height */}
-          <div
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Drag to adjust second navigation bar height"
-            aria-valuemin={SECOND_NAV_MIN_HEIGHT}
-            aria-valuemax={SECOND_NAV_MAX_HEIGHT}
-            aria-valuenow={secondNavHeight}
-            tabIndex={0}
-            onPointerDown={handleStartResizeSecondNav}
-            onDoubleClick={resetSecondNavHeight}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                setSecondNavHeight(secondNavHeight + 4);
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setSecondNavHeight(secondNavHeight - 4);
-              } else if (e.key === 'Home') {
-                e.preventDefault();
-                resetSecondNavHeight();
-              }
-            }}
-            title="Drag up/down to adjust bar height (double-click to reset)"
-            className="absolute bottom-0 inset-x-0 h-2.5 cursor-ns-resize flex items-center justify-center touch-none select-none focus:outline-hidden group/resize"
-          >
-            <span
-              className={`h-1 w-12 rounded-full transition-all ${
-                isResizingSecondNav
-                  ? 'bg-th-accent w-16 opacity-100'
-                  : 'bg-th-border-strong/70 opacity-0 group-hover:opacity-100 group-hover/resize:bg-th-accent group-focus-visible/resize:opacity-100 group-focus-visible/resize:bg-th-accent'
-              }`}
-            />
-            {isResizingSecondNav && (
-              <span className="ml-2 px-1.5 py-0.5 rounded bg-th-primary text-th-primary-fg text-[10px] font-mono font-bold shadow-xs">
-                {secondNavHeight}px
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+        {/* Main Workspace Container */}
+        <div className="flex-1 max-w-[1680px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 print:max-w-none print:p-0 print:m-0">
+          <div className="flex gap-6 items-start print:block">
+            <main className="flex-1 min-w-0 w-full space-y-5 print:space-y-0">
+              {(activeTab === 'entry' ||
+                activeTab === 'divisional' ||
+                activeTab === 'consolidated') && (
+                <StatementSwitcherBar
+                  selectedStatement={selectedStatement}
+                  onSelectStatement={setSelectedStatement}
+                />
+              )}
 
-      {/* Transfer Notification Banner */}
-      {transferToastMessage && (
-        <div className="bg-th-subtle border-b border-th-border-strong px-4 sm:px-6 lg:px-8 py-3 transition-colors no-print">
-          <div className="max-w-[1780px] mx-auto flex items-center justify-between gap-3 text-sm font-bold text-th-text">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span>{transferToastMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setTransferToastMessage(null)}
-              className="text-th-muted hover:text-th-text p-1 rounded-md cursor-pointer"
-              title="Dismiss"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Main Container: Expanded Widescreen Layout utilizing horizontal space cleanly */}
-      <div className="flex-1 max-w-[1780px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 print:max-w-none print:p-0 print:m-0">
-        <div className="flex gap-6 items-start print:block">
-          {/* Main Active Workspace */}
-          <main className="flex-1 min-w-0 w-full space-y-6 print:space-y-0">
+              <WorkspaceOverviewStrip
+                activeTab={activeTab}
+                selectedStatement={selectedStatement}
+                divisions={divisions}
+                selectedDivisionId={selectedDivisionId}
+                selectedYear={selectedYear}
+                lineItems={lineItems}
+                dataStore={dataStore}
+              />
             {activeTab === 'entry' && (
               <DataEntryForm
                 divisions={divisions}
@@ -1053,7 +880,7 @@ export default function App() {
             )}
           </main>
 
-          {/* Dedicated Accounting Checks & Audit Console (Slide-over or Dockable Side-by-Side) */}
+          {/* Dedicated Accounting Checks & Audit Console */}
           <AccountingAuditDrawer
             isOpen={isAuditOpen}
             onToggle={() => setIsAuditOpen((prev) => !prev)}
@@ -1063,22 +890,23 @@ export default function App() {
             divisionName={currentEntityName}
             auditReport={auditReport}
           />
+          </div>
         </div>
-      </div>
 
-      {/* Footer (No-Print) */}
-      <footer className="bg-th-surface border-t border-th-border py-6 text-sm text-th-muted no-print mt-auto transition-colors">
-        <div className="max-w-[1780px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="font-medium">
-            Department of Education · Region VI Western Visayas · Financial Statement Management
+        {/* Footer (No-Print) */}
+        <footer className="bg-th-surface border-t border-th-border py-5 text-sm text-th-muted no-print mt-auto transition-colors">
+          <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="font-medium">
+              Department of Education · Region VI Western Visayas · Financial Statement System
+            </div>
+            <div className="flex items-center gap-3 font-medium">
+              <span>All Funds</span>
+              <span>·</span>
+              <span>COA GAM Framework</span>
+            </div>
           </div>
-          <div className="flex items-center gap-4 font-medium">
-            <span>All Funds Statement of Financial Position</span>
-            <span>·</span>
-            <span>COA GAM Framework</span>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
 
       {/* Global Confirmation Prompt for Reloading Benchmark */}
       <ConfirmModal

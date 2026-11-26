@@ -141,9 +141,9 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[1780px] mx-auto px-2 sm:px-4 py-4 space-y-6">
+    <div className="w-full space-y-6">
       {/* Page Header */}
-      <div className="bg-th-surface border border-th-border rounded-xl p-4 sm:p-6 shadow-xs transition-colors">
+      <div className="civic-card p-5 sm:p-6 transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-th-border">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="p-3 rounded-xl bg-th-primary text-th-primary-fg border border-th-border-strong shrink-0">
@@ -247,7 +247,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
 
       {/* Highlighted Account Inquiry Card */}
       {highlightedItem && (
-        <div className="bg-th-surface border-2 border-th-border rounded-xl p-6 shadow-xs transition-colors">
+        <div className="civic-card p-6 transition-colors">
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-4 border-b border-th-border">
             <div>
               <div className="text-xs uppercase tracking-wider text-th-muted font-bold mb-1">

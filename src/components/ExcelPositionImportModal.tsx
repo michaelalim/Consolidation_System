@@ -7,6 +7,10 @@ import {
   DivisionAggregationRecord,
 } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
+import {
+  BUDGET_COMPARISON_ROWS,
+  getBudgetComparisonStorageKey,
+} from '../data/budgetComparisonLineItems';
 import { YEAR_RANGE, getComparativeYear } from '../utils/yearUtils';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import { calculateCashFlowsSummary } from '../utils/cashFlowCalculations';
@@ -18,9 +22,15 @@ import {
   YearImportColumnTarget,
   ExtractedPositionRow,
   DatabaseTargetComparison,
+  SheetTopTitleClassification,
+  BudgetComparisonSheetInspection,
+  ExtractedBudgetComparisonRow,
+  STATEMENT_DISPLAY_NAMES,
   inspectPositionWorksheet,
   extractPositionRowsFromSheet,
   pickBestPositionSheetName,
+  classifyWorkbookSheets,
+  extractBudgetComparisonFromSheet,
   resolveTargetFiscalYear,
   loadSavedPositionAliases,
   savePositionAlias,
@@ -50,6 +60,7 @@ import {
   Database,
   Pencil,
   Trash2,
+  Layers,
 } from 'lucide-react';
 
 const STATEMENT_TITLE_MAP: Record<StatementType, string> = {
@@ -60,8 +71,143 @@ const STATEMENT_TITLE_MAP: Record<StatementType, string> = {
   budget_comparison: 'Statement of Comparison of Budget and Actual Amounts',
 };
 
+const ALL_STATEMENT_OPTIONS: StatementType[] = [
+  'position',
+  'performance',
+  'cash_flows',
+  'net_assets',
+  'budget_comparison',
+];
+
 const EMPTY_LINE_ITEMS: LineItemDefinition[] = [];
 const EMPTY_MANUAL_TEXT_MAP: Record<string, string> = {};
+
+export interface MultiStatementSaveItem {
+  statementType: StatementType;
+  year: string;
+  entries: { lineItemId: string; amount: number }[];
+  aggregationRecords?: DivisionAggregationRecord[];
+  budgetNotes?: Record<string, string>;
+}
+
+interface SheetImportPlanItem {
+  classification: SheetTopTitleClassification;
+  targetStatement: StatementType | null;
+  included: boolean;
+  typoConfirmed: boolean;
+}
+
+interface CachedSheetReviewState {
+  targetStatement: StatementType;
+  inspection: SheetInspectionResult | null;
+  yearTargets: YearImportColumnTarget[];
+  startRow1Based: number;
+  lineItemColOverride: number | 'auto';
+  rows: ExtractedPositionRow[];
+  rememberAliasMap: Record<string, boolean>;
+  acceptedDuplicateItemIds: Record<string, boolean>;
+  verifyOnlyOverrides: Record<string, boolean>;
+  manualBegCash2024: number | null;
+  manualBegNetAssets2024: number | null;
+  manualAmountTextByKey: Record<string, string>;
+  budgetInspection: BudgetComparisonSheetInspection | null;
+  budgetYear: string;
+  budgetRows: ExtractedBudgetComparisonRow[];
+  budgetManualTextByKey: Record<string, string>;
+}
+
+function getEncodableItemsForStatement(
+  allLineItems: LineItemDefinition[] | undefined,
+  targetStmt: StatementType,
+  fallbackStmt: StatementType,
+  fallbackEncodableItems: LineItemDefinition[]
+): LineItemDefinition[] {
+  if (allLineItems && allLineItems.length > 0) {
+    const stmtItems = allLineItems.filter(
+      (item) => (item.statementType || 'position') === targetStmt
+    );
+    if (targetStmt === 'cash_flows') {
+      return stmtItems.filter(
+        (item) => item.id !== 'cf-sum-end-cash' && item.id !== 'cf-sum-net-inc-dec'
+      );
+    }
+    if (targetStmt === 'net_assets') {
+      return stmtItems.filter(
+        (item) => item.id !== 'na-restated-balance' && item.id !== 'na-end-balance'
+      );
+    }
+    return stmtItems;
+  }
+  return targetStmt === fallbackStmt ? fallbackEncodableItems : [];
+}
+
+function buildInitialSheetParams(
+  result: SheetInspectionResult,
+  selectedYear: string
+): {
+  yearTargets: YearImportColumnTarget[];
+  startRow1Based: number;
+  openColSettings: boolean;
+} {
+  if (result.detectedYearColumns.length > 0) {
+    const seenYears = new Set<string>();
+    const targets: YearImportColumnTarget[] = result.detectedYearColumns.map((yc, idx) => {
+      const targetYear = resolveTargetFiscalYear(yc.year, selectedYear);
+      const isFirstForYear = !seenYears.has(targetYear);
+      seenYears.add(targetYear);
+      return {
+        id: `col-${yc.colIndex}-${idx}`,
+        colIndex: yc.colIndex,
+        colLetter: yc.colLetter,
+        targetYear,
+        headerText: yc.groupLabel ? `${yc.groupLabel} · ${yc.headerText}` : yc.headerText,
+        enabled: isFirstForYear,
+      };
+    });
+    return {
+      yearTargets: targets,
+      startRow1Based: result.headerRowIndex + 2,
+      openColSettings: false,
+    };
+  }
+  const fallbackNumCol =
+    result.candidateColumns.find((c) => c.colIndex >= 1 && c.hasNumbers) ||
+    result.candidateColumns[1] ||
+    result.candidateColumns[0];
+
+  return {
+    yearTargets: fallbackNumCol
+      ? [
+          {
+            id: `col-${fallbackNumCol.colIndex}-0`,
+            colIndex: fallbackNumCol.colIndex,
+            colLetter: fallbackNumCol.colLetter,
+            targetYear: selectedYear,
+            headerText: fallbackNumCol.headerSample || `Column ${fallbackNumCol.colLetter}`,
+            enabled: true,
+          },
+        ]
+      : [],
+    startRow1Based: 1,
+    openColSettings: true,
+  };
+}
+
+function buildExtractionSig(
+  sheetName: string,
+  stmt: StatementType,
+  yearTargets: YearImportColumnTarget[],
+  startRow1Based: number,
+  lineItemColOverride: number | 'auto',
+  encodableItemsCount: number,
+  savedAliases: Record<string, string>
+): string {
+  const targetsSig = yearTargets
+    .map((t) => `${t.id}:${t.colIndex}:${t.targetYear}:${t.enabled ? 1 : 0}`)
+    .join('|');
+  const aliasSig = Object.keys(savedAliases).length;
+  return `${sheetName}::${stmt}::${targetsSig}::${startRow1Based}::${lineItemColOverride}::${encodableItemsCount}::${aliasSig}`;
+}
 
 const formatItemPlacementPath = (item: LineItemDefinition): string => {
   const parts = [item.subsection, item.group, item.subgroup]
@@ -737,6 +883,7 @@ interface ExcelPositionImportModalProps {
   selectedYear: string;
   dataStore: FinancialDataStore;
   encodableItems: LineItemDefinition[];
+  allLineItems?: LineItemDefinition[];
   onClose: () => void;
   onStageToBatch: (
     targetYear: string,
@@ -745,7 +892,8 @@ interface ExcelPositionImportModalProps {
       rawText: string;
       amount: string;
       aggregationRecord?: DivisionAggregationRecord;
-    }[]
+    }[],
+    targetStatement?: StatementType
   ) => void;
   onSaveYearsDirectly: (
     savesByYear: {
@@ -753,7 +901,14 @@ interface ExcelPositionImportModalProps {
       entries: { lineItemId: string; amount: number }[];
       aggregationRecords?: DivisionAggregationRecord[];
     }[],
-    unmatchedToStage?: { lineItemId: string; rawText: string; amount: string }[]
+    unmatchedToStage?: { lineItemId: string; rawText: string; amount: string }[],
+    targetStatement?: StatementType
+  ) => void;
+  onSaveMultiStatementWorkbook?: (
+    items: MultiStatementSaveItem[],
+    unmatchedByStatement?: Partial<
+      Record<StatementType, { lineItemId: string; rawText: string; amount: string }[]>
+    >
   ) => void;
 }
 
@@ -767,10 +922,14 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   selectedYear,
   dataStore,
   encodableItems,
+  allLineItems,
   onClose,
   onStageToBatch,
   onSaveYearsDirectly,
+  onSaveMultiStatementWorkbook,
 }) => {
+  const [sheetPlans, setSheetPlans] = useState<SheetImportPlanItem[]>([]);
+  const [isSheetPlanTableOpen, setIsSheetPlanTableOpen] = useState<boolean>(true);
   const [selectedSheetName, setSelectedSheetName] = useState<string>('');
   const [inspection, setInspection] = useState<SheetInspectionResult | null>(null);
   const [yearTargets, setYearTargets] = useState<YearImportColumnTarget[]>([]);
@@ -801,19 +960,92 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   const [isEditingModalBegNa2024, setIsEditingModalBegNa2024] = useState<boolean>(false);
   const [modalBegNa2024Input, setModalBegNa2024Input] = useState<string>('');
   const [manualAmountTextByKey, setManualAmountTextByKey] = useState<Record<string, string>>({});
+  const [budgetInspection, setBudgetInspection] = useState<BudgetComparisonSheetInspection | null>(null);
+  const [budgetYear, setBudgetYear] = useState<string>(selectedYear);
+  const [budgetRows, setBudgetRows] = useState<ExtractedBudgetComparisonRow[]>([]);
+  const [budgetManualTextByKey, setBudgetManualTextByKey] = useState<Record<string, string>>({});
   const [inspectedTarget, setInspectedTarget] = useState<{
     workbook: XLSX.WorkBook;
     sheetName: string;
+    statementType: StatementType;
   } | null>(null);
+
+  const sheetCacheRef = useRef<Record<string, CachedSheetReviewState>>({});
+  const restoredExtractionSigRef = useRef<string>('');
 
   const comparativeYear = getComparativeYear(selectedYear);
 
-  // Initialize sheet selection when a new workbook or statement type is opened
+  const activeSheetPlan = useMemo(
+    () => sheetPlans.find((p) => p.classification.sheetName === selectedSheetName) || null,
+    [sheetPlans, selectedSheetName]
+  );
+
+  const activeSheetStatement: StatementType =
+    activeSheetPlan?.targetStatement || statementType;
+
+  const encodableItemsForActiveSheet = useMemo(
+    () =>
+      getEncodableItemsForStatement(
+        allLineItems,
+        activeSheetStatement,
+        statementType,
+        encodableItems
+      ),
+    [allLineItems, activeSheetStatement, statementType, encodableItems]
+  );
+
+  const includedPlans = useMemo(
+    () => sheetPlans.filter((p) => p.included && Boolean(p.targetStatement)),
+    [sheetPlans]
+  );
+
+  const unconfirmedTypoPlans = useMemo(
+    () =>
+      includedPlans.filter(
+        (p) => p.classification.matchStatus === 'misspelled' && !p.typoConfirmed
+      ),
+    [includedPlans]
+  );
+
+  // Initialize workbook sheet classification plan when modal opens with a new workbook
   useEffect(() => {
     if (!isOpen || !workbook) return;
-    setSavedAliases(loadSavedPositionAliases(statementType));
-    const bestSheet = pickBestPositionSheetName(workbook, statementType);
-    setSelectedSheetName(bestSheet);
+
+    sheetCacheRef.current = {};
+    restoredExtractionSigRef.current = '';
+
+    const classified = classifyWorkbookSheets(workbook);
+    const isSingleUnrecognized =
+      workbook.SheetNames.length === 1 && classified[0]?.matchStatus === 'unrecognized';
+
+    const initialPlans: SheetImportPlanItem[] = classified.map((c, idx) => ({
+      classification: c,
+      targetStatement:
+        isSingleUnrecognized && idx === 0 ? statementType : c.statementType,
+      included: isSingleUnrecognized && idx === 0 ? true : c.defaultIncluded,
+      typoConfirmed: c.matchStatus !== 'misspelled',
+    }));
+
+    const preferredPlan =
+      initialPlans.find((p) => p.included && p.targetStatement === statementType) ||
+      initialPlans.find((p) => p.included) ||
+      initialPlans.find((p) => p.classification.statementType === statementType) ||
+      initialPlans[0];
+
+    const initialSheetName =
+      preferredPlan?.classification.sheetName ||
+      pickBestPositionSheetName(workbook, statementType);
+
+    setSheetPlans(initialPlans);
+    setIsSheetPlanTableOpen(
+      workbook.SheetNames.length > 1 ||
+        initialPlans.some(
+          (p) =>
+            p.classification.matchStatus === 'misspelled' ||
+            p.classification.matchStatus === 'condensed'
+        )
+    );
+    setSelectedSheetName(initialSheetName);
     setRows([]);
     setInspectedTarget(null);
     setInspection(null);
@@ -829,6 +1061,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     setStep3ViewMode('accounts');
     setVerifyOnlyOverrides({});
     setCollapsedDiffTargets({});
+    setExpandedAggRowIds({});
     setManualBegCash2024(null);
     setIsEditingModalBegCash2024(false);
     setModalBegCash2024Input('');
@@ -836,78 +1069,190 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     setIsEditingModalBegNa2024(false);
     setModalBegNa2024Input('');
     setManualAmountTextByKey({});
-  }, [isOpen, workbook, statementType]);
+    setBudgetInspection(null);
+    setBudgetYear(selectedYear);
+    setBudgetRows([]);
+    setBudgetManualTextByKey({});
+  }, [isOpen, workbook]);
 
-  useEffect(() => {
-    setRows([]);
-    setInspectedTarget(null);
-    setInspection(null);
-    setAcceptedDuplicateItemIds({});
-    setManualBegCash2024(null);
-    setIsEditingModalBegCash2024(false);
-    setModalBegCash2024Input('');
-    setManualBegNetAssets2024(null);
-    setIsEditingModalBegNa2024(false);
-    setModalBegNa2024Input('');
-    setManualAmountTextByKey({});
-  }, [selectedSheetName]);
+  const persistCurrentSheetToCache = useCallback(() => {
+    if (
+      !selectedSheetName ||
+      !inspectedTarget ||
+      inspectedTarget.sheetName !== selectedSheetName
+    ) {
+      return;
+    }
+    sheetCacheRef.current[selectedSheetName] = {
+      targetStatement: inspectedTarget.statementType,
+      inspection,
+      yearTargets,
+      startRow1Based,
+      lineItemColOverride,
+      rows,
+      rememberAliasMap,
+      acceptedDuplicateItemIds,
+      verifyOnlyOverrides,
+      manualBegCash2024,
+      manualBegNetAssets2024,
+      manualAmountTextByKey,
+      budgetInspection,
+      budgetYear,
+      budgetRows,
+      budgetManualTextByKey,
+    };
+  }, [
+    selectedSheetName,
+    inspectedTarget,
+    inspection,
+    yearTargets,
+    startRow1Based,
+    lineItemColOverride,
+    rows,
+    rememberAliasMap,
+    acceptedDuplicateItemIds,
+    verifyOnlyOverrides,
+    manualBegCash2024,
+    manualBegNetAssets2024,
+    manualAmountTextByKey,
+    budgetInspection,
+    budgetYear,
+    budgetRows,
+    budgetManualTextByKey,
+  ]);
 
-  // Inspect selected sheet whenever sheet or workbook changes
+  const handleSelectActiveSheet = useCallback(
+    (nextSheetName: string) => {
+      if (nextSheetName === selectedSheetName) return;
+      persistCurrentSheetToCache();
+      setFilterMode('all');
+      setRowSearchQuery('');
+      setStep3ViewMode('accounts');
+      setActiveDropdownRowId(null);
+      setPendingDupPeersByRowId({});
+      setHighlightedRowId(null);
+      setIsLumpedDepPromptOpen(false);
+      setSelectedSheetName(nextSheetName);
+    },
+    [selectedSheetName, persistCurrentSheetToCache]
+  );
+
+  // Inspect selected sheet (or restore cached edits) whenever active sheet or its target statement changes
   useEffect(() => {
     if (!isOpen || !workbook || !selectedSheetName) return;
     const sheet = workbook.Sheets[selectedSheetName];
     if (!sheet) return;
 
-    const result = inspectPositionWorksheet(sheet, selectedSheetName, selectedYear, comparativeYear);
-    setInspection(result);
-    setLineItemColOverride('auto');
+    const aliases = loadSavedPositionAliases(activeSheetStatement);
+    setSavedAliases(aliases);
 
-    if (result.detectedYearColumns.length > 0) {
-      setStartRow1Based(result.headerRowIndex + 2); // 1-based row immediately after header row
-      const seenYears = new Set<string>();
-      const targets: YearImportColumnTarget[] = result.detectedYearColumns.map((yc, idx) => {
-        const targetYear = resolveTargetFiscalYear(yc.year, selectedYear);
-        // If the sheet has multiple divisions' year columns, auto-enable only the first set per distinct year
-        const isFirstForYear = !seenYears.has(targetYear);
-        seenYears.add(targetYear);
-        return {
-          id: `col-${yc.colIndex}-${idx}`,
-          colIndex: yc.colIndex,
-          colLetter: yc.colLetter,
-          targetYear,
-          headerText: yc.groupLabel ? `${yc.groupLabel} · ${yc.headerText}` : yc.headerText,
-          enabled: isFirstForYear,
-        };
-      });
-      setYearTargets(targets);
+    const cached = sheetCacheRef.current[selectedSheetName];
+    if (cached && cached.targetStatement === activeSheetStatement) {
+      const encItems = getEncodableItemsForStatement(
+        allLineItems,
+        activeSheetStatement,
+        statementType,
+        encodableItems
+      );
+      restoredExtractionSigRef.current = buildExtractionSig(
+        selectedSheetName,
+        activeSheetStatement,
+        cached.yearTargets,
+        cached.startRow1Based,
+        cached.lineItemColOverride,
+        encItems.length,
+        aliases
+      );
+      setInspection(cached.inspection);
+      setYearTargets(cached.yearTargets);
+      setStartRow1Based(cached.startRow1Based);
+      setLineItemColOverride(cached.lineItemColOverride);
+      setRows(cached.rows);
+      setRememberAliasMap(cached.rememberAliasMap);
+      setAcceptedDuplicateItemIds(cached.acceptedDuplicateItemIds);
+      setVerifyOnlyOverrides(cached.verifyOnlyOverrides);
+      setManualBegCash2024(cached.manualBegCash2024);
+      setManualBegNetAssets2024(cached.manualBegNetAssets2024);
+      setManualAmountTextByKey(cached.manualAmountTextByKey);
+      setBudgetInspection(cached.budgetInspection);
+      setBudgetYear(cached.budgetYear);
+      setBudgetRows(cached.budgetRows);
+      setBudgetManualTextByKey(cached.budgetManualTextByKey);
       setIsColumnSettingsOpen(false);
-    } else {
-      // Fallback: no year header found -> pick first numeric column (or Col B) and open settings so user can verify
-      const fallbackNumCol =
-        result.candidateColumns.find((c) => c.colIndex >= 1 && c.hasNumbers) ||
-        result.candidateColumns[1] ||
-        result.candidateColumns[0];
-
-      setStartRow1Based(1);
-      setIsColumnSettingsOpen(true);
-      if (fallbackNumCol) {
-        setYearTargets([
-          {
-            id: `col-${fallbackNumCol.colIndex}-0`,
-            colIndex: fallbackNumCol.colIndex,
-            colLetter: fallbackNumCol.colLetter,
-            targetYear: selectedYear,
-            headerText: fallbackNumCol.headerSample || `Column ${fallbackNumCol.colLetter}`,
-            enabled: true,
-          },
-        ]);
-      } else {
-        setYearTargets([]);
-      }
+      setInspectedTarget({
+        workbook,
+        sheetName: selectedSheetName,
+        statementType: activeSheetStatement,
+      });
+      return;
     }
 
-    setInspectedTarget({ workbook, sheetName: selectedSheetName });
-  }, [isOpen, workbook, selectedSheetName, selectedYear, comparativeYear]);
+    restoredExtractionSigRef.current = '';
+
+    if (activeSheetStatement === 'budget_comparison') {
+      const bInsp = extractBudgetComparisonFromSheet(sheet, selectedYear);
+      setBudgetInspection(bInsp);
+      setBudgetYear(bInsp.detectedYear);
+      setBudgetRows(bInsp.rows);
+      setBudgetManualTextByKey({});
+      setInspection(null);
+      setYearTargets([]);
+      setRows([]);
+      setRememberAliasMap({});
+      setAcceptedDuplicateItemIds({});
+      setVerifyOnlyOverrides({});
+      setManualBegCash2024(null);
+      setManualBegNetAssets2024(null);
+      setManualAmountTextByKey({});
+      setIsColumnSettingsOpen(false);
+      setInspectedTarget({
+        workbook,
+        sheetName: selectedSheetName,
+        statementType: 'budget_comparison',
+      });
+      return;
+    }
+
+    const result = inspectPositionWorksheet(sheet, selectedSheetName, selectedYear, comparativeYear);
+    const { yearTargets: nextTargets, startRow1Based: nextStart, openColSettings } =
+      buildInitialSheetParams(result, selectedYear);
+
+    setInspection(result);
+    setLineItemColOverride('auto');
+    setStartRow1Based(nextStart);
+    setYearTargets(nextTargets);
+    setIsColumnSettingsOpen(openColSettings);
+    setRows([]);
+    setRememberAliasMap({});
+    setAcceptedDuplicateItemIds({});
+    setVerifyOnlyOverrides({});
+    setManualBegCash2024(null);
+    setIsEditingModalBegCash2024(false);
+    setModalBegCash2024Input('');
+    setManualBegNetAssets2024(null);
+    setIsEditingModalBegNa2024(false);
+    setModalBegNa2024Input('');
+    setManualAmountTextByKey({});
+    setBudgetInspection(null);
+    setBudgetRows([]);
+    setBudgetManualTextByKey({});
+
+    setInspectedTarget({
+      workbook,
+      sheetName: selectedSheetName,
+      statementType: activeSheetStatement,
+    });
+  }, [
+    isOpen,
+    workbook,
+    selectedSheetName,
+    activeSheetStatement,
+    selectedYear,
+    comparativeYear,
+    allLineItems,
+    statementType,
+    encodableItems,
+  ]);
 
   // Re-extract rows whenever sheet, year column targets, start row, or line item column override changes
   useEffect(() => {
@@ -915,12 +1260,29 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       !isOpen ||
       !workbook ||
       !selectedSheetName ||
+      activeSheetStatement === 'budget_comparison' ||
       !inspectedTarget ||
       inspectedTarget.workbook !== workbook ||
-      inspectedTarget.sheetName !== selectedSheetName
+      inspectedTarget.sheetName !== selectedSheetName ||
+      inspectedTarget.statementType !== activeSheetStatement
     ) {
       return;
     }
+
+    const currentSig = buildExtractionSig(
+      selectedSheetName,
+      activeSheetStatement,
+      yearTargets,
+      startRow1Based,
+      lineItemColOverride,
+      encodableItemsForActiveSheet.length,
+      savedAliases
+    );
+    if (restoredExtractionSigRef.current === currentSig) {
+      return;
+    }
+    restoredExtractionSigRef.current = '';
+
     const sheet = workbook.Sheets[selectedSheetName];
     if (!sheet) return;
 
@@ -929,9 +1291,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       yearTargets,
       Math.max(0, startRow1Based - 1),
       lineItemColOverride,
-      encodableItems,
+      encodableItemsForActiveSheet,
       savedAliases,
-      statementType
+      activeSheetStatement
     );
     setRows((prev) => {
       const manualRows = prev.filter((r) => r.rowId.startsWith('manual-row-'));
@@ -949,32 +1311,32 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     });
   }, [
     isOpen,
-    statementType,
+    activeSheetStatement,
     workbook,
     selectedSheetName,
     inspectedTarget,
     yearTargets,
     startRow1Based,
     lineItemColOverride,
-    encodableItems,
+    encodableItemsForActiveSheet,
     savedAliases,
   ]);
 
   const lumpedDepRows = useMemo(
-    () => (statementType === 'position' ? rows.filter((r) => r.isLumpedDepreciation) : []),
-    [rows, statementType]
+    () => (activeSheetStatement === 'position' ? rows.filter((r) => r.isLumpedDepreciation) : []),
+    [rows, activeSheetStatement]
   );
 
   // Trigger lumped depreciation prompt separately so dismissing it never re-runs sheet extraction
   useEffect(() => {
-    if (!isOpen || statementType !== 'position' || lumpedDepRows.length === 0) return;
+    if (!isOpen || activeSheetStatement !== 'position' || lumpedDepRows.length === 0) return;
     const lumpedKey = `${fileName}::${selectedSheetName}::${lumpedDepRows
       .map((r) => r.excelRowNumber)
       .join(',')}`;
     if (dismissedLumpedKey !== lumpedKey) {
       setIsLumpedDepPromptOpen(true);
     }
-  }, [isOpen, statementType, fileName, selectedSheetName, lumpedDepRows, dismissedLumpedKey]);
+  }, [isOpen, activeSheetStatement, fileName, selectedSheetName, lumpedDepRows, dismissedLumpedKey]);
 
   const enabledTargets = useMemo(() => yearTargets.filter((t) => t.enabled), [yearTargets]);
 
@@ -984,7 +1346,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   );
 
   const resolvedBegCash2024 = useMemo(() => {
-    if (statementType !== 'cash_flows') return 0;
+    if (activeSheetStatement !== 'cash_flows') return 0;
     if (manualBegCash2024 !== null) return manualBegCash2024;
     const target2024Ids = new Set(
       enabledTargets.filter((t) => t.targetYear === '2024').map((t) => t.id)
@@ -999,7 +1361,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       }
     }
     return dataStore['2024']?.[divisionId]?.['cf-sum-beg-cash'] ?? 0;
-  }, [statementType, manualBegCash2024, enabledTargets, rows, dataStore, divisionId]);
+  }, [activeSheetStatement, manualBegCash2024, enabledTargets, rows, dataStore, divisionId]);
 
   const handleUpdateModalBegCash2024 = (amount: number) => {
     setManualBegCash2024(amount);
@@ -1043,13 +1405,13 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
   const itemById = useMemo(() => {
     const map = new Map<string, LineItemDefinition>();
-    encodableItems.forEach((item) => map.set(item.id, item));
+    encodableItemsForActiveSheet.forEach((item) => map.set(item.id, item));
     return map;
-  }, [encodableItems]);
+  }, [encodableItemsForActiveSheet]);
 
   const sameNameVariantsByNormName = useMemo(() => {
     const byName = new Map<string, LineItemDefinition[]>();
-    encodableItems.forEach((item) => {
+    encodableItemsForActiveSheet.forEach((item) => {
       const key = normalizeAliasKey(item.name);
       if (!key) return;
       const list = byName.get(key) || [];
@@ -1069,7 +1431,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       }
     });
     return multi;
-  }, [encodableItems]);
+  }, [encodableItemsForActiveSheet]);
 
   const deferredRows = useDeferredValue(rows);
   const deferredSearchQuery = useDeferredValue(rowSearchQuery);
@@ -1429,7 +1791,12 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
   // Other statements (Performance, Cash Flows, Net Assets) verification summaries per enabled target
   const otherStatementVerificationByTarget = useMemo(() => {
-    if (statementType === 'position') return [];
+    if (
+      activeSheetStatement === 'position' ||
+      activeSheetStatement === 'budget_comparison'
+    ) {
+      return [];
+    }
 
     const excelTotalRevenueRow = deferredRows.find((r) => r.summaryKind === 'total_revenue');
     const excelTotalExpensesRow = deferredRows.find((r) => r.summaryKind === 'total_expenses');
@@ -1439,7 +1806,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
     // Build merged data store for Cash Flows and Net Assets so Jan 1 -> Dec 31 chains accurately across 2024 -> 2025+
     const mergedCfStore: FinancialDataStore = {};
-    if (statementType === 'cash_flows' || statementType === 'net_assets') {
+    if (activeSheetStatement === 'cash_flows' || activeSheetStatement === 'net_assets') {
       Object.entries(dataStore).forEach(([yr, divMap]) => {
         if (divMap[divisionId]) {
           mergedCfStore[yr] = { [divisionId]: { ...divMap[divisionId] } };
@@ -1451,7 +1818,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       orderedAsc.forEach((target) => {
         const existingForYear = mergedCfStore[target.targetYear]?.[divisionId] || {};
         const nextForYear: Record<string, number> = { ...existingForYear };
-        encodableItems.forEach((item) => {
+        encodableItemsForActiveSheet.forEach((item) => {
           if (item.id === 'cf-sum-beg-cash' || item.id === 'na-beg-balance') return;
           delete nextForYear[item.id];
         });
@@ -1466,10 +1833,10 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           nextForYear[r.selectedLineItemId] =
             Math.round(((nextForYear[r.selectedLineItemId] || 0) + normalizedAmt) * 10000) / 10000;
         });
-        if (statementType === 'cash_flows' && target.targetYear === '2024' && manualBegCash2024 !== null) {
+        if (activeSheetStatement === 'cash_flows' && target.targetYear === '2024' && manualBegCash2024 !== null) {
           nextForYear['cf-sum-beg-cash'] = manualBegCash2024;
         }
-        if (statementType === 'net_assets' && target.targetYear === '2024' && manualBegNetAssets2024 !== null) {
+        if (activeSheetStatement === 'net_assets' && target.targetYear === '2024' && manualBegNetAssets2024 !== null) {
           nextForYear['na-beg-balance'] = manualBegNetAssets2024;
         }
         mergedCfStore[target.targetYear] = { [divisionId]: nextForYear };
@@ -1518,7 +1885,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         if (!def) return;
         const effective = def.isContra ? -Math.abs(rawAmt) : rawAmt;
 
-        if (statementType === 'performance') {
+        if (activeSheetStatement === 'performance') {
           if (def.section === 'REVENUE') revenueSum += effective;
           else if (def.section === 'EXPENSES') {
             expensesSum += effective;
@@ -1537,7 +1904,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           } else if (def.section === 'LOSSES') {
             lossesSum += Math.abs(effective);
           }
-        } else if (statementType === 'cash_flows') {
+        } else if (activeSheetStatement === 'cash_flows') {
           const isOut = def.subgroup === 'Cash Outflows';
           if (def.section === 'CASH_OPERATING') {
             if (isOut) opOut += effective;
@@ -1549,7 +1916,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             if (isOut) finOut += effective;
             else finIn += effective;
           }
-        } else if (statementType === 'net_assets') {
+        } else if (activeSheetStatement === 'net_assets') {
           if (def.group === 'Adjustments to Beginning Balance') begAdjSum += effective;
           else if (def.group === 'Changes in Net Assets/Equity for the Calendar Year') {
             cyChangesSum += effective;
@@ -1577,7 +1944,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         );
       }
 
-      if (statementType === 'performance') {
+      if (activeSheetStatement === 'performance') {
         const sheetRev = excelTotalRevenueRow?.amountsByTargetId[target.id] ?? null;
         if (sheetRev !== null && Math.abs(sheetRev - revenueSum) > 1.0) {
           warnings.push(
@@ -1606,7 +1973,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             )}) by ₱${formatAccounting(Math.abs(sheetSurplus - periodSurplus))}.`
           );
         }
-      } else if (statementType === 'cash_flows') {
+      } else if (activeSheetStatement === 'cash_flows') {
         const sheetNetCash = excelCashIncDecRow?.amountsByTargetId[target.id] ?? null;
         if (sheetNetCash !== null && Math.abs(sheetNetCash - netCashChange) > 1.0) {
           warnings.push(
@@ -1623,11 +1990,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       let jan1NetAssets = 0;
       let restatedNetAssets = 0;
       let dec31NetAssets = netAssetsChange;
-      if (statementType === 'cash_flows') {
+      if (activeSheetStatement === 'cash_flows') {
         const colEntries: Record<string, number> = {
           ...(mergedCfStore[target.targetYear]?.[divisionId] || {}),
         };
-        encodableItems.forEach((item) => {
+        encodableItemsForActiveSheet.forEach((item) => {
           if (item.id === 'cf-sum-beg-cash') return;
           delete colEntries[item.id];
         });
@@ -1645,7 +2012,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           colEntries['cf-sum-beg-cash'] = manualBegCash2024;
         }
         const cfSummary = calculateCashFlowsSummary(
-          encodableItems,
+          encodableItemsForActiveSheet,
           { ...mergedCfStore, [target.targetYear]: { [divisionId]: colEntries } },
           target.targetYear,
           divisionId
@@ -1653,11 +2020,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         jan1Cash = cfSummary.january1Cash;
         dec31Cash = cfSummary.december31Cash;
         isJan1FromPriorDec31 = cfSummary.isJan1FromPriorDec31;
-      } else if (statementType === 'net_assets') {
+      } else if (activeSheetStatement === 'net_assets') {
         const colEntries: Record<string, number> = {
           ...(mergedCfStore[target.targetYear]?.[divisionId] || {}),
         };
-        encodableItems.forEach((item) => {
+        encodableItemsForActiveSheet.forEach((item) => {
           if (item.id === 'na-beg-balance') return;
           delete colEntries[item.id];
         });
@@ -1724,10 +2091,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         dec31NetAssets,
       };
     });
-  }, [statementType, deferredRows, enabledTargets, itemById, dataStore, divisionId, encodableItems, manualBegCash2024, manualBegNetAssets2024]);
+  }, [activeSheetStatement, deferredRows, enabledTargets, itemById, dataStore, divisionId, encodableItemsForActiveSheet, manualBegCash2024, manualBegNetAssets2024]);
 
   // Previous / Existing Database Verification per enabled year column
   const dbComparisonEntries = useMemo(() => {
+    if (activeSheetStatement === 'budget_comparison') return [];
     const newestEnabledYear = enabledTargets.reduce(
       (maxYr, t) => (Number(t.targetYear) > Number(maxYr) ? t.targetYear : maxYr),
       enabledTargets[0]?.targetYear || ''
@@ -1737,9 +2105,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       const comparison: DatabaseTargetComparison = compareTargetAgainstDatabase(
         target,
         deferredRows,
-        encodableItems,
+        encodableItemsForActiveSheet,
         dataStore[target.targetYear]?.[divisionId],
-        statementType
+        activeSheetStatement
       );
       const isPriorComparativeYear =
         enabledTargets.length > 1 && Number(target.targetYear) < Number(newestEnabledYear);
@@ -1755,7 +2123,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         overrideKey,
       };
     });
-  }, [enabledTargets, deferredRows, encodableItems, dataStore, divisionId, verifyOnlyOverrides, statementType]);
+  }, [enabledTargets, deferredRows, encodableItemsForActiveSheet, dataStore, divisionId, verifyOnlyOverrides, activeSheetStatement]);
 
   const existingDbComparisons = useMemo(
     () => dbComparisonEntries.filter((entry) => entry.comparison.hasExistingData),
@@ -1892,7 +2260,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           if (r.rowId !== rowId) return r;
           const nextIncluded = !r.included;
           if (nextIncluded && r.isSummaryRow && !r.recommendation.bestItem) {
-            const rec = matchLineItemWithRecommendation(r.rawName, encodableItems, savedAliases);
+            const rec = matchLineItemWithRecommendation(
+              r.rawName,
+              encodableItemsForActiveSheet,
+              savedAliases
+            );
             const autoId = rec.bestItem && rec.confidence >= 66 ? rec.bestItem.id : '';
             return {
               ...r,
@@ -1905,7 +2277,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         })
       );
     },
-    [encodableItems, savedAliases]
+    [encodableItemsForActiveSheet, savedAliases]
   );
 
   const handleRowDropdownOpenChange = useCallback((rowId: string, open: boolean) => {
@@ -2172,16 +2544,175 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   };
 
   const commitRememberedAliases = () => {
+    if (activeSheetStatement === 'budget_comparison') return;
     let updatedAliases = savedAliases;
     rows.forEach((r) => {
       if (r.included && r.selectedLineItemId && rememberAliasMap[r.rowId]) {
-        updatedAliases = savePositionAlias(r.rawName, r.selectedLineItemId, statementType);
+        updatedAliases = savePositionAlias(r.rawName, r.selectedLineItemId, activeSheetStatement);
       }
     });
     setSavedAliases(updatedAliases);
   };
 
+  // Workbook Sheet Plan Helpers (Typo Confirmation, Include Toggle, Statement Reassignment)
+  const handleConfirmSheetTypo = (sheetName: string, overrideStmt?: StatementType) => {
+    setSheetPlans((prev) =>
+      prev.map((p) => {
+        if (p.classification.sheetName !== sheetName) return p;
+        const nextStmt = overrideStmt ?? p.targetStatement;
+        if (overrideStmt && overrideStmt !== p.targetStatement) {
+          delete sheetCacheRef.current[sheetName];
+        }
+        return {
+          ...p,
+          targetStatement: nextStmt,
+          included: Boolean(nextStmt),
+          typoConfirmed: true,
+        };
+      })
+    );
+  };
+
+  const handleToggleSheetPlanIncluded = (sheetName: string) => {
+    setSheetPlans((prev) => {
+      const next = prev.map((p) => {
+        if (p.classification.sheetName !== sheetName) return p;
+        const nextIncluded = !p.included;
+        const nextStmt =
+          nextIncluded && !p.targetStatement
+            ? p.classification.statementType || statementType
+            : p.targetStatement;
+        return {
+          ...p,
+          included: nextIncluded,
+          targetStatement: nextStmt,
+        };
+      });
+      if (sheetName === selectedSheetName) {
+        const currentUpdated = next.find((p) => p.classification.sheetName === sheetName);
+        if (currentUpdated && !currentUpdated.included) {
+          const firstRemaining = next.find((p) => p.included && p.targetStatement);
+          if (firstRemaining) {
+            persistCurrentSheetToCache();
+            setSelectedSheetName(firstRemaining.classification.sheetName);
+          }
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleChangeSheetTargetStatement = (sheetName: string, rawStmt: string) => {
+    const nextStmt = rawStmt ? (rawStmt as StatementType) : null;
+    delete sheetCacheRef.current[sheetName];
+    setSheetPlans((prev) =>
+      prev.map((p) => {
+        if (p.classification.sheetName !== sheetName) return p;
+        return {
+          ...p,
+          targetStatement: nextStmt,
+          included: Boolean(nextStmt),
+          typoConfirmed: true,
+        };
+      })
+    );
+  };
+
+  // SCBAA (Budget Comparison) row & summary state
+  const budgetLiveSummary = useMemo(() => {
+    const computeGroup = (group: 'RECEIPTS' | 'PAYMENTS') => {
+      let original = 0;
+      let final = 0;
+      let actual = 0;
+      budgetRows.forEach((r) => {
+        if (!r.included || r.isSummaryRow || !r.selectedRowId) return;
+        const def = BUDGET_COMPARISON_ROWS.find((d) => d.id === r.selectedRowId);
+        if (!def || def.group !== group) return;
+        original += r.original || 0;
+        final += r.final || 0;
+        actual += r.actual || 0;
+      });
+      return {
+        original: Math.round(original * 100) / 100,
+        final: Math.round(final * 100) / 100,
+        actual: Math.round(actual * 100) / 100,
+        difference: Math.round((final - actual) * 100) / 100,
+      };
+    };
+    const totalReceipts = computeGroup('RECEIPTS');
+    const totalPayments = computeGroup('PAYMENTS');
+    return {
+      totalReceipts,
+      totalPayments,
+      net: {
+        original: Math.round((totalReceipts.original - totalPayments.original) * 100) / 100,
+        final: Math.round((totalReceipts.final - totalPayments.final) * 100) / 100,
+        actual: Math.round((totalReceipts.actual - totalPayments.actual) * 100) / 100,
+        difference: Math.round((totalReceipts.difference - totalPayments.difference) * 100) / 100,
+      },
+    };
+  }, [budgetRows]);
+
+  const budgetIncludedCount = useMemo(
+    () => budgetRows.filter((r) => r.included && !r.isSummaryRow && Boolean(r.selectedRowId)).length,
+    [budgetRows]
+  );
+
+  const handleToggleBudgetRowInclude = (rowId: string) => {
+    setBudgetRows((prev) =>
+      prev.map((r) => (r.rowId === rowId ? { ...r, included: !r.included } : r))
+    );
+  };
+
+  const handleSelectBudgetOfficialRow = (rowId: string, officialRowId: string) => {
+    setBudgetRows((prev) =>
+      prev.map((r) =>
+        r.rowId === rowId
+          ? { ...r, selectedRowId: officialRowId, included: Boolean(officialRowId) }
+          : r
+      )
+    );
+  };
+
+  const handleUpdateBudgetRowNote = (rowId: string, note: string) => {
+    setBudgetRows((prev) => prev.map((r) => (r.rowId === rowId ? { ...r, note } : r)));
+  };
+
+  const handleUpdateBudgetRowAmount = (
+    rowId: string,
+    col: 'original' | 'final' | 'actual',
+    rawInput: string
+  ) => {
+    const key = `${rowId}::${col}`;
+    setBudgetManualTextByKey((prev) => ({ ...prev, [key]: rawInput }));
+    const val = rawInput.trim() === '' ? null : parseNumberInput(rawInput);
+    setBudgetRows((prev) => prev.map((r) => (r.rowId === rowId ? { ...r, [col]: val } : r)));
+  };
+
+  const handleBlurBudgetRowAmount = (
+    rowId: string,
+    col: 'original' | 'final' | 'actual'
+  ) => {
+    const key = `${rowId}::${col}`;
+    const raw = budgetManualTextByKey[key];
+    if (raw === undefined) return;
+    if (raw.trim() === '') {
+      setBudgetManualTextByKey((prev) => {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      });
+      return;
+    }
+    const parsed = parseNumberInput(raw);
+    setBudgetManualTextByKey((prev) => ({
+      ...prev,
+      [key]: Math.abs(parsed) >= 0.005 ? formatAccounting(parsed) : '',
+    }));
+  };
+
   const handleStageTargetToBatch = (target: YearImportColumnTarget) => {
+    if (activeSheetStatement === 'budget_comparison' || unconfirmedTypoPlans.length > 0) return;
     commitRememberedAliases();
     const stagedPayload: {
       lineItemId: string;
@@ -2205,10 +2736,10 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     rows.forEach((r) => {
       if (!r.included) return;
       if (
-        (statementType === 'cash_flows' &&
+        (activeSheetStatement === 'cash_flows' &&
           r.selectedLineItemId === 'cf-sum-beg-cash' &&
           target.targetYear !== '2024') ||
-        (statementType === 'net_assets' &&
+        (activeSheetStatement === 'net_assets' &&
           r.selectedLineItemId === 'na-beg-balance' &&
           target.targetYear !== '2024')
       ) {
@@ -2216,12 +2747,12 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       }
       const amt = r.amountsByTargetId[target.id];
       const isManualOverride2024BegCash =
-        statementType === 'cash_flows' &&
+        activeSheetStatement === 'cash_flows' &&
         target.targetYear === '2024' &&
         r.selectedLineItemId === 'cf-sum-beg-cash' &&
         manualBegCash2024 !== null;
       const isManualOverride2024BegNa =
-        statementType === 'net_assets' &&
+        activeSheetStatement === 'net_assets' &&
         target.targetYear === '2024' &&
         r.selectedLineItemId === 'na-beg-balance' &&
         manualBegNetAssets2024 !== null;
@@ -2323,7 +2854,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     });
 
     if (
-      statementType === 'cash_flows' &&
+      activeSheetStatement === 'cash_flows' &&
       target.targetYear === '2024' &&
       manualBegCash2024 !== null &&
       !stagedBegCash2024
@@ -2337,7 +2868,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     }
 
     if (
-      statementType === 'net_assets' &&
+      activeSheetStatement === 'net_assets' &&
       target.targetYear === '2024' &&
       manualBegNetAssets2024 !== null &&
       !stagedBegNa2024
@@ -2350,158 +2881,359 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       });
     }
 
-    onStageToBatch(target.targetYear, stagedPayload);
+    onStageToBatch(target.targetYear, stagedPayload, activeSheetStatement);
     onClose();
   };
 
-  const handleSaveAllEnabledYears = () => {
+  const handleSaveAllIncludedSheets = () => {
+    if (!workbook || unconfirmedTypoPlans.length > 0 || includedPlans.length === 0) return;
     commitRememberedAliases();
 
-    // Only save targets not marked as "Verify Only" (e.g., skip saving previously uploaded comparative years)
-    const savesMap = new Map<string, Map<string, number>>();
-    const aggRecordsMap = new Map<string, Map<string, DivisionAggregationRecord>>();
-    const unmatchedForActiveYear: { lineItemId: string; rawText: string; amount: string }[] = [];
+    // Build complete snapshot combining cached sheets + currently active sheet state
+    const snapshotBySheet: Record<string, CachedSheetReviewState> = {
+      ...sheetCacheRef.current,
+    };
+    if (
+      selectedSheetName &&
+      inspectedTarget &&
+      inspectedTarget.sheetName === selectedSheetName
+    ) {
+      snapshotBySheet[selectedSheetName] = {
+        targetStatement: inspectedTarget.statementType,
+        inspection,
+        yearTargets,
+        startRow1Based,
+        lineItemColOverride,
+        rows,
+        rememberAliasMap,
+        acceptedDuplicateItemIds,
+        verifyOnlyOverrides,
+        manualBegCash2024,
+        manualBegNetAssets2024,
+        manualAmountTextByKey,
+        budgetInspection,
+        budgetYear,
+        budgetRows,
+        budgetManualTextByKey,
+      };
+    }
 
-    targetsToSave.forEach((target) => {
-      if (!savesMap.has(target.targetYear)) {
-        savesMap.set(target.targetYear, new Map<string, number>());
-      }
-      if (!aggRecordsMap.has(target.targetYear)) {
-        aggRecordsMap.set(target.targetYear, new Map<string, DivisionAggregationRecord>());
-      }
-      const yearMap = savesMap.get(target.targetYear)!;
-      const yearAggMap = aggRecordsMap.get(target.targetYear)!;
-      const contributorsByItemId = new Map<
-        string,
-        {
-          itemDef: LineItemDefinition;
-          rows: { row: ExtractedPositionRow; amount: number; aggRec?: DivisionAggregationRecord }[];
-        }
-      >();
+    const allSaveItems: MultiStatementSaveItem[] = [];
+    const unmatchedByStatement: Partial<
+      Record<StatementType, { lineItemId: string; rawText: string; amount: string }[]>
+    > = {};
 
-      rows.forEach((r) => {
-        if (!r.included) return;
-        if (
-          (statementType === 'cash_flows' &&
-            r.selectedLineItemId === 'cf-sum-beg-cash' &&
-            target.targetYear !== '2024') ||
-          (statementType === 'net_assets' &&
-            r.selectedLineItemId === 'na-beg-balance' &&
-            target.targetYear !== '2024')
-        ) {
-          return;
-        }
-        const amt = r.amountsByTargetId[target.id];
-        if (amt === null || amt === undefined || Math.abs(amt) < 0.005) return;
+    includedPlans.forEach((plan) => {
+      const sName = plan.classification.sheetName;
+      const targetStmt = plan.targetStatement;
+      if (!targetStmt) return;
+      const sheet = workbook.Sheets[sName];
+      if (!sheet) return;
 
-        if (r.selectedLineItemId) {
-          const itemDef = itemById.get(r.selectedLineItemId);
-          const normalizedAmt = itemDef?.isContra ? Math.abs(amt) : amt;
-          const nextAmt =
-            Math.round(((yearMap.get(r.selectedLineItemId) || 0) + normalizedAmt) * 10000) / 10000;
-          yearMap.set(r.selectedLineItemId, nextAmt);
+      const cached = snapshotBySheet[sName];
 
-          if (itemDef) {
-            const aggRec = r.aggregationBreakdown
-              ? buildDivisionAggregationRecordForTarget(r, target.id, itemDef, fileName) || undefined
-              : undefined;
-            const bucket = contributorsByItemId.get(itemDef.id);
-            if (bucket) {
-              bucket.rows.push({ row: r, amount: normalizedAmt, aggRec });
-            } else {
-              contributorsByItemId.set(itemDef.id, {
-                itemDef,
-                rows: [{ row: r, amount: normalizedAmt, aggRec }],
-              });
-            }
+      // 1. Statement of Comparison of Budget and Actual Amounts (SCBAA)
+      if (targetStmt === 'budget_comparison') {
+        const bState =
+          cached && cached.targetStatement === 'budget_comparison'
+            ? { year: cached.budgetYear, rows: cached.budgetRows }
+            : (() => {
+                const bInsp = extractBudgetComparisonFromSheet(sheet, selectedYear);
+                return { year: bInsp.detectedYear, rows: bInsp.rows };
+              })();
+
+        const entryMap = new Map<string, number>();
+        const budgetNotes: Record<string, string> = {};
+
+        bState.rows.forEach((r) => {
+          if (!r.included || r.isSummaryRow || !r.selectedRowId) return;
+          const addCol = (col: 'orig' | 'final' | 'actual', val: number | null) => {
+            if (val === null || Math.abs(val) < 0.005) return;
+            const k = getBudgetComparisonStorageKey(r.selectedRowId, col);
+            entryMap.set(k, Math.round(((entryMap.get(k) || 0) + val) * 100) / 100);
+          };
+          addCol('orig', r.original);
+          addCol('final', r.final);
+          addCol('actual', r.actual);
+          if (r.note.trim()) {
+            budgetNotes[r.selectedRowId] = r.note.trim();
           }
-        } else if (target.targetYear === selectedYear) {
-          unmatchedForActiveYear.push({
-            lineItemId: '',
-            rawText: r.rawName,
-            amount: formatAccounting(amt),
+        });
+
+        const entries = Array.from(entryMap.entries()).map(([lineItemId, amount]) => ({
+          lineItemId,
+          amount,
+        }));
+        if (entries.length > 0 || Object.keys(budgetNotes).length > 0) {
+          allSaveItems.push({
+            statementType: 'budget_comparison',
+            year: bState.year,
+            entries,
+            budgetNotes: Object.keys(budgetNotes).length > 0 ? budgetNotes : undefined,
           });
         }
-      });
-
-      contributorsByItemId.forEach(({ itemDef, rows: contributingRows }, itemId) => {
-        if (contributingRows.length > 1) {
-          const combinedTotal = yearMap.get(itemId) || 0;
-          const components = contributingRows.flatMap(({ row, amount, aggRec }) => {
-            if (aggRec && aggRec.components.length > 0) {
-              return aggRec.components;
-            }
-            return [
-              {
-                label: row.cleanedName || row.rawName,
-                amount: Math.round(amount * 10000) / 10000,
-                isParentOriginal: false,
-                excelRowNumber: row.excelRowNumber,
-              },
-            ];
-          });
-          const rowRefs = contributingRows
-            .map(({ row }) =>
-              row.rowId.startsWith('manual-row-')
-                ? row.cleanedName || row.rawName || 'Manual Line'
-                : `${row.cleanedName || row.rawName} (Row ${row.excelRowNumber})`
-            )
-            .join(' + ');
-          const wasAcceptedDup = Boolean(acceptedDuplicateItemIds[itemDef.id]);
-          yearAggMap.set(itemId, {
-            lineItemId: itemDef.id,
-            lineItemName: itemDef.name,
-            wasAggregated: true,
-            aggregationReason: 'duplicate_entries',
-            aggregationNote: wasAcceptedDup
-              ? `Aggregated because duplicate entries were accepted (${rowRefs}).`
-              : `Aggregated from ${contributingRows.length} duplicate entries mapped to ${itemDef.name} (${rowRefs}).`,
-            totalAmount: Math.round(combinedTotal * 10000) / 10000,
-            parentOriginalAmount: 0,
-            components,
-            sourceFileName: fileName,
-            updatedAt: new Date().toISOString(),
-          });
-        } else if (contributingRows[0]?.aggRec) {
-          yearAggMap.set(itemId, contributingRows[0].aggRec);
-        }
-      });
-
-      if (
-        statementType === 'cash_flows' &&
-        target.targetYear === '2024' &&
-        manualBegCash2024 !== null
-      ) {
-        yearMap.set('cf-sum-beg-cash', manualBegCash2024);
+        return;
       }
-      if (
-        statementType === 'net_assets' &&
-        target.targetYear === '2024' &&
-        manualBegNetAssets2024 !== null
-      ) {
-        yearMap.set('na-beg-balance', manualBegNetAssets2024);
+
+      // 2. Standard 4 Financial Statements (Position, Performance, Cash Flows, Net Assets)
+      const stmtEncodableItems = getEncodableItemsForStatement(
+        allLineItems,
+        targetStmt,
+        statementType,
+        encodableItems
+      );
+      const stmtItemById = new Map<string, LineItemDefinition>();
+      stmtEncodableItems.forEach((it) => stmtItemById.set(it.id, it));
+
+      let sheetTargets: YearImportColumnTarget[];
+      let sheetRows: ExtractedPositionRow[];
+      let sheetAcceptedDups: Record<string, boolean>;
+      let sheetVerifyOverrides: Record<string, boolean>;
+      let sheetBegCash2024: number | null;
+      let sheetBegNa2024: number | null;
+
+      if (cached && cached.targetStatement === targetStmt) {
+        sheetTargets = cached.yearTargets;
+        sheetRows = cached.rows;
+        sheetAcceptedDups = cached.acceptedDuplicateItemIds;
+        sheetVerifyOverrides = cached.verifyOnlyOverrides;
+        sheetBegCash2024 = cached.manualBegCash2024;
+        sheetBegNa2024 = cached.manualBegNetAssets2024;
+        cached.rows.forEach((r) => {
+          if (r.included && r.selectedLineItemId && cached.rememberAliasMap[r.rowId]) {
+            savePositionAlias(r.rawName, r.selectedLineItemId, targetStmt);
+          }
+        });
+      } else {
+        const insp = inspectPositionWorksheet(sheet, sName, selectedYear, comparativeYear);
+        const init = buildInitialSheetParams(insp, selectedYear);
+        const aliases = loadSavedPositionAliases(targetStmt);
+        sheetTargets = init.yearTargets;
+        sheetRows = extractPositionRowsFromSheet(
+          sheet,
+          sheetTargets,
+          Math.max(0, init.startRow1Based - 1),
+          'auto',
+          stmtEncodableItems,
+          aliases,
+          targetStmt
+        );
+        sheetAcceptedDups = {};
+        sheetVerifyOverrides = {};
+        sheetBegCash2024 = null;
+        sheetBegNa2024 = null;
+      }
+
+      const sheetEnabledTargets = sheetTargets.filter((t) => t.enabled);
+      const newestYr = sheetEnabledTargets.reduce(
+        (maxYr, t) => (Number(t.targetYear) > Number(maxYr) ? t.targetYear : maxYr),
+        sheetEnabledTargets[0]?.targetYear || ''
+      );
+
+      const sheetTargetsToSave = sheetEnabledTargets.filter((target) => {
+        const comp = compareTargetAgainstDatabase(
+          target,
+          sheetRows,
+          stmtEncodableItems,
+          dataStore[target.targetYear]?.[divisionId],
+          targetStmt
+        );
+        const isPriorComp =
+          sheetEnabledTargets.length > 1 && Number(target.targetYear) < Number(newestYr);
+        const defaultVerifyOnly = isPriorComp && comp.hasExistingData;
+        const overrideKey = `${target.id}::${target.targetYear}`;
+        const isVerifyOnly = sheetVerifyOverrides[overrideKey] ?? defaultVerifyOnly;
+        return !isVerifyOnly;
+      });
+
+      const savesMap = new Map<string, Map<string, number>>();
+      const aggRecordsMap = new Map<string, Map<string, DivisionAggregationRecord>>();
+      const unmatchedForStmt: { lineItemId: string; rawText: string; amount: string }[] = [];
+
+      sheetTargetsToSave.forEach((target) => {
+        if (!savesMap.has(target.targetYear)) {
+          savesMap.set(target.targetYear, new Map<string, number>());
+        }
+        if (!aggRecordsMap.has(target.targetYear)) {
+          aggRecordsMap.set(target.targetYear, new Map<string, DivisionAggregationRecord>());
+        }
+        const yearMap = savesMap.get(target.targetYear)!;
+        const yearAggMap = aggRecordsMap.get(target.targetYear)!;
+        const contributorsByItemId = new Map<
+          string,
+          {
+            itemDef: LineItemDefinition;
+            rows: { row: ExtractedPositionRow; amount: number; aggRec?: DivisionAggregationRecord }[];
+          }
+        >();
+
+        sheetRows.forEach((r) => {
+          if (!r.included) return;
+          if (
+            (targetStmt === 'cash_flows' &&
+              r.selectedLineItemId === 'cf-sum-beg-cash' &&
+              target.targetYear !== '2024') ||
+            (targetStmt === 'net_assets' &&
+              r.selectedLineItemId === 'na-beg-balance' &&
+              target.targetYear !== '2024')
+          ) {
+            return;
+          }
+          const amt = r.amountsByTargetId[target.id];
+          if (amt === null || amt === undefined || Math.abs(amt) < 0.005) return;
+
+          if (r.selectedLineItemId) {
+            const itemDef = stmtItemById.get(r.selectedLineItemId);
+            const normalizedAmt = itemDef?.isContra ? Math.abs(amt) : amt;
+            const nextAmt =
+              Math.round(((yearMap.get(r.selectedLineItemId) || 0) + normalizedAmt) * 10000) /
+              10000;
+            yearMap.set(r.selectedLineItemId, nextAmt);
+
+            if (itemDef) {
+              const aggRec = r.aggregationBreakdown
+                ? buildDivisionAggregationRecordForTarget(r, target.id, itemDef, fileName) ||
+                  undefined
+                : undefined;
+              const bucket = contributorsByItemId.get(itemDef.id);
+              if (bucket) {
+                bucket.rows.push({ row: r, amount: normalizedAmt, aggRec });
+              } else {
+                contributorsByItemId.set(itemDef.id, {
+                  itemDef,
+                  rows: [{ row: r, amount: normalizedAmt, aggRec }],
+                });
+              }
+            }
+          } else if (target.targetYear === selectedYear) {
+            unmatchedForStmt.push({
+              lineItemId: '',
+              rawText: r.rawName,
+              amount: formatAccounting(amt),
+            });
+          }
+        });
+
+        contributorsByItemId.forEach(({ itemDef, rows: contributingRows }, itemId) => {
+          if (contributingRows.length > 1) {
+            const combinedTotal = yearMap.get(itemId) || 0;
+            const components = contributingRows.flatMap(({ row, amount, aggRec }) => {
+              if (aggRec && aggRec.components.length > 0) {
+                return aggRec.components;
+              }
+              return [
+                {
+                  label: row.cleanedName || row.rawName,
+                  amount: Math.round(amount * 10000) / 10000,
+                  isParentOriginal: false,
+                  excelRowNumber: row.excelRowNumber,
+                },
+              ];
+            });
+            const rowRefs = contributingRows
+              .map(({ row }) =>
+                row.rowId.startsWith('manual-row-')
+                  ? row.cleanedName || row.rawName || 'Manual Line'
+                  : `${row.cleanedName || row.rawName} (Row ${row.excelRowNumber})`
+              )
+              .join(' + ');
+            const wasAcceptedDup = Boolean(sheetAcceptedDups[itemDef.id]);
+            yearAggMap.set(itemId, {
+              lineItemId: itemDef.id,
+              lineItemName: itemDef.name,
+              wasAggregated: true,
+              aggregationReason: 'duplicate_entries',
+              aggregationNote: wasAcceptedDup
+                ? `Aggregated because duplicate entries were accepted (${rowRefs}).`
+                : `Aggregated from ${contributingRows.length} duplicate entries mapped to ${itemDef.name} (${rowRefs}).`,
+              totalAmount: Math.round(combinedTotal * 10000) / 10000,
+              parentOriginalAmount: 0,
+              components,
+              sourceFileName: fileName,
+              updatedAt: new Date().toISOString(),
+            });
+          } else if (contributingRows[0]?.aggRec) {
+            yearAggMap.set(itemId, contributingRows[0].aggRec);
+          }
+        });
+
+        if (
+          targetStmt === 'cash_flows' &&
+          target.targetYear === '2024' &&
+          sheetBegCash2024 !== null
+        ) {
+          yearMap.set('cf-sum-beg-cash', sheetBegCash2024);
+        }
+        if (
+          targetStmt === 'net_assets' &&
+          target.targetYear === '2024' &&
+          sheetBegNa2024 !== null
+        ) {
+          yearMap.set('na-beg-balance', sheetBegNa2024);
+        }
+      });
+
+      savesMap.forEach((map, yr) => {
+        const entries = Array.from(map.entries()).map(([lineItemId, amount]) => ({
+          lineItemId,
+          amount,
+        }));
+        if (entries.length > 0) {
+          allSaveItems.push({
+            statementType: targetStmt,
+            year: yr,
+            entries,
+            aggregationRecords: Array.from(aggRecordsMap.get(yr)?.values() || []),
+          });
+        }
+      });
+
+      if (unmatchedForStmt.length > 0) {
+        unmatchedByStatement[targetStmt] = [
+          ...(unmatchedByStatement[targetStmt] || []),
+          ...unmatchedForStmt,
+        ];
       }
     });
 
-    const savesByYear = Array.from(savesMap.entries())
-      .map(([year, map]) => ({
-        year,
-        entries: Array.from(map.entries()).map(([lineItemId, amount]) => ({
-          lineItemId,
-          amount,
-        })),
-        aggregationRecords: Array.from(aggRecordsMap.get(year)?.values() || []),
-      }))
-      .filter((s) => s.entries.length > 0);
-
-    onSaveYearsDirectly(
-      savesByYear,
-      unmatchedForActiveYear.length > 0 ? unmatchedForActiveYear : undefined
-    );
+    if (onSaveMultiStatementWorkbook) {
+      onSaveMultiStatementWorkbook(
+        allSaveItems,
+        Object.keys(unmatchedByStatement).length > 0 ? unmatchedByStatement : undefined
+      );
+    } else {
+      const fallbackSaves = allSaveItems
+        .filter((item) => item.statementType === activeSheetStatement)
+        .map(({ year, entries, aggregationRecords }) => ({
+          year,
+          entries,
+          aggregationRecords,
+        }));
+      onSaveYearsDirectly(
+        fallbackSaves,
+        unmatchedByStatement[activeSheetStatement],
+        activeSheetStatement
+      );
+    }
     onClose();
   };
 
   if (!isOpen || !workbook) return null;
+
+  const isMultiSheetWorkbook = workbook.SheetNames.length > 1;
+  const showWorkbookPlanSection =
+    isMultiSheetWorkbook ||
+    sheetPlans.some(
+      (p) =>
+        p.classification.matchStatus === 'misspelled' ||
+        p.classification.matchStatus === 'condensed' ||
+        p.classification.matchStatus === 'unrecognized'
+    );
+  const condensedSkippedCount = sheetPlans.filter(
+    (p) => p.classification.isCondensed && !p.included
+  ).length;
+  const hasTypoGateBlock = unconfirmedTypoPlans.length > 0;
+  const isActiveSheetIncluded = Boolean(activeSheetPlan?.included && activeSheetPlan?.targetStatement);
 
   const singleTargetMatchesSelected =
     targetsToSave.length === 1 &&
@@ -2529,14 +3261,18 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             </div>
             <div className="min-w-0">
               <h3 id="excel-import-modal-title" className="text-xl sm:text-2xl font-bold text-th-text leading-snug">
-                Review Uploaded Excel File
+                {isMultiSheetWorkbook ? 'Review Uploaded Excel Workbook' : 'Review Uploaded Excel File'}
               </h3>
               <p className="text-sm sm:text-base text-th-muted mt-0.5 truncate">
                 <strong className="text-th-text">{fileName}</strong>
                 <span aria-hidden="true" className="mx-2">·</span>
                 <span>{divisionName}</span>
                 <span aria-hidden="true" className="mx-2">·</span>
-                <span>{STATEMENT_TITLE_MAP[statementType]}</span>
+                <span>
+                  {includedPlans.length > 1
+                    ? `${includedPlans.length} Detailed Statements Selected`
+                    : STATEMENT_TITLE_MAP[activeSheetStatement]}
+                </span>
               </p>
             </div>
           </div>
@@ -2553,6 +3289,505 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
         {/* Single Unified Scrollable Workspace (keeps the whole form spacious & readable at any font scale) */}
         <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 py-5 space-y-6">
+          {/* Section 0: Top-of-Sheet Title Classification, Typo Confirmation Gate & Detailed-over-Condensed Rule */}
+          {showWorkbookPlanSection && (
+            <section className="bg-th-subtle border-2 border-th-border-strong rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <Layers className="w-5 h-5 text-th-accent-text shrink-0" />
+                    <h4 className="text-base sm:text-lg font-bold text-th-text">
+                      Workbook Sheets Classified by Top-of-Sheet Title
+                    </h4>
+                  </div>
+                  <p className="text-sm text-th-muted">
+                    {includedPlans.length} sheet{includedPlans.length === 1 ? '' : 's'} ready to import
+                    {condensedSkippedCount > 0 && (
+                      <>
+                        <span aria-hidden="true" className="mx-2">·</span>
+                        <span>{condensedSkippedCount} condensed sheet{condensedSkippedCount === 1 ? '' : 's'} skipped automatically</span>
+                      </>
+                    )}
+                    {unconfirmedTypoPlans.length > 0 && (
+                      <>
+                        <span aria-hidden="true" className="mx-2">·</span>
+                        <span className="font-bold text-amber-800 dark:text-amber-300">
+                          {unconfirmedTypoPlans.length} misspelled title{unconfirmedTypoPlans.length === 1 ? '' : 's'} waiting for your confirmation
+                        </span>
+                      </>
+                    )}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsSheetPlanTableOpen((prev) => !prev)}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong transition-colors cursor-pointer shrink-0 self-start md:self-auto"
+                >
+                  <span>{isSheetPlanTableOpen ? 'Hide Sheet List' : `Show All ${sheetPlans.length} Sheets`}</span>
+                  {isSheetPlanTableOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </button>
+              </div>
+
+              {/* Mandatory Misspelled Title Confirmation Cards (Before Proceeding) */}
+              {unconfirmedTypoPlans.length > 0 && (
+                <div className="space-y-3">
+                  {unconfirmedTypoPlans.map((plan) => {
+                    const cls = plan.classification;
+                    const suggestedStmt = plan.targetStatement || cls.statementType || 'position';
+                    return (
+                      <div
+                        key={`typo-${cls.sheetName}`}
+                        className="rounded-xl bg-amber-50 dark:bg-amber-950/45 border-2 border-amber-400 dark:border-amber-700 p-4 space-y-3"
+                      >
+                        <div className="flex items-start gap-3">
+                          <AlertTriangle className="w-6 h-6 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
+                          <div className="min-w-0 space-y-1">
+                            <div className="text-base font-bold text-amber-950 dark:text-amber-100">
+                              Possible Spelling Issue on Sheet &quot;{cls.sheetName}&quot;
+                            </div>
+                            <p className="text-sm sm:text-base text-amber-900 dark:text-amber-200 leading-relaxed">
+                              Found top title: <strong className="font-mono">&quot;{cls.detectedTitleRaw}&quot;</strong>
+                            </p>
+                            <p className="text-sm sm:text-base font-bold text-th-text leading-relaxed">
+                              Did you mean <span className="underline underline-offset-2">&quot;{cls.suggestedCanonicalTitle}&quot;</span> ({STATEMENT_DISPLAY_NAMES[suggestedStmt]})?
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2.5 pl-9">
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmSheetTypo(cls.sheetName)}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm sm:text-base font-bold bg-th-accent hover:bg-th-accent-hover text-th-accent-fg shadow-xs cursor-pointer transition-colors"
+                          >
+                            <Check className="w-4 h-4 shrink-0" />
+                            <span>Yes, Confirm &quot;{STATEMENT_DISPLAY_NAMES[suggestedStmt]}&quot;</span>
+                          </button>
+
+                          <select
+                            value={suggestedStmt}
+                            onChange={(e) =>
+                              handleConfirmSheetTypo(cls.sheetName, e.target.value as StatementType)
+                            }
+                            aria-label={`Choose statement for ${cls.sheetName}`}
+                            className="min-h-[44px] px-3 py-2 rounded-xl bg-th-surface border-2 border-th-border-strong text-sm font-bold text-th-text cursor-pointer"
+                          >
+                            {ALL_STATEMENT_OPTIONS.map((stmtOpt) => (
+                              <option key={stmtOpt} value={stmtOpt}>
+                                Assign to: {STATEMENT_DISPLAY_NAMES[stmtOpt]}
+                              </option>
+                            ))}
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSheetPlanIncluded(cls.sheetName)}
+                            className="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong cursor-pointer transition-colors"
+                          >
+                            Skip This Sheet
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* All Sheets Classification Table */}
+              {isSheetPlanTableOpen && (
+                <div className="rounded-xl border border-th-border-strong bg-th-surface overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead className="bg-th-table-head text-th-table-head-fg text-xs font-bold">
+                      <tr>
+                        <th className="px-3.5 py-2.5 w-28">Include?</th>
+                        <th className="px-3.5 py-2.5">Top-of-Sheet Title &amp; Tab Name</th>
+                        <th className="px-3.5 py-2.5">Detection Result</th>
+                        <th className="px-3.5 py-2.5 min-w-[260px]">Target Financial Statement</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-th-border">
+                      {sheetPlans.map((plan) => {
+                        const cls = plan.classification;
+                        const isActiveRow = cls.sheetName === selectedSheetName;
+                        const isTypoPending = cls.matchStatus === 'misspelled' && !plan.typoConfirmed;
+                        return (
+                          <tr
+                            key={cls.sheetName}
+                            className={`transition-colors ${
+                              isActiveRow
+                                ? 'bg-th-accent/10'
+                                : !plan.included
+                                ? 'opacity-70 bg-th-subtle/40'
+                                : 'hover:bg-th-subtle/40'
+                            }`}
+                          >
+                            <td className="px-3.5 py-3 align-top">
+                              <label className="inline-flex items-center gap-2 min-h-[38px] cursor-pointer font-bold text-th-text select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={plan.included}
+                                  onChange={() => handleToggleSheetPlanIncluded(cls.sheetName)}
+                                  className="w-4 h-4 accent-th-accent cursor-pointer"
+                                />
+                                <span>{plan.included ? 'Yes' : 'Skip'}</span>
+                              </label>
+                            </td>
+
+                            <td className="px-3.5 py-3 align-top space-y-1">
+                              <div className="font-bold text-th-text break-words">
+                                {cls.detectedTitleRaw || 'No FS title found in top rows'}
+                              </div>
+                              <div className="text-xs text-th-muted font-medium flex flex-wrap items-center gap-x-2">
+                                <span>Sheet Tab: {cls.sheetName}</span>
+                                {plan.included && plan.targetStatement && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSelectActiveSheet(cls.sheetName)}
+                                      className={`font-bold cursor-pointer hover:underline ${
+                                        isActiveRow ? 'text-th-accent-text' : 'text-th-text'
+                                      }`}
+                                    >
+                                      {isActiveRow ? 'Currently Reviewing' : 'Review Sheet'}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="px-3.5 py-3 align-top">
+                              {cls.matchStatus === 'condensed' ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-th-muted">
+                                  <span>Condensed · Skipped Automatically</span>
+                                </span>
+                              ) : isTypoPending ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300">
+                                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                                  <span>Needs Spelling Confirmation</span>
+                                </span>
+                              ) : cls.isDuplicateDetailedForFs ? (
+                                <span className="text-xs sm:text-sm font-bold text-th-muted">
+                                  Duplicate Detailed · Skipped
+                                </span>
+                              ) : cls.matchStatus === 'unrecognized' && !plan.included ? (
+                                <span className="text-xs sm:text-sm font-semibold text-th-muted">
+                                  No FS Title Detected · Skipped
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                  <span>
+                                    {cls.matchStatus === 'misspelled' ? 'Confirmed Detailed' : 'Detailed · Ready'}
+                                  </span>
+                                </span>
+                              )}
+                              <div className="text-xs text-th-muted mt-0.5 max-w-md">{cls.reason}</div>
+                            </td>
+
+                            <td className="px-3.5 py-3 align-top">
+                              <select
+                                value={plan.targetStatement || ''}
+                                onChange={(e) =>
+                                  handleChangeSheetTargetStatement(cls.sheetName, e.target.value)
+                                }
+                                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-th-input border border-th-border-strong text-sm font-bold text-th-text cursor-pointer"
+                              >
+                                <option value="">Skip / Do Not Import</option>
+                                {ALL_STATEMENT_OPTIONS.map((stmtOpt) => (
+                                  <option key={stmtOpt} value={stmtOpt}>
+                                    {STATEMENT_DISPLAY_NAMES[stmtOpt]}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Included Sheet Switcher Tabs (when workbook has 2+ included sheets) */}
+              {includedPlans.length > 1 && (
+                <div className="pt-2 border-t border-th-border space-y-2">
+                  <div className="text-xs font-bold text-th-muted">
+                    Review Each Included Statement:
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {includedPlans.map((plan, idx) => {
+                      const sName = plan.classification.sheetName;
+                      const isCur = sName === selectedSheetName;
+                      const needsTypo =
+                        plan.classification.matchStatus === 'misspelled' && !plan.typoConfirmed;
+                      const stmtName = plan.targetStatement
+                        ? STATEMENT_DISPLAY_NAMES[plan.targetStatement]
+                        : sName;
+                      return (
+                        <button
+                          key={`tab-${sName}`}
+                          type="button"
+                          onClick={() => handleSelectActiveSheet(sName)}
+                          className={`px-3.5 py-2 min-h-[42px] rounded-xl text-sm font-bold border-2 transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                            isCur
+                              ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
+                              : needsTypo
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-400 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                              : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
+                          }`}
+                        >
+                          <span>
+                            {idx + 1}. {stmtName}
+                          </span>
+                          <span className="text-xs opacity-80">({sName})</span>
+                          {needsTypo && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Active Sheet Skipped Notice */}
+          {!isActiveSheetIncluded && includedPlans.length === 0 ? (
+            <section className="rounded-2xl border-2 border-dashed border-th-border-strong bg-th-subtle/50 p-8 text-center space-y-2">
+              <div className="text-lg font-bold text-th-text">
+                No Financial Statement sheets are currently selected for import.
+              </div>
+              <p className="text-sm sm:text-base text-th-muted">
+                Check &quot;Include?&quot; on any sheet in the list above and choose its Target Financial Statement to review and save.
+              </p>
+            </section>
+          ) : activeSheetStatement === 'budget_comparison' ? (
+            /* SCBAA (Statement of Comparison of Budget and Actual Amounts) Review Panel */
+            <section className="space-y-5">
+              <div className="bg-th-subtle border border-th-border-strong rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h4 className="text-base sm:text-lg font-bold text-th-text">
+                    Statement of Comparison of Budget and Actual Amounts — Sheet &quot;{selectedSheetName}&quot;
+                  </h4>
+                  <p className="text-sm text-th-muted">
+                    {budgetIncludedCount} line item{budgetIncludedCount === 1 ? '' : 's'} matched
+                    <span aria-hidden="true" className="mx-2">·</span>
+                    Target Fiscal Year: <strong className="text-th-text">FY {budgetYear}</strong>
+                  </p>
+                </div>
+
+                <label className="inline-flex items-center gap-2.5 shrink-0">
+                  <span className="text-sm font-bold text-th-text whitespace-nowrap">Save to Fiscal Year:</span>
+                  <select
+                    value={budgetYear}
+                    onChange={(e) => setBudgetYear(e.target.value)}
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-th-input border-2 border-th-border-strong text-base font-bold text-th-text cursor-pointer"
+                  >
+                    {!YEAR_RANGE.includes(budgetYear) && (
+                      <option value={budgetYear}>FY {budgetYear}</option>
+                    )}
+                    {YEAR_RANGE.map((yr) => (
+                      <option key={yr} value={yr}>
+                        FY {yr}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {/* SCBAA Totals Verification Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-4 rounded-2xl bg-th-subtle border border-th-border-strong space-y-1.5">
+                  <div className="text-xs font-bold text-th-muted">Total Receipts</div>
+                  <div className="text-sm space-y-0.5 font-mono tabular-nums">
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Original:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalReceipts.original)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Final:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalReceipts.final)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Actual:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalReceipts.actual)}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-th-subtle border border-th-border-strong space-y-1.5">
+                  <div className="text-xs font-bold text-th-muted">Total Payments</div>
+                  <div className="text-sm space-y-0.5 font-mono tabular-nums">
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Original:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalPayments.original)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Final:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalPayments.final)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Actual:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalPayments.actual)}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 space-y-1.5">
+                  <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">Net Receipts / Payment</div>
+                  <div className="text-sm space-y-0.5 font-mono tabular-nums">
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Final Budget:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.net.final)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Actual:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.net.actual)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-sans text-th-muted">Difference:</span>
+                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.net.difference)}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* SCBAA Extracted Rows Review Table */}
+              <div className="rounded-2xl border-2 border-th-border-strong bg-th-surface overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm min-w-[920px]">
+                  <thead className="bg-th-table-head text-th-table-head-fg text-xs font-bold">
+                    <tr>
+                      <th className="px-3 py-3 w-24">Include?</th>
+                      <th className="px-3 py-3">Particulars in File</th>
+                      <th className="px-3 py-3 min-w-[230px]">Official Budget Row</th>
+                      <th className="px-3 py-3 w-24 text-center">Notes</th>
+                      <th className="px-3 py-3 w-36 text-right">Original</th>
+                      <th className="px-3 py-3 w-36 text-right">Final</th>
+                      <th className="px-3 py-3 w-36 text-right">Actual</th>
+                      <th className="px-3 py-3 w-32 text-right">Difference</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-th-border">
+                    {budgetRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-10 text-center text-base text-th-muted font-medium">
+                          No Receipts or Payments rows with numeric amounts were found on sheet &quot;{selectedSheetName}&quot;.
+                        </td>
+                      </tr>
+                    ) : (
+                      budgetRows.map((bRow) => {
+                        const diff = (bRow.final || 0) - (bRow.actual || 0);
+                        const renderAmountInput = (col: 'original' | 'final' | 'actual') => {
+                          const cellKey = `${bRow.rowId}::${col}`;
+                          const val = bRow[col];
+                          const textVal =
+                            budgetManualTextByKey[cellKey] ??
+                            (val !== null && Math.abs(val) >= 0.005 ? formatAccounting(val) : '');
+                          return (
+                            <input
+                              type="text"
+                              value={textVal}
+                              onChange={(e) =>
+                                handleUpdateBudgetRowAmount(bRow.rowId, col, e.target.value)
+                              }
+                              onBlur={() => handleBlurBudgetRowAmount(bRow.rowId, col)}
+                              placeholder="0.00"
+                              className="w-full px-2.5 py-1.5 min-h-[38px] text-right font-mono text-sm font-bold tabular-nums bg-th-input border border-th-border-strong rounded-lg text-th-text"
+                            />
+                          );
+                        };
+
+                        return (
+                          <tr
+                            key={bRow.rowId}
+                            className={!bRow.included ? 'opacity-60 bg-th-subtle/40' : 'hover:bg-th-subtle/40'}
+                          >
+                            <td className="px-3 py-2.5">
+                              <label className="inline-flex items-center gap-2 cursor-pointer font-bold text-th-text">
+                                <input
+                                  type="checkbox"
+                                  checked={bRow.included}
+                                  onChange={() => handleToggleBudgetRowInclude(bRow.rowId)}
+                                  className="w-4 h-4 accent-th-accent cursor-pointer"
+                                />
+                                <span>{bRow.included ? 'Yes' : 'Skip'}</span>
+                              </label>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <div className="font-bold text-th-text">{bRow.rawName}</div>
+                              <div className="text-xs text-th-muted">
+                                Row {bRow.excelRowNumber}
+                                {bRow.sectionHint !== 'UNKNOWN' && (
+                                  <>
+                                    <span aria-hidden="true" className="mx-1.5">·</span>
+                                    <span>{bRow.sectionHint}</span>
+                                  </>
+                                )}
+                                {bRow.isSummaryRow && bRow.summaryReason && (
+                                  <>
+                                    <span aria-hidden="true" className="mx-1.5">·</span>
+                                    <span>{bRow.summaryReason}</span>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <select
+                                value={bRow.selectedRowId}
+                                onChange={(e) =>
+                                  handleSelectBudgetOfficialRow(bRow.rowId, e.target.value)
+                                }
+                                className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm font-semibold text-th-text cursor-pointer"
+                              >
+                                <option value="">— Skip / Unmatched —</option>
+                                <optgroup label="RECEIPTS">
+                                  {BUDGET_COMPARISON_ROWS.filter((d) => d.group === 'RECEIPTS').map(
+                                    (d) => (
+                                      <option key={d.id} value={d.id}>
+                                        Receipts: {d.name}
+                                      </option>
+                                    )
+                                  )}
+                                </optgroup>
+                                <optgroup label="PAYMENTS">
+                                  {BUDGET_COMPARISON_ROWS.filter((d) => d.group === 'PAYMENTS').map(
+                                    (d) => (
+                                      <option key={d.id} value={d.id}>
+                                        Payments: {d.name}
+                                      </option>
+                                    )
+                                  )}
+                                </optgroup>
+                              </select>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <input
+                                type="text"
+                                value={bRow.note}
+                                onChange={(e) =>
+                                  handleUpdateBudgetRowNote(bRow.rowId, e.target.value)
+                                }
+                                placeholder="—"
+                                className="w-full min-h-[38px] px-2 py-1 text-center font-mono text-sm bg-th-input border border-th-border-strong rounded-lg text-th-text"
+                              />
+                            </td>
+                            <td className="px-3 py-2.5">{renderAmountInput('original')}</td>
+                            <td className="px-3 py-2.5">{renderAmountInput('final')}</td>
+                            <td className="px-3 py-2.5">{renderAmountInput('actual')}</td>
+                            <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-th-text whitespace-nowrap">
+                              {formatAccounting(diff)}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : (
+            <>
           {/* Step 1: Sheet & Year Columns (Calm Summary + Expandable Settings) */}
           <section className="bg-th-subtle border border-th-border-strong rounded-2xl p-4 sm:p-5 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -2609,7 +3844,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       <span className="block text-sm font-bold text-th-text">Excel Sheet Tab</span>
                       <select
                         value={selectedSheetName}
-                        onChange={(e) => setSelectedSheetName(e.target.value)}
+                        onChange={(e) => handleSelectActiveSheet(e.target.value)}
                         className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-th-input border-2 border-th-border-strong text-base font-bold text-th-text cursor-pointer"
                       >
                         {workbook.SheetNames.map((name) => (
@@ -2753,7 +3988,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           )}
 
           {/* Step 2: Statement Verification & Summary Check */}
-          {statementType === 'position' && accountingVerificationByTarget.length > 0 && (
+          {activeSheetStatement === 'position' && accountingVerificationByTarget.length > 0 && (
             <section className="space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -2905,7 +4140,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             </section>
           )}
 
-          {statementType !== 'position' && otherStatementVerificationByTarget.length > 0 && (
+          {activeSheetStatement !== 'position' && otherStatementVerificationByTarget.length > 0 && (
             <section className="space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -2915,9 +4150,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   <h4 className="text-base sm:text-lg font-bold text-th-text flex items-center gap-2">
                     <Scale className="w-5 h-5 text-th-accent-text shrink-0" />
                     <span>
-                      {statementType === 'performance'
+                      {activeSheetStatement === 'performance'
                         ? 'Performance Summary (Revenue, Expenses & Surplus)'
-                        : statementType === 'cash_flows'
+                        : activeSheetStatement === 'cash_flows'
                         ? 'Cash Flow Activity Summary'
                         : 'Net Assets / Equity Changes Summary'}
                     </span>
@@ -2966,7 +4201,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       </div>
                     </div>
 
-                    {statementType === 'performance' && (
+                    {activeSheetStatement === 'performance' && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-th-muted">Total Revenue:</span>
@@ -3003,7 +4238,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       </div>
                     )}
 
-                    {statementType === 'cash_flows' && (
+                    {activeSheetStatement === 'cash_flows' && (
                       <div className="space-y-2.5">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base">
                           <div className="flex items-center justify-between gap-2">
@@ -3105,7 +4340,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       </div>
                     )}
 
-                    {statementType === 'net_assets' && (
+                    {activeSheetStatement === 'net_assets' && (
                       <div className="space-y-2.5">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base">
                           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -3881,7 +5116,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             )}
 
             {step3ViewMode === 'accounts' &&
-              statementType === 'cash_flows' &&
+              activeSheetStatement === 'cash_flows' &&
               hasEnabled2024Target && (
                 <div className="rounded-xl bg-sky-500/10 border-2 border-sky-500/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -3954,12 +5189,12 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
             {step3ViewMode === 'draft' ? (
               <DraftStatementPreview
-                statementType={statementType}
+                statementType={activeSheetStatement}
                 divisionId={divisionId}
                 dataStore={dataStore}
                 divisionName={divisionName}
                 selectedYear={selectedYear}
-                encodableItems={encodableItems}
+                encodableItems={encodableItemsForActiveSheet}
                 rows={rows}
                 enabledTargets={enabledTargets}
                 unmatchedCount={stats.unmatched}
@@ -4075,8 +5310,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                                 key={row.rowId}
                                 row={row}
                                 gridCols={gridCols}
-                                statementType={statementType}
-                                encodableItems={encodableItems}
+                                statementType={activeSheetStatement}
+                                encodableItems={encodableItemsForActiveSheet}
                                 enabledTargets={enabledTargets}
                                 selectedDef={selectedDef}
                                 isDup={isDup}
@@ -4135,24 +5370,43 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               })()
             )}
           </section>
+            </>
+          )}
         </div>
 
         {/* Pinned Footer Actions */}
         <div className="px-6 py-4 bg-th-subtle border-t border-th-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           <div className="text-sm sm:text-base text-th-text font-semibold">
-            {enabledTargets.length === 0
-              ? 'Select at least one year column above to continue.'
-              : targetsToSave.length === 0
-              ? `All selected columns (${verifyOnlyTargets.map((t) => `FY ${t.targetYear}`).join(' & ')}) are set to Verify Only — uncheck "Verify only" above if you want to save updates.`
-              : verifyOnlyTargets.length > 0
-              ? `Ready to save ${stats.exactOrAlias + stats.suggested} matched accounts for ${targetsToSave
-                  .map((t) => `FY ${t.targetYear}`)
-                  .join(' & ')} (${verifyOnlyTargets.map((t) => `FY ${t.targetYear}`).join(' & ')} checked against database).`
-              : targetsToSave.length > 1
-              ? `Ready to save ${stats.exactOrAlias + stats.suggested} matched accounts for ${targetsToSave
-                  .map((t) => `FY ${t.targetYear}`)
-                  .join(' & ')}.`
-              : `Target: FY ${targetsToSave[0].targetYear} (${stats.includedCount} included rows).`}
+            {hasTypoGateBlock ? (
+              <span className="text-amber-800 dark:text-amber-300 font-bold">
+                Confirm or skip {unconfirmedTypoPlans.length} misspelled sheet title
+                {unconfirmedTypoPlans.length === 1 ? '' : 's'} above before saving or loading.
+              </span>
+            ) : includedPlans.length === 0 ? (
+              'Select at least one detailed sheet above to continue.'
+            ) : includedPlans.length > 1 ? (
+              `Ready to import ${includedPlans.length} statements across this workbook (${includedPlans
+                .map((p) => STATEMENT_DISPLAY_NAMES[p.targetStatement!])
+                .join(', ')}).`
+            ) : activeSheetStatement === 'budget_comparison' ? (
+              `Target: FY ${budgetYear} · Budget Comparison (${
+                budgetRows.filter((r) => r.included && !r.isSummaryRow && r.selectedRowId).length
+              } matched rows).`
+            ) : enabledTargets.length === 0 ? (
+              'Select at least one year column above to continue.'
+            ) : targetsToSave.length === 0 ? (
+              `All selected columns (${verifyOnlyTargets.map((t) => `FY ${t.targetYear}`).join(' & ')}) are set to Verify Only — uncheck "Verify only" above if you want to save updates.`
+            ) : verifyOnlyTargets.length > 0 ? (
+              `Ready to save ${stats.exactOrAlias + stats.suggested} matched accounts for ${targetsToSave
+                .map((t) => `FY ${t.targetYear}`)
+                .join(' & ')} (${verifyOnlyTargets.map((t) => `FY ${t.targetYear}`).join(' & ')} checked against database).`
+            ) : targetsToSave.length > 1 ? (
+              `Ready to save ${stats.exactOrAlias + stats.suggested} matched accounts for ${targetsToSave
+                .map((t) => `FY ${t.targetYear}`)
+                .join(' & ')}.`
+            ) : (
+              `Target: FY ${targetsToSave[0].targetYear} (${stats.includedCount} included rows).`
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -4164,16 +5418,66 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               Cancel
             </button>
 
-            {singleTargetMatchesSelected && activeYearTarget ? (
+            {includedPlans.length > 1 ? (
+              <>
+                {activeSheetStatement !== 'budget_comparison' &&
+                  isActiveSheetIncluded &&
+                  activeYearTarget &&
+                  targetsToSave.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={
+                        hasTypoGateBlock ||
+                        (stats.includedCount === 0 &&
+                          !(activeSheetStatement === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
+                          !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
+                      }
+                      onClick={() => handleStageTargetToBatch(activeYearTarget)}
+                      className="px-5 py-3 min-h-[48px] text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border-2 border-th-border-strong rounded-xl cursor-pointer transition-colors"
+                    >
+                      Load Current Sheet (FY {activeYearTarget.targetYear}) to Form
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  disabled={hasTypoGateBlock || includedPlans.length === 0}
+                  onClick={handleSaveAllIncludedSheets}
+                  className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-sm cursor-pointer transition-colors"
+                >
+                  Save All {includedPlans.length} Included Statements
+                </button>
+              </>
+            ) : activeSheetStatement === 'budget_comparison' ? (
+              <button
+                type="button"
+                disabled={
+                  hasTypoGateBlock ||
+                  includedPlans.length === 0 ||
+                  budgetRows.filter(
+                    (r) =>
+                      r.included &&
+                      !r.isSummaryRow &&
+                      r.selectedRowId &&
+                      (r.original !== null || r.final !== null || r.actual !== null)
+                  ).length === 0
+                }
+                onClick={handleSaveAllIncludedSheets}
+                className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-sm cursor-pointer transition-colors"
+              >
+                Save Budget Comparison (FY {budgetYear})
+              </button>
+            ) : singleTargetMatchesSelected && activeYearTarget ? (
               <>
                 <button
                   type="button"
                   disabled={
-                    stats.exactOrAlias + stats.suggested === 0 &&
-                    !(statementType === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
-                    !(statementType === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null)
+                    hasTypoGateBlock ||
+                    includedPlans.length === 0 ||
+                    (stats.exactOrAlias + stats.suggested === 0 &&
+                      !(activeSheetStatement === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
+                      !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                   }
-                  onClick={handleSaveAllEnabledYears}
+                  onClick={handleSaveAllIncludedSheets}
                   className="px-5 py-3 min-h-[48px] text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border-2 border-th-border-strong rounded-xl cursor-pointer transition-colors"
                 >
                   Save Directly (FY {selectedYear})
@@ -4181,9 +5485,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 <button
                   type="button"
                   disabled={
-                    stats.includedCount === 0 &&
-                    !(statementType === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
-                    !(statementType === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null)
+                    hasTypoGateBlock ||
+                    includedPlans.length === 0 ||
+                    (stats.includedCount === 0 &&
+                      !(activeSheetStatement === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
+                      !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                   }
                   onClick={() => handleStageTargetToBatch(activeYearTarget)}
                   className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-sm cursor-pointer transition-colors"
@@ -4197,9 +5503,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   <button
                     type="button"
                     disabled={
-                      stats.includedCount === 0 &&
-                      !(statementType === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
-                      !(statementType === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null)
+                      hasTypoGateBlock ||
+                      includedPlans.length === 0 ||
+                      (stats.includedCount === 0 &&
+                        !(activeSheetStatement === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
+                        !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                     }
                     onClick={() => handleStageTargetToBatch(activeYearTarget)}
                     className="px-5 py-3 min-h-[48px] text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border-2 border-th-border-strong rounded-xl cursor-pointer transition-colors"
@@ -4210,12 +5518,14 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 <button
                   type="button"
                   disabled={
+                    hasTypoGateBlock ||
+                    includedPlans.length === 0 ||
                     targetsToSave.length === 0 ||
                     (stats.exactOrAlias + stats.suggested === 0 &&
-                      !(statementType === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
-                      !(statementType === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
+                      !(activeSheetStatement === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
+                      !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                   }
-                  onClick={handleSaveAllEnabledYears}
+                  onClick={handleSaveAllIncludedSheets}
                   className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-sm cursor-pointer transition-colors"
                 >
                   {targetsToSave.length > 0

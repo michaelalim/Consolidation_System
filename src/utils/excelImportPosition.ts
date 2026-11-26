@@ -6,6 +6,10 @@ import {
   AggregatedComponentItem,
 } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
+import {
+  BUDGET_COMPARISON_ROWS,
+  BudgetComparisonRowDefinition,
+} from '../data/budgetComparisonLineItems';
 import { YEAR_RANGE } from './yearUtils';
 
 export interface DetectedYearColumn {
@@ -482,8 +486,659 @@ export function inspectPositionWorksheet(
   };
 }
 
+function getSheetTopRowLines(
+  sheet: XLSX.WorkSheet,
+  maxRows = 22,
+  maxCols = 25
+): { rowIndex: number; rowText: string; cells: string[] }[] {
+  const { rows, totalRows } = getTrimmedSheetGrid(sheet);
+  const limit = Math.min(totalRows, maxRows);
+  const out: { rowIndex: number; rowText: string; cells: string[] }[] = [];
+
+  for (let r = 0; r < limit; r++) {
+    const row = rows[r];
+    if (!Array.isArray(row)) continue;
+    const cells: string[] = [];
+    const seenInRow = new Set<string>();
+    const colLimit = Math.min(row.length, maxCols);
+    for (let c = 0; c < colLimit; c++) {
+      const txt = getFormattedCellText(sheet, r, c, row[c]).replace(/\s+/g, ' ').trim();
+      if (!txt) continue;
+      if (!seenInRow.has(txt)) {
+        seenInRow.add(txt);
+        cells.push(txt);
+      }
+    }
+    if (cells.length > 0) {
+      out.push({
+        rowIndex: r,
+        rowText: cells.join(' ').replace(/\s+/g, ' ').trim(),
+        cells,
+      });
+    }
+  }
+
+  return out;
+}
+
+// ============================================================================
+// Top-of-Sheet Title Classification (Multi-Sheet FS Detection + Typo & Condensed Guard)
+// ============================================================================
+
+export type SheetTitleMatchStatus = 'exact' | 'misspelled' | 'condensed' | 'unrecognized';
+
+export interface SheetTopTitleClassification {
+  sheetName: string;
+  detectedTitleRaw: string;
+  suggestedCanonicalTitle: string;
+  statementType: StatementType | null;
+  matchStatus: SheetTitleMatchStatus;
+  isDetailed: boolean;
+  isCondensed: boolean;
+  isDuplicateDetailedForFs: boolean;
+  confidence: number; // 0..100
+  defaultIncluded: boolean;
+  reason: string;
+  topLinesPreview: string[];
+}
+
+export const CANONICAL_STATEMENT_TITLES: Record<StatementType, string> = {
+  position: 'DETAILED STATEMENT OF FINANCIAL POSITION',
+  performance: 'DETAILED STATEMENT OF FINANCIAL PERFORMANCE',
+  cash_flows: 'DETAILED STATEMENT OF CASH FLOWS',
+  net_assets: 'STATEMENT OF CHANGES IN NET ASSETS/EQUITY',
+  budget_comparison: 'STATEMENT OF COMPARISON OF BUDGET AND ACTUAL AMOUNTS',
+};
+
+export const STATEMENT_DISPLAY_NAMES: Record<StatementType, string> = {
+  position: 'Statement of Financial Position',
+  performance: 'Statement of Financial Performance',
+  cash_flows: 'Statement of Cash Flows',
+  net_assets: 'Statement of Changes in Net Assets/Equity',
+  budget_comparison: 'Statement of Comparison of Budget and Actual Amounts',
+};
+
+interface CanonicalTitleSpec {
+  statementType: StatementType;
+  canonicalTitle: string;
+  exactVariants: string[];
+  fuzzyPatterns: string[];
+}
+
+const CANONICAL_TITLE_SPECS: CanonicalTitleSpec[] = [
+  {
+    statementType: 'position',
+    canonicalTitle: 'DETAILED STATEMENT OF FINANCIAL POSITION',
+    exactVariants: [
+      'detailed statement of financial position',
+      'statement of financial position',
+    ],
+    fuzzyPatterns: [
+      'detailed statement of financial position',
+      'statement of financial position',
+    ],
+  },
+  {
+    statementType: 'performance',
+    canonicalTitle: 'DETAILED STATEMENT OF FINANCIAL PERFORMANCE',
+    exactVariants: [
+      'detailed statement of financial performance',
+      'statement of financial performance',
+    ],
+    fuzzyPatterns: [
+      'detailed statement of financial performance',
+      'statement of financial performance',
+    ],
+  },
+  {
+    statementType: 'cash_flows',
+    canonicalTitle: 'DETAILED STATEMENT OF CASH FLOWS',
+    exactVariants: [
+      'detailed statement of cash flows',
+      'statement of cash flows',
+    ],
+    fuzzyPatterns: [
+      'detailed statement of cash flows',
+      'statement of cash flows',
+    ],
+  },
+  {
+    statementType: 'net_assets',
+    canonicalTitle: 'STATEMENT OF CHANGES IN NET ASSETS/EQUITY',
+    exactVariants: [
+      'statement of changes in net assets equity',
+      'detailed statement of changes in net assets equity',
+      'statement of changes in net assets and equity',
+      'detailed statement of changes in net assets and equity',
+    ],
+    fuzzyPatterns: [
+      'statement of changes in net assets equity',
+      'detailed statement of changes in net assets equity',
+      'statement of changes in net assets and equity',
+    ],
+  },
+  {
+    statementType: 'budget_comparison',
+    canonicalTitle: 'STATEMENT OF COMPARISON OF BUDGET AND ACTUAL AMOUNTS',
+    exactVariants: [
+      'statement of comparison of budget and actual amounts',
+      'detailed statement of comparison of budget and actual amounts',
+      'statement of comparison of budget and actual',
+      'comparison of budget and actual amounts',
+    ],
+    fuzzyPatterns: [
+      'statement of comparison of budget and actual amounts',
+      'statement of comparison of budget and actual',
+      'comparison of budget and actual amounts',
+    ],
+  },
+];
+
+function isBoilerplateHeaderLine(text: string): boolean {
+  const low = text.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!low || low.length < 6) return true;
+  if (/^\d{4}$/.test(low)) return true;
+  if (/^[\d,.\-–—()₱$]+$/.test(low)) return true;
+  if (
+    /^(?:republic of the philippines|department of education|regional office|region\s+vi|all funds|regular agency fund|special account|for the (?:calendar )?year ended|as (?:at|of)\b|\(with\s+compa|in philippine peso|entity name|fund cluster|operating unit|organization code|particulars|account\s+(?:title|code|name)|uacs|notes?\b)/i.test(
+      low
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function normalizeTitleTokensForMatch(raw: string): {
+  tokens: string[];
+  joined: string;
+  hasCondensedWord: boolean;
+  hasCondensedExact: boolean;
+  hasDetailedWord: boolean;
+  hasDetailedExact: boolean;
+  hasConsolidatedWord: boolean;
+  hasConsolidatedExact: boolean;
+} {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(?:annex|appendix|schedule|attachment)\s+[a-z0-9\-]+\b/gi, ' ')
+    .replace(/[\/&]/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const tokens = cleaned.split(' ').filter(Boolean);
+
+  let hasCondensedWord = false;
+  let hasCondensedExact = false;
+  let hasDetailedWord = false;
+  let hasDetailedExact = false;
+  let hasConsolidatedWord = false;
+  let hasConsolidatedExact = false;
+
+  const filteredTokens: string[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok === 'consolidated') {
+      hasConsolidatedWord = true;
+      hasConsolidatedExact = true;
+      continue;
+    }
+    if (tok.length >= 8 && damerauLevenshtein(tok, 'consolidated') <= 2) {
+      hasConsolidatedWord = true;
+      continue;
+    }
+    if (tok === 'condensed') {
+      hasCondensedWord = true;
+      hasCondensedExact = true;
+      continue;
+    }
+    if (tok.length >= 6 && damerauLevenshtein(tok, 'condensed') <= 2) {
+      hasCondensedWord = true;
+      continue;
+    }
+    if (tok === 'detailed') {
+      hasDetailedWord = true;
+      hasDetailedExact = true;
+      filteredTokens.push(tok);
+      continue;
+    }
+    if (tok.length >= 5 && damerauLevenshtein(tok, 'detailed') <= 2) {
+      hasDetailedWord = true;
+      filteredTokens.push('detailed');
+      continue;
+    }
+    if (tok === 'unaudited' || tok === 'audited' || tok === 'revised' || tok === 'final') {
+      continue;
+    }
+    filteredTokens.push(tok);
+  }
+
+  return {
+    tokens: filteredTokens,
+    joined: filteredTokens.join(' '),
+    hasCondensedWord,
+    hasCondensedExact,
+    hasDetailedWord,
+    hasDetailedExact,
+    hasConsolidatedWord,
+    hasConsolidatedExact,
+  };
+}
+
+function scoreTitleAgainstTarget(
+  candidateTokens: string[],
+  candidateJoined: string,
+  targetPhrase: string
+): { score: number; exactTokenMatch: boolean; hasAnyTokenEdit: boolean } {
+  const targetTokens = targetPhrase.split(' ').filter(Boolean);
+  if (candidateTokens.length === 0 || targetTokens.length === 0) {
+    return { score: 0, exactTokenMatch: false, hasAnyTokenEdit: true };
+  }
+
+  if (candidateJoined === targetPhrase) {
+    return { score: 100, exactTokenMatch: true, hasAnyTokenEdit: false };
+  }
+
+  // Compute bidirectional token alignment using Damerau-Levenshtein
+  let fwdSum = 0;
+  let bwdBest = new Float64Array(targetTokens.length);
+  let anyTokenEdit = candidateTokens.length !== targetTokens.length;
+
+  for (let i = 0; i < candidateTokens.length; i++) {
+    const ct = candidateTokens[i];
+    let bestSim = 0;
+    for (let j = 0; j < targetTokens.length; j++) {
+      const tt = targetTokens[j];
+      const sim = ct === tt ? 1 : tokenSimilarity(ct, tt);
+      if (sim > bestSim) bestSim = sim;
+      if (sim > bwdBest[j]) bwdBest[j] = sim;
+    }
+    if (bestSim < 1) anyTokenEdit = true;
+    fwdSum += bestSim;
+  }
+
+  let bwdSum = 0;
+  for (let j = 0; j < targetTokens.length; j++) {
+    bwdSum += bwdBest[j];
+  }
+
+  const fwdAvg = fwdSum / candidateTokens.length;
+  const bwdAvg = bwdSum / targetTokens.length;
+  const tokenF1 = fwdAvg + bwdAvg > 0 ? (2 * fwdAvg * bwdAvg) / (fwdAvg + bwdAvg) : 0;
+
+  const maxLen = Math.max(candidateJoined.length, targetPhrase.length);
+  const fullSim =
+    maxLen > 0
+      ? Math.max(0, 1 - damerauLevenshtein(candidateJoined, targetPhrase) / maxLen)
+      : 0;
+
+  const combined = Math.round((tokenF1 * 0.72 + fullSim * 0.28) * 99);
+  return {
+    score: Math.max(0, Math.min(99, combined)),
+    exactTokenMatch: false,
+    hasAnyTokenEdit: anyTokenEdit,
+  };
+}
+
 /**
- * Picks the most likely worksheet matching the requested financial statement in a multi-sheet workbook.
+ * Inspects the top title area of a worksheet (before line items/tables) to classify which
+ * Financial Statement it represents, whether it is Detailed vs. Condensed, and whether its
+ * top title contains misspellings that require user confirmation before proceeding.
+ */
+export function classifyWorksheetFromTopTitle(
+  sheet: XLSX.WorkSheet,
+  sheetName: string
+): SheetTopTitleClassification {
+  const topLines = getSheetTopRowLines(sheet, 22, 25);
+  const topLinesPreview = topLines.slice(0, 8).map((l) => l.rowText);
+
+  // Determine where the first numeric/year header or line-item table starts so we stay in the title block
+  const inspectionHint = inspectPositionWorksheet(sheet, sheetName, '2025', '2024');
+  const titleCutoffRow =
+    inspectionHint.headerRowIndex >= 0
+      ? Math.min(20, inspectionHint.headerRowIndex + 1)
+      : 16;
+
+  // Build candidate strings from rows above the table header (individual cells + whole row + 2-row wraps)
+  const candidates: { raw: string; rowIndex: number }[] = [];
+  const seenCand = new Set<string>();
+  const addCandidate = (raw: string, rowIndex: number) => {
+    const clean = raw.replace(/\s+/g, ' ').trim();
+    if (!clean || isBoilerplateHeaderLine(clean)) return;
+    if (seenCand.has(clean.toLowerCase())) return;
+    seenCand.add(clean.toLowerCase());
+    candidates.push({ raw: clean, rowIndex });
+  };
+
+  const titleRows = topLines.filter((l) => l.rowIndex < titleCutoffRow);
+  for (let i = 0; i < titleRows.length; i++) {
+    const line = titleRows[i];
+    // Prefer whole row text and also individual long cell strings
+    addCandidate(line.rowText, line.rowIndex);
+    if (line.cells.length > 1) {
+      for (const cell of line.cells) {
+        addCandidate(cell, line.rowIndex);
+      }
+    }
+    // Wrapped two-line title (e.g., "DETAILED STATEMENT OF" + "FINANCIAL POSITION")
+    if (i + 1 < titleRows.length) {
+      const next = titleRows[i + 1];
+      if (
+        next.rowIndex === line.rowIndex + 1 &&
+        !isBoilerplateHeaderLine(line.rowText) &&
+        !isBoilerplateHeaderLine(next.rowText) &&
+        line.rowText.length <= 45 &&
+        next.rowText.length <= 45
+      ) {
+        addCandidate(`${line.rowText} ${next.rowText}`, line.rowIndex);
+      }
+    }
+  }
+
+  let bestMatch: {
+    raw: string;
+    spec: CanonicalTitleSpec;
+    score: number;
+    isExact: boolean;
+    isDetailed: boolean;
+    isCondensed: boolean;
+    hasQualifierTypo: boolean;
+    rowIndex: number;
+  } | null = null;
+
+  for (const cand of candidates) {
+    const norm = normalizeTitleTokensForMatch(cand.raw);
+    if (norm.tokens.length < 3) continue;
+    // Reject obvious line item names that don't resemble a statement title
+    const hasStatementOrBudgetCue = norm.tokens.some(
+      (t) =>
+        t === 'statement' ||
+        tokenSimilarity(t, 'statement') >= 0.72 ||
+        t === 'comparison' ||
+        tokenSimilarity(t, 'comparison') >= 0.75 ||
+        t === 'balance'
+    );
+    if (!hasStatementOrBudgetCue) continue;
+
+    for (const spec of CANONICAL_TITLE_SPECS) {
+      // Guard against SFP <-> SFPe cross-match when the differentiating final noun matches another FS strongly
+      const isExactVariant = spec.exactVariants.includes(norm.joined);
+      const hasQualifierTypo =
+        (norm.hasDetailedWord && !norm.hasDetailedExact) ||
+        (norm.hasCondensedWord && !norm.hasCondensedExact) ||
+        (norm.hasConsolidatedWord && !norm.hasConsolidatedExact);
+
+      if (isExactVariant && !hasQualifierTypo) {
+        const isExactDetailed = norm.hasDetailedWord;
+        const candidateScore = 100 + (isExactDetailed ? 1 : 0);
+        if (!bestMatch || candidateScore > bestMatch.score) {
+          bestMatch = {
+            raw: cand.raw,
+            spec,
+            score: 100,
+            isExact: true,
+            isDetailed: isExactDetailed,
+            isCondensed: norm.hasCondensedWord,
+            hasQualifierTypo: false,
+            rowIndex: cand.rowIndex,
+          };
+        }
+        continue;
+      }
+
+      // Fuzzy match against canonical patterns
+      let bestPatScore = 0;
+      for (const pat of spec.fuzzyPatterns) {
+        const res = scoreTitleAgainstTarget(norm.tokens, norm.joined, pat);
+        if (res.score > bestPatScore) {
+          bestPatScore = res.score;
+        }
+      }
+
+      // Disambiguate "financial position" vs "financial performance"
+      if (spec.statementType === 'position' || spec.statementType === 'performance') {
+        const lastToken = norm.tokens[norm.tokens.length - 1] || '';
+        const simPos = Math.max(
+          ...norm.tokens.map((t) => tokenSimilarity(t, 'position'))
+        );
+        const simPerf = Math.max(
+          ...norm.tokens.map((t) => tokenSimilarity(t, 'performance'))
+        );
+        if (spec.statementType === 'position' && simPerf > simPos + 0.12) {
+          bestPatScore = Math.max(0, bestPatScore - 20);
+        }
+        if (spec.statementType === 'performance' && simPos > simPerf + 0.12) {
+          bestPatScore = Math.max(0, bestPatScore - 20);
+        }
+        if (
+          spec.statementType === 'position' &&
+          tokenSimilarity(lastToken, 'position') >= 0.72
+        ) {
+          bestPatScore = Math.min(99, bestPatScore + 4);
+        }
+        if (
+          spec.statementType === 'performance' &&
+          tokenSimilarity(lastToken, 'performance') >= 0.72
+        ) {
+          bestPatScore = Math.min(99, bestPatScore + 4);
+        }
+      }
+
+      if (bestPatScore >= 64) {
+        const effectiveScore = bestPatScore;
+        if (
+          !bestMatch ||
+          effectiveScore > bestMatch.score ||
+          (effectiveScore === bestMatch.score && cand.rowIndex < bestMatch.rowIndex)
+        ) {
+          bestMatch = {
+            raw: cand.raw,
+            spec,
+            score: effectiveScore,
+            isExact: isExactVariant && !hasQualifierTypo,
+            isDetailed: norm.hasDetailedWord,
+            isCondensed: norm.hasCondensedWord,
+            hasQualifierTypo,
+            rowIndex: cand.rowIndex,
+          };
+        }
+      }
+    }
+  }
+
+  if (!bestMatch) {
+    // Also detect explicit Balance Sheet fallback if top text says "BALANCE SHEET" cleanly
+    const balanceCand = candidates.find((c) => /\bbalance\s+sheet\b/i.test(c.raw));
+    if (balanceCand) {
+      const isCond = /\bcondens/i.test(balanceCand.raw);
+      return {
+        sheetName,
+        detectedTitleRaw: balanceCand.raw,
+        suggestedCanonicalTitle: 'DETAILED STATEMENT OF FINANCIAL POSITION',
+        statementType: 'position',
+        matchStatus: isCond ? 'condensed' : 'misspelled',
+        isDetailed: /\bdetail/i.test(balanceCand.raw),
+        isCondensed: isCond,
+        isDuplicateDetailedForFs: false,
+        confidence: 78,
+        defaultIncluded: !isCond,
+        reason: isCond
+          ? 'Condensed Balance Sheet skipped automatically — detailed sheets are used instead.'
+          : `Found "${balanceCand.raw}" — confirm if this represents "DETAILED STATEMENT OF FINANCIAL POSITION".`,
+        topLinesPreview,
+      };
+    }
+
+    return {
+      sheetName,
+      detectedTitleRaw: candidates[0]?.raw || topLinesPreview[0] || '',
+      suggestedCanonicalTitle: '',
+      statementType: null,
+      matchStatus: 'unrecognized',
+      isDetailed: false,
+      isCondensed: false,
+      isDuplicateDetailedForFs: false,
+      confidence: 0,
+      defaultIncluded: false,
+      reason: 'No Financial Statement title recognized in the top rows of this sheet.',
+      topLinesPreview,
+    };
+  }
+
+  if (bestMatch.isCondensed) {
+    return {
+      sheetName,
+      detectedTitleRaw: bestMatch.raw,
+      suggestedCanonicalTitle: bestMatch.spec.canonicalTitle,
+      statementType: bestMatch.spec.statementType,
+      matchStatus: 'condensed',
+      isDetailed: bestMatch.isDetailed,
+      isCondensed: true,
+      isDuplicateDetailedForFs: false,
+      confidence: bestMatch.score,
+      defaultIncluded: false,
+      reason:
+        'Condensed sheet skipped automatically — detailed sheets are used instead (condensed reports are generated automatically from the database).',
+      topLinesPreview,
+    };
+  }
+
+  // Note: Net Assets and Budget Comparison don't require the word "DETAILED" to be exact
+  const needsMisspellingConfirmation = !bestMatch.isExact || bestMatch.hasQualifierTypo;
+  const matchStatus: SheetTitleMatchStatus = needsMisspellingConfirmation
+    ? 'misspelled'
+    : 'exact';
+
+  return {
+    sheetName,
+    detectedTitleRaw: bestMatch.raw,
+    suggestedCanonicalTitle: bestMatch.spec.canonicalTitle,
+    statementType: bestMatch.spec.statementType,
+    matchStatus,
+    isDetailed:
+      bestMatch.isDetailed ||
+      bestMatch.spec.statementType === 'net_assets' ||
+      bestMatch.spec.statementType === 'budget_comparison',
+    isCondensed: false,
+    isDuplicateDetailedForFs: false,
+    confidence: bestMatch.score,
+    defaultIncluded: true,
+    reason: needsMisspellingConfirmation
+      ? `Title spelling differs from "${bestMatch.spec.canonicalTitle}" — please confirm before importing.`
+      : `Detected ${STATEMENT_DISPLAY_NAMES[bestMatch.spec.statementType]} from top-of-sheet title.`,
+    topLinesPreview,
+  };
+}
+
+/**
+ * Classifies every worksheet in an uploaded workbook using top-of-sheet titles.
+ * Enforces Detailed-over-Condensed precedence and skips Condensed/duplicate sheets by default.
+ */
+export function classifyWorkbookSheets(
+  workbook: XLSX.WorkBook
+): SheetTopTitleClassification[] {
+  const rawList = workbook.SheetNames.map((name) => {
+    const sheet = workbook.Sheets[name];
+    if (!sheet) {
+      return {
+        sheetName: name,
+        detectedTitleRaw: '',
+        suggestedCanonicalTitle: '',
+        statementType: null,
+        matchStatus: 'unrecognized' as SheetTitleMatchStatus,
+        isDetailed: false,
+        isCondensed: false,
+        isDuplicateDetailedForFs: false,
+        confidence: 0,
+        defaultIncluded: false,
+        reason: 'Empty worksheet.',
+        topLinesPreview: [],
+      };
+    }
+    return classifyWorksheetFromTopTitle(sheet, name);
+  });
+
+  // Check per StatementType whether an explicitly detailed sheet exists
+  const hasExplicitDetailedByFs = new Map<StatementType, boolean>();
+  rawList.forEach((c) => {
+    if (
+      c.statementType &&
+      !c.isCondensed &&
+      (c.isDetailed || /\bdetail/i.test(c.detectedTitleRaw))
+    ) {
+      hasExplicitDetailedByFs.set(c.statementType, true);
+    }
+  });
+
+  // Mark non-detailed siblings when an explicit Detailed sheet exists for Position/Performance/Cash Flows
+  const afterCondensedPass = rawList.map((c) => {
+    if (
+      c.statementType &&
+      !c.isCondensed &&
+      (c.statementType === 'position' ||
+        c.statementType === 'performance' ||
+        c.statementType === 'cash_flows') &&
+      hasExplicitDetailedByFs.get(c.statementType) &&
+      !c.isDetailed
+    ) {
+      return {
+        ...c,
+        isCondensed: true,
+        matchStatus: 'condensed' as SheetTitleMatchStatus,
+        defaultIncluded: false,
+        reason:
+          'Summary/condensed version skipped automatically because a Detailed sheet was found for this statement.',
+      };
+    }
+    return c;
+  });
+
+  // Deduplicate if multiple detailed sheets exist for the same FS (prefer exact detailed, highest confidence)
+  const chosenPrimaryByFs = new Map<StatementType, string>();
+  const candidatePriority = (c: SheetTopTitleClassification): number => {
+    let p = c.confidence;
+    if (c.matchStatus === 'exact') p += 20;
+    if (c.isDetailed) p += 10;
+    return p;
+  };
+
+  (['position', 'performance', 'cash_flows', 'net_assets', 'budget_comparison'] as StatementType[]).forEach(
+    (fs) => {
+      const candidates = afterCondensedPass.filter(
+        (c) => c.statementType === fs && !c.isCondensed && c.defaultIncluded
+      );
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => candidatePriority(b) - candidatePriority(a));
+        chosenPrimaryByFs.set(fs, candidates[0].sheetName);
+      }
+    }
+  );
+
+  return afterCondensedPass.map((c) => {
+    if (
+      c.statementType &&
+      c.defaultIncluded &&
+      chosenPrimaryByFs.get(c.statementType) !== c.sheetName
+    ) {
+      return {
+        ...c,
+        isDuplicateDetailedForFs: true,
+        defaultIncluded: false,
+        reason: `Skipped duplicate sheet — "${chosenPrimaryByFs.get(
+          c.statementType
+        )}" is already selected for ${STATEMENT_DISPLAY_NAMES[c.statementType]}.`,
+      };
+    }
+    return c;
+  });
+}
+
+/**
+ * Picks the most likely worksheet matching the requested financial statement in a multi-sheet workbook,
+ * strictly prioritizing top-of-sheet title classification and Detailed sheets over Condensed sheets.
  */
 export function pickBestPositionSheetName(
   workbook: XLSX.WorkBook,
@@ -492,61 +1147,19 @@ export function pickBestPositionSheetName(
   const names = workbook.SheetNames;
   if (names.length <= 1) return names[0] || '';
 
-  const sheetMatchesName = (name: string): boolean => {
-    if (statementType === 'performance') {
-      return /(performance|income\s*statement|\bsfpe\b)/i.test(name);
-    }
-    if (statementType === 'cash_flows') {
-      return /(cash\s*flow|\bscf\b)/i.test(name);
-    }
-    if (statementType === 'net_assets') {
-      return /(net\s*assets|changes\s*in\s*(?:net\s*assets|equity)|\bscnae\b)/i.test(name);
-    }
-    return (
-      /(position|balance\s*sheet|\bsfp\b|\bbs\b)/i.test(name) &&
-      !/(performance|\bsfpe\b)/i.test(name)
-    );
-  };
+  const classifications = classifyWorkbookSheets(workbook);
+  const matching = classifications.find(
+    (c) => c.statementType === statementType && c.defaultIncluded
+  );
+  if (matching) return matching.sheetName;
 
-  const directHit = names.find(sheetMatchesName);
-  if (directHit) return directHit;
+  const nonCondensed = classifications.find(
+    (c) => c.statementType === statementType && !c.isCondensed
+  );
+  if (nonCondensed) return nonCondensed.sheetName;
 
-  for (const name of names) {
-    const sheet = workbook.Sheets[name];
-    if (!sheet) continue;
-    const topText = getSheetTopTextSample(sheet, 14, 30);
-
-    if (statementType === 'performance') {
-      if (
-        /statement of financial performance|service and business income|current operating expenses|surplus\/?\(deficit\)\s*from\s*current\s*operations/i.test(
-          topText
-        )
-      ) {
-        return name;
-      }
-    } else if (statementType === 'cash_flows') {
-      if (
-        /statement of cash flows|cash flows from operating|cash inflows|cash outflows/i.test(
-          topText
-        )
-      ) {
-        return name;
-      }
-    } else if (statementType === 'net_assets') {
-      if (
-        /statement of changes in net assets|changes in net assets\/equity|restated balance|changes in accounting policy/i.test(
-          topText
-        )
-      ) {
-        return name;
-      }
-    } else if (
-      /statement of financial position|total assets|current assets/i.test(topText) &&
-      !/statement of financial performance/i.test(topText)
-    ) {
-      return name;
-    }
-  }
+  const anyFirstIncluded = classifications.find((c) => c.defaultIncluded);
+  if (anyFirstIncluded) return anyFirstIncluded.sheetName;
 
   return names[0];
 }
@@ -4665,4 +5278,277 @@ export function compareTargetAgainstDatabase(
     diffByLineItemId,
   };
 }
+
+// ============================================================================
+// Statement of Comparison of Budget and Actual Amounts (SCBAA) Extractor
+// ============================================================================
+
+export interface ExtractedBudgetComparisonRow {
+  rowId: string;
+  excelRowNumber: number;
+  rawName: string;
+  sectionHint: 'RECEIPTS' | 'PAYMENTS' | 'UNKNOWN';
+  note: string;
+  original: number | null;
+  final: number | null;
+  actual: number | null;
+  included: boolean;
+  selectedRowId: string; // matches BudgetComparisonRowDefinition.id
+  confidence: number;
+  isSummaryRow: boolean;
+  summaryReason?: string;
+}
+
+export interface BudgetComparisonSheetInspection {
+  detectedYear: string;
+  headerRowIndex: number;
+  particularsCol: number;
+  notesCol: number | null;
+  originalCol: number | null;
+  finalCol: number | null;
+  actualCol: number | null;
+  rows: ExtractedBudgetComparisonRow[];
+}
+
+export function extractBudgetComparisonFromSheet(
+  sheet: XLSX.WorkSheet,
+  fallbackYear: string
+): BudgetComparisonSheetInspection {
+  const { rows, totalRows, totalCols } = getTrimmedSheetGrid(sheet);
+
+  // 1. Detect fiscal year from top header lines
+  let detectedYear = YEAR_RANGE.includes(fallbackYear) ? fallbackYear : YEAR_RANGE[0];
+  const topLines = getSheetTopRowLines(sheet, 18, 20);
+  for (const line of topLines) {
+    const m = line.rowText.match(/\b(?:december\s*31|dec\.?\s*31|cy|fy|year\s*ended)?[,\s]*\b(20\d{2})\b/i);
+    if (m && YEAR_RANGE.includes(m[1])) {
+      detectedYear = m[1];
+      break;
+    }
+  }
+
+  // 2. Locate column header row (Particulars / Original / Final / Actual)
+  let headerRowIndex = -1;
+  let particularsCol = 0;
+  let notesCol: number | null = null;
+  let originalCol: number | null = null;
+  let finalCol: number | null = null;
+  let actualCol: number | null = null;
+
+  const maxScan = Math.min(totalRows, 35);
+  for (let r = 0; r < maxScan; r++) {
+    const row = rows[r];
+    if (!Array.isArray(row)) continue;
+
+    let rowOrigCol: number | null = null;
+    let rowFinalCol: number | null = null;
+    let rowActualCol: number | null = null;
+    let rowPartCol: number | null = null;
+    let rowNotesCol: number | null = null;
+
+    for (let c = 0; c < Math.min(totalCols, 20); c++) {
+      const curText = getFormattedCellText(sheet, r, c, row[c]).toLowerCase().trim();
+      const aboveText =
+        r > 0 && Array.isArray(rows[r - 1])
+          ? getFormattedCellText(sheet, r - 1, c, rows[r - 1][c]).toLowerCase().trim()
+          : '';
+      const combined = `${aboveText} ${curText}`.trim();
+
+      if (rowPartCol === null && /\bparticulars\b/.test(combined)) {
+        rowPartCol = c;
+      }
+      if (rowNotesCol === null && /^notes?$/i.test(curText)) {
+        rowNotesCol = c;
+      }
+      if (rowOrigCol === null && /\boriginal\b/.test(curText)) {
+        rowOrigCol = c;
+      }
+      if (
+        rowFinalCol === null &&
+        /\bfinal\b/.test(curText) &&
+        !/\bdifference\b|\bvariance\b/.test(curText)
+      ) {
+        rowFinalCol = c;
+      }
+      if (
+        rowActualCol === null &&
+        /\bactual\b/.test(combined) &&
+        !/\bdifference\b|\bvariance\b/.test(combined)
+      ) {
+        rowActualCol = c;
+      }
+    }
+
+    // Also look 1 row below if row has "Budgeted Amount" / "Particulars"
+    if (
+      (rowOrigCol !== null && rowFinalCol !== null) ||
+      (rowPartCol !== null && (rowActualCol !== null || rowOrigCol !== null))
+    ) {
+      headerRowIndex = r;
+      if (rowPartCol !== null) particularsCol = rowPartCol;
+      if (rowNotesCol !== null) notesCol = rowNotesCol;
+      if (rowOrigCol !== null) originalCol = rowOrigCol;
+      if (rowFinalCol !== null) finalCol = rowFinalCol;
+      if (rowActualCol !== null) actualCol = rowActualCol;
+      break;
+    }
+  }
+
+  // Fallback column layout if headers were absent/merged abnormally
+  if (originalCol === null || finalCol === null || actualCol === null) {
+    const numericCols: number[] = [];
+    const scanStart = headerRowIndex >= 0 ? headerRowIndex + 1 : 6;
+    for (let c = 0; c < Math.min(totalCols, 15); c++) {
+      let nums = 0;
+      for (let r = scanStart; r < Math.min(totalRows, scanStart + 40); r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+        const fmt = getFormattedCellText(sheet, r, c, row[c]);
+        const p = parseExcelNumericCell(row[c], fmt);
+        if (p.hasValue && Math.abs(p.value) > 0.005) nums++;
+      }
+      if (nums >= 2) numericCols.push(c);
+    }
+    if (numericCols.length >= 3) {
+      originalCol = originalCol ?? numericCols[0];
+      finalCol = finalCol ?? numericCols[1];
+      actualCol = actualCol ?? numericCols[2];
+    }
+  }
+
+  // 3. Extract rows under RECEIPTS / PAYMENTS
+  const extractedRows: ExtractedBudgetComparisonRow[] = [];
+  const startRow = headerRowIndex >= 0 ? headerRowIndex + 1 : 0;
+  let currentGroup: 'RECEIPTS' | 'PAYMENTS' | 'UNKNOWN' = 'UNKNOWN';
+
+  const getNumAt = (r: number, col: number | null): number | null => {
+    if (col === null || !Array.isArray(rows[r])) return null;
+    const fmt = getFormattedCellText(sheet, r, col, rows[r][col]);
+    const p = parseExcelNumericCell(rows[r][col], fmt);
+    return p.hasValue ? p.value : null;
+  };
+
+  const matchScbaaRow = (
+    label: string,
+    groupHint: 'RECEIPTS' | 'PAYMENTS' | 'UNKNOWN'
+  ): { def: BudgetComparisonRowDefinition | null; confidence: number } => {
+    const cleaned = cleanAccountLabel(label);
+    if (!cleaned) return { def: null, confidence: 0 };
+
+    const candidates =
+      groupHint === 'UNKNOWN'
+        ? BUDGET_COMPARISON_ROWS
+        : BUDGET_COMPARISON_ROWS.filter((r) => r.group === groupHint);
+
+    let best: { def: BudgetComparisonRowDefinition; score: number } | null = null;
+    for (const def of candidates) {
+      const score = scoreStringSimilarity(cleaned, def.name);
+      if (!best || score > best.score) {
+        best = { def, score };
+      }
+    }
+    if (best && best.score >= 66) {
+      return { def: best.def, confidence: best.score };
+    }
+    return { def: null, confidence: best?.score || 0 };
+  };
+
+  for (let r = startRow; r < totalRows; r++) {
+    const row = rows[r];
+    if (!Array.isArray(row)) continue;
+
+    // Pick label from particularsCol or first non-empty text column before numeric cols
+    const earliestNumCol = Math.min(
+      ...[originalCol, finalCol, actualCol].filter((x): x is number => x !== null),
+      totalCols
+    );
+    let label = getFormattedCellText(sheet, r, particularsCol, row[particularsCol]);
+    if (!label) {
+      for (let c = 0; c < earliestNumCol; c++) {
+        if (c === notesCol) continue;
+        const t = getFormattedCellText(sheet, r, c, row[c]);
+        if (t && !looksLikeNoteOrCodeOnly(t)) {
+          label = t;
+          break;
+        }
+      }
+    }
+    if (!label) continue;
+
+    const low = label.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (/^receipts?$/.test(low)) {
+      currentGroup = 'RECEIPTS';
+      continue;
+    }
+    if (/^payments?$/.test(low)) {
+      currentGroup = 'PAYMENTS';
+      continue;
+    }
+
+    const origVal = getNumAt(r, originalCol);
+    const finalVal = getNumAt(r, finalCol);
+    const actualVal = getNumAt(r, actualCol);
+    const hasAnyNum =
+      origVal !== null || finalVal !== null || actualVal !== null;
+
+    if (!hasAnyNum) continue;
+
+    const noteVal =
+      notesCol !== null
+        ? getFormattedCellText(sheet, r, notesCol, row[notesCol])
+        : '';
+
+    const isSummaryRow =
+      /^(?:total\s+(?:receipts|payments)|net\s+receipts\s*\/?\s*payments?|sub-?total|total\b)/i.test(
+        low
+      );
+
+    if (isSummaryRow) {
+      extractedRows.push({
+        rowId: `scbaa-xl-${r + 1}`,
+        excelRowNumber: r + 1,
+        rawName: label,
+        sectionHint: currentGroup,
+        note: noteVal,
+        original: origVal,
+        final: finalVal,
+        actual: actualVal,
+        included: false,
+        selectedRowId: '',
+        confidence: 0,
+        isSummaryRow: true,
+        summaryReason: 'Total / Net summary row (auto-computed)',
+      });
+      continue;
+    }
+
+    const { def, confidence } = matchScbaaRow(label, currentGroup);
+    extractedRows.push({
+      rowId: `scbaa-xl-${r + 1}`,
+      excelRowNumber: r + 1,
+      rawName: label,
+      sectionHint: currentGroup,
+      note: noteVal,
+      original: origVal,
+      final: finalVal,
+      actual: actualVal,
+      included: Boolean(def),
+      selectedRowId: def ? def.id : '',
+      confidence,
+      isSummaryRow: false,
+    });
+  }
+
+  return {
+    detectedYear,
+    headerRowIndex,
+    particularsCol,
+    notesCol,
+    originalCol,
+    finalCol,
+    actualCol,
+    rows: extractedRows,
+  };
+}
+
 

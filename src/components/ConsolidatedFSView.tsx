@@ -13,7 +13,7 @@ import { formatAccounting } from '../utils/formatters';
 import { YEAR_RANGE, getComparativeYear } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { AccountingBalanceCheck } from './AccountingBalanceCheck';
-import { FinancialStatementSidebar, FinancialStatementType } from './FinancialStatementSidebar';
+import { FinancialStatementType } from './FinancialStatementSidebar';
 import { TipsButton } from './TipsButton';
 import { Printer, Download, Building2, Eye, EyeOff, Search, X, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
 
@@ -592,21 +592,16 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[1780px] mx-auto px-2 sm:px-4 py-4">
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        <FinancialStatementSidebar
-          selectedStatement={selectedStatement}
-          onSelectStatement={setSelectedStatement}
-        />
-        <div className="@container flex-1 min-w-0 w-full space-y-6">
+    <div className="w-full space-y-5">
+      <div className="@container w-full space-y-5">
       {/* Control Toolbar (No-Print) */}
-      <div className="bg-th-surface border-2 border-th-border rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 no-print transition-colors">
+      <div className="civic-card p-4 sm:p-5 space-y-4 no-print transition-colors">
         {/* Row 1: Consolidation Count, Year & Primary Actions */}
         <div className="flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 min-w-0">
-            <div className="flex items-center gap-2.5 min-h-[42px] px-3.5 sm:px-4 py-2 bg-th-subtle text-th-text border-2 border-th-border-strong rounded-xl text-sm sm:text-base font-bold shadow-xs max-w-full">
-              <Building2 className="w-5 h-5 text-th-muted shrink-0" />
-              <span>Consolidating {divisionsReportingCount} of {divisions.length} Divisions</span>
+            <div className="flex items-center gap-2.5 min-h-[42px] px-3.5 sm:px-4 py-2 bg-th-subtle text-th-text border border-th-border-strong rounded-xl text-sm sm:text-base font-bold max-w-full">
+              <Building2 className="w-5 h-5 text-th-accent-text shrink-0" />
+              <span>Combining {divisionsReportingCount} of {divisions.length} Offices</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -619,7 +614,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     if (YEAR_RANGE.includes(prevYr)) onSelectYear(prevYr);
                   }}
                   disabled={!YEAR_RANGE.includes(String(Number(selectedYear) - 1))}
-                  className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border-2 border-th-border-strong text-th-text transition-colors cursor-pointer"
+                  className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border border-th-border-strong text-th-text transition-colors cursor-pointer"
                   title="Previous Fiscal Year"
                   aria-label="Previous Fiscal Year"
                 >
@@ -629,7 +624,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                   value={selectedYear}
                   onChange={(e) => onSelectYear(e.target.value)}
                   aria-label="Select Fiscal Year"
-                  className="min-h-[42px] px-4 py-2 text-base font-bold text-th-text bg-th-input border-2 border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent focus:ring-2 focus:ring-th-accent/20 cursor-pointer shadow-xs"
+                  className="min-h-[42px] px-4 py-2 text-base font-bold text-th-text bg-th-input border border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent cursor-pointer"
                 >
                   {YEAR_RANGE.map((yr) => (
                     <option key={yr} value={yr}>
@@ -644,7 +639,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     if (YEAR_RANGE.includes(nextYr)) onSelectYear(nextYr);
                   }}
                   disabled={!YEAR_RANGE.includes(String(Number(selectedYear) + 1))}
-                  className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border-2 border-th-border-strong text-th-text transition-colors cursor-pointer"
+                  className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border border-th-border-strong text-th-text transition-colors cursor-pointer"
                   title="Next Fiscal Year"
                   aria-label="Next Fiscal Year"
                 >
@@ -661,18 +656,18 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
             <button
               type="button"
               onClick={handleExportCSV}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-th-text bg-th-subtle border-2 border-th-border-strong hover:bg-th-subtle-hover rounded-xl shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-th-text bg-th-subtle border border-th-border-strong hover:bg-th-subtle-hover rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-4 h-4 text-th-muted shrink-0" />
-              <span>CSV Export</span>
+              <span>Export CSV</span>
             </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-xl shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-xl shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="w-4 h-4 shrink-0" />
-              <span>Print Consolidated FS</span>
+              <span>Print Regional Copy</span>
             </button>
           </div>
         </div>
@@ -687,7 +682,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Find account in sheet..."
-                className="w-full min-h-[40px] pl-9 pr-8 py-2 text-sm font-semibold text-th-text bg-th-input border-2 border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent focus:ring-2 focus:ring-th-accent/20"
+                className="w-full min-h-[42px] pl-9 pr-8 py-2 text-sm font-semibold text-th-text bg-th-input border border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent"
               />
               {searchQuery && (
                 <button
@@ -704,34 +699,55 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
             {(selectedStatement === 'position' ||
               selectedStatement === 'performance' ||
               selectedStatement === 'cash_flows') && (
-              <button
-                type="button"
-                onClick={() => setIsCondensed(!isCondensed)}
-                className={`min-h-[40px] px-4 py-2 text-sm font-bold rounded-xl border-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isCondensed
-                    ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-xs'
-                    : 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
-                }`}
-                title="Toggle between Detailed and Condensed statement view"
-              >
-                {isCondensed ? 'Condensed FS' : 'Detailed FS'}
-              </button>
+              <div className="inline-flex p-1 bg-th-subtle border border-th-border rounded-xl shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsCondensed(false)}
+                  className={`min-h-[34px] px-3.5 py-1 text-sm font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    !isCondensed
+                      ? 'bg-th-primary text-th-primary-fg shadow-2xs'
+                      : 'text-th-muted hover:text-th-text'
+                  }`}
+                >
+                  Detailed Report
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsCondensed(true)}
+                  className={`min-h-[34px] px-3.5 py-1 text-sm font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    isCondensed
+                      ? 'bg-th-primary text-th-primary-fg shadow-2xs'
+                      : 'text-th-muted hover:text-th-text'
+                  }`}
+                >
+                  Condensed Summary
+                </button>
+              </div>
             )}
 
             {selectedStatement !== 'budget_comparison' && (
             <button
               type="button"
               onClick={() => setHideZeroRows(!hideZeroRows)}
-              className={`min-h-[40px] px-4 py-2 text-sm font-bold rounded-xl border-2 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-xs ${
+              className={`min-h-[42px] px-4 py-2 text-sm font-bold rounded-xl border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
                 hideZeroRows
                   ? 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
-                  : 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
+                  : 'bg-th-primary text-th-primary-fg border-th-primary'
               }`}
             >
               {hideZeroRows ? <EyeOff className="w-4 h-4 text-th-muted shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
-              <span>{hideZeroRows ? 'Zero Balances Hidden' : 'Showing All Accounts'}</span>
+              <span>{hideZeroRows ? 'Zero Rows Hidden' : 'Showing All Rows'}</span>
             </button>
             )}
+
+            <TipsButton heading="Regional Consolidated Report">
+              <p>
+                Automatically combines figures from all reporting Schools Division Offices for FY {selectedYear} and prior year {priorYear}.
+              </p>
+              <p>
+                Switch between <strong className="text-th-text">Detailed Report</strong> and <strong className="text-th-text">Condensed Summary</strong>, or print an official A4 copy anytime.
+              </p>
+            </TipsButton>
           </div>
 
           <div className="hidden sm:flex items-center gap-2 text-sm text-th-text font-bold shrink-0">
@@ -799,7 +815,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
       {/* Notice Banner for Divisions Excluded Due to Aggregated Accumulated Depreciation */}
       {selectedStatement === 'position' &&
         (excludedDivisionsCurr.length > 0 || (showComparative && excludedDivisionsPrior.length > 0)) && (
-        <div className="p-4 bg-red-50 dark:bg-red-950/50 border-2 border-red-300 dark:border-red-800 rounded-2xl flex items-start gap-3 text-red-900 dark:text-red-100 no-print">
+        <div className="p-4 bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 rounded-2xl flex items-start gap-3 text-red-900 dark:text-red-100 no-print">
           <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
           <div className="text-sm leading-relaxed space-y-1">
             <div className="font-bold">
@@ -835,7 +851,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
       )}
 
       {/* Official Financial Statement Document Container */}
-      <div className="bg-white text-black p-4 sm:p-8 lg:p-12 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0">
+      <div className="bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
         {/* Document Header */}
         <div className="text-center mb-8">
           <div className="text-base font-bold">Department of Education</div>
@@ -2667,7 +2683,6 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
           </table>
         </div>
         )}
-      </div>
         </div>
       </div>
     </div>

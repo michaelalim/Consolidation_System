@@ -43,6 +43,21 @@ const CHECK_STATEMENTS: Record<AuditCheckItem['id'], string> = {
     'SCF Jan 1 Cash = Prior Year Dec 31 Cash',
 };
 
+const CHECK_PLAIN_EXPLANATIONS: Record<AuditCheckItem['id'], string> = {
+  sfp_accum_surplus_vs_na_ending:
+    'Balance Sheet equity matches the ending balance in Changes in Equity.',
+  sfp_cash_vs_cf_ending:
+    'Cash on the Balance Sheet matches ending cash on the Cash Flows report.',
+  equity_vs_assets_less_liab:
+    'Total Assets minus Liabilities equals Total Net Assets / Equity.',
+  perf_surplus_vs_na_surplus:
+    'Surplus/Deficit on Income & Expenses matches Changes in Equity.',
+  na_beg_vs_prev_ending:
+    'This year’s Jan 1 Equity starts with last year’s Dec 31 ending Equity.',
+  cf_beg_vs_prev_ending:
+    'This year’s Jan 1 Cash starts with last year’s Dec 31 ending Cash.',
+};
+
 type CellHighlight = 'pass' | 'fail' | 'context' | undefined;
 
 interface SnippetRow {
@@ -629,11 +644,14 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
             ) : (
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             )}
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="text-xs sm:text-[13px] font-semibold text-th-text leading-snug">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="text-sm font-bold text-th-text leading-snug">
                 {check.number}. {CHECK_STATEMENTS[check.id]}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="text-xs text-th-muted leading-snug">
+                {CHECK_PLAIN_EXPLANATIONS[check.id]}
+              </div>
+              <div className="flex items-center gap-3 pt-0.5">
                 {renderYearStatus(check.currentYear)}
                 <span className="text-th-border-strong" aria-hidden="true">·</span>
                 {renderYearStatus(check.priorYear)}
@@ -661,7 +679,7 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
       <button
         type="button"
         onClick={onToggle}
-        className="fixed right-5 bottom-7 z-40 bg-th-primary text-th-primary-fg hover:opacity-95 px-4 py-3 min-h-[46px] rounded-xl shadow-2xl flex items-center gap-2.5 text-sm sm:text-base font-bold transition-transform hover:-translate-y-0.5 no-print border-2 border-th-border-strong cursor-pointer"
+        className="fixed right-5 bottom-7 z-40 bg-th-primary text-th-primary-fg hover:opacity-95 px-4 py-3 min-h-[46px] rounded-xl shadow-2xl flex items-center gap-2.5 text-sm sm:text-base font-bold transition-transform hover:-translate-y-0.5 no-print border border-white/15 cursor-pointer"
         title="Open Audit Checks"
       >
         <Scale className="w-5 h-5 shrink-0" />
@@ -680,10 +698,10 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
 
   return (
     <aside
-      className={`bg-th-surface border-l-2 border-th-border shadow-2xl transition-colors flex flex-col z-40 no-print ${
+      className={`bg-th-surface border-l border-th-border shadow-2xl transition-colors flex flex-col z-40 no-print ${
         isPinned
-          ? 'w-full lg:w-[26.5rem] shrink-0 sticky top-[calc(4.75rem+2px)] h-[calc(100vh-4.75rem-2px)] border-th-border'
-          : 'fixed top-[calc(4.75rem+2px)] right-0 w-[26.5rem] max-w-[95vw] h-[calc(100vh-4.75rem-2px)] border-l-2 border-th-border-strong'
+          ? 'w-full lg:w-[27rem] shrink-0 sticky top-[68px] h-[calc(100vh-68px)]'
+          : 'fixed top-[68px] right-0 w-[27rem] max-w-[95vw] h-[calc(100vh-68px)] border-l border-th-border-strong'
       }`}
     >
       {/* Drawer Header */}

@@ -23,7 +23,7 @@ interface ThemeContextValue {
 }
 
 const LOCAL_STORAGE_KEY_MODE = 'deped_ro6_theme_mode_v3';
-const LOCAL_STORAGE_KEY_THEME = 'deped_ro6_color_theme_v1';
+const LOCAL_STORAGE_KEY_THEME = 'deped_ro6_color_theme_v2';
 const LOCAL_STORAGE_KEY_CONTRAST_ACCENT = 'deped_ro6_contrast_accent_v1';
 const LOCAL_STORAGE_KEY_TEXT_SCALE = 'deped_ro6_text_scale_v1';
 const LOCAL_STORAGE_KEY_SECOND_NAV_HEIGHT = 'deped_ro6_second_nav_height_v1';
@@ -58,7 +58,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {
       // ignore
     }
-    return 'midnight-magenta';
+    return 'civic-ledger';
   });
 
   const [useContrastAccent, setUseContrastAccent] = useState<boolean>(() => {
