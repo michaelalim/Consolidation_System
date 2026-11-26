@@ -13,10 +13,15 @@ import {
 } from '../data/budgetComparisonLineItems';
 import { YEAR_RANGE, getComparativeYear } from '../utils/yearUtils';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
+import { formatBudgetComparisonNumber } from '../utils/budgetComparisonCalculations';
 import { calculateCashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
 import { SearchableLineItemSelect } from './SearchableLineItemSelect';
-import { DraftStatementPreview } from './DraftStatementPreview';
+import {
+  DraftStatementPreview,
+  DraftAuditColumnMarker,
+  DraftAuditFlagKey,
+} from './DraftStatementPreview';
 import {
   SheetInspectionResult,
   YearImportColumnTarget,
@@ -69,6 +74,14 @@ const STATEMENT_TITLE_MAP: Record<StatementType, string> = {
   cash_flows: 'Statement of Cash Flows',
   net_assets: 'Statement of Changes in Net Assets/Equity',
   budget_comparison: 'Statement of Comparison of Budget and Actual Amounts',
+};
+
+const SHORT_STATEMENT_TAB_LABELS: Record<StatementType, string> = {
+  position: 'Financial Position',
+  performance: 'Financial Performance',
+  cash_flows: 'Cash Flows',
+  net_assets: 'Net Assets / Equity',
+  budget_comparison: 'Budget vs Actual',
 };
 
 const ALL_STATEMENT_OPTIONS: StatementType[] = [
@@ -215,6 +228,55 @@ const formatItemPlacementPath = (item: LineItemDefinition): string => {
     .filter((part, idx, arr) => idx === 0 || part.toLowerCase() !== arr[idx - 1]?.toLowerCase());
   return parts.join(' → ');
 };
+
+function normalizeExtractedBudgetRows(
+  extracted: ExtractedBudgetComparisonRow[]
+): ExtractedBudgetComparisonRow[] {
+  const byOfficialId = new Map<string, ExtractedBudgetComparisonRow[]>();
+  const unmatchedRows: ExtractedBudgetComparisonRow[] = [];
+
+  extracted.forEach((r) => {
+    if (r.isSummaryRow) return;
+    if (r.included && r.selectedRowId) {
+      const list = byOfficialId.get(r.selectedRowId) || [];
+      list.push(r);
+      byOfficialId.set(r.selectedRowId, list);
+    } else if (r.original !== null || r.final !== null || r.actual !== null) {
+      unmatchedRows.push({ ...r, included: false, selectedRowId: '' });
+    }
+  });
+
+  const canonicalRows: ExtractedBudgetComparisonRow[] = BUDGET_COMPARISON_ROWS.map((def) => {
+    const matched = byOfficialId.get(def.id) || [];
+    const sumCol = (col: 'original' | 'final' | 'actual'): number | null => {
+      const vals = matched
+        .map((m) => m[col])
+        .filter((v): v is number => v !== null && v !== undefined);
+      if (vals.length === 0) return null;
+      return Math.round(vals.reduce((s, v) => s + v, 0) * 100) / 100;
+    };
+    const uniqueNotes = Array.from(
+      new Set(matched.map((m) => m.note.trim()).filter(Boolean))
+    );
+
+    return {
+      rowId: def.id,
+      excelRowNumber: matched[0]?.excelRowNumber || 0,
+      rawName: def.name,
+      sectionHint: def.group,
+      note: uniqueNotes.join(', '),
+      original: sumCol('original'),
+      final: sumCol('final'),
+      actual: sumCol('actual'),
+      included: true,
+      selectedRowId: def.id,
+      confidence: matched.length > 0 ? Math.max(...matched.map((m) => m.confidence)) : 100,
+      isSummaryRow: false,
+    };
+  });
+
+  return [...canonicalRows, ...unmatchedRows];
+}
 
 interface DbComparisonTargetEntry {
   target: YearImportColumnTarget;
@@ -949,9 +1011,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
   const [isLumpedDepPromptOpen, setIsLumpedDepPromptOpen] = useState<boolean>(false);
   const [dismissedLumpedKey, setDismissedLumpedKey] = useState<string>('');
-  const [step3ViewMode, setStep3ViewMode] = useState<'accounts' | 'draft'>('accounts');
+  const [step3ViewMode, setStep3ViewMode] = useState<'accounts' | 'draft'>('draft');
   const [verifyOnlyOverrides, setVerifyOnlyOverrides] = useState<Record<string, boolean>>({});
   const [collapsedDiffTargets, setCollapsedDiffTargets] = useState<Record<string, boolean>>({});
+  const [isDbCheckOpen, setIsDbCheckOpen] = useState<boolean>(false);
+  const [isSummaryTotalsOpen, setIsSummaryTotalsOpen] = useState<boolean>(false);
   const [expandedAggRowIds, setExpandedAggRowIds] = useState<Record<string, boolean>>({});
   const [manualBegCash2024, setManualBegCash2024] = useState<number | null>(null);
   const [isEditingModalBegCash2024, setIsEditingModalBegCash2024] = useState<boolean>(false);
@@ -972,6 +1036,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
   const sheetCacheRef = useRef<Record<string, CachedSheetReviewState>>({});
   const restoredExtractionSigRef = useRef<string>('');
+  const budgetInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const comparativeYear = getComparativeYear(selectedYear);
 
@@ -1038,12 +1103,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
     setSheetPlans(initialPlans);
     setIsSheetPlanTableOpen(
-      workbook.SheetNames.length > 1 ||
-        initialPlans.some(
-          (p) =>
-            p.classification.matchStatus === 'misspelled' ||
-            p.classification.matchStatus === 'condensed'
-        )
+      initialPlans.some((p) => p.classification.matchStatus === 'misspelled')
     );
     setSelectedSheetName(initialSheetName);
     setRows([]);
@@ -1058,9 +1118,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     setHighlightedRowId(null);
     setDismissedLumpedKey('');
     setIsLumpedDepPromptOpen(false);
-    setStep3ViewMode('accounts');
+    setStep3ViewMode('draft');
     setVerifyOnlyOverrides({});
     setCollapsedDiffTargets({});
+    setIsDbCheckOpen(false);
+    setIsSummaryTotalsOpen(false);
     setExpandedAggRowIds({});
     setManualBegCash2024(null);
     setIsEditingModalBegCash2024(false);
@@ -1127,7 +1189,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       persistCurrentSheetToCache();
       setFilterMode('all');
       setRowSearchQuery('');
-      setStep3ViewMode('accounts');
+      setStep3ViewMode('draft');
+      setIsDbCheckOpen(false);
+      setIsSummaryTotalsOpen(false);
       setActiveDropdownRowId(null);
       setPendingDupPeersByRowId({});
       setHighlightedRowId(null);
@@ -1193,7 +1257,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       const bInsp = extractBudgetComparisonFromSheet(sheet, selectedYear);
       setBudgetInspection(bInsp);
       setBudgetYear(bInsp.detectedYear);
-      setBudgetRows(bInsp.rows);
+      setBudgetRows(normalizeExtractedBudgetRows(bInsp.rows));
       setBudgetManualTextByKey({});
       setInspection(null);
       setYearTargets([]);
@@ -1935,6 +1999,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       const netAssetsChange = begAdjSum + cyChangesSum;
 
       const warnings: string[] = [];
+      const rowFlags: Partial<Record<DraftAuditFlagKey, string>> = {};
       if (unmatchedIncludedRows.length > 0) {
         const unmatchedSum = unmatchedIncludedRows.reduce((s, u) => s + u.amount, 0);
         warnings.push(
@@ -1947,19 +2012,23 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       if (activeSheetStatement === 'performance') {
         const sheetRev = excelTotalRevenueRow?.amountsByTargetId[target.id] ?? null;
         if (sheetRev !== null && Math.abs(sheetRev - revenueSum) > 1.0) {
+          const diff = Math.abs(sheetRev - revenueSum);
           warnings.push(
             `Computed Revenue (₱${formatAccounting(revenueSum)}) differs from sheet Total Revenue (₱${formatAccounting(
               sheetRev
-            )}) by ₱${formatAccounting(Math.abs(sheetRev - revenueSum))}.`
+            )}) by ₱${formatAccounting(diff)}.`
           );
+          rowFlags.perf_revenue = `Diff vs sheet ₱${formatAccounting(diff)}`;
         }
         const sheetExp = excelTotalExpensesRow?.amountsByTargetId[target.id] ?? null;
         if (sheetExp !== null && Math.abs(sheetExp - expensesSum) > 1.0) {
+          const diff = Math.abs(sheetExp - expensesSum);
           warnings.push(
             `Computed Operating Expenses (₱${formatAccounting(expensesSum)}) differs from sheet Total Expenses (₱${formatAccounting(
               sheetExp
-            )}) by ₱${formatAccounting(Math.abs(sheetExp - expensesSum))}.`
+            )}) by ₱${formatAccounting(diff)}.`
           );
+          rowFlags.perf_expenses = `Diff vs sheet ₱${formatAccounting(diff)}`;
         }
         const sheetSurplus = excelPeriodSurplusRow?.amountsByTargetId[target.id] ?? null;
         if (
@@ -1967,20 +2036,24 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           Math.abs(sheetSurplus - periodSurplus) > 1.0 &&
           Math.abs(sheetSurplus - opsSurplus) > 1.0
         ) {
+          const diff = Math.abs(sheetSurplus - periodSurplus);
           warnings.push(
             `Computed Surplus/(Deficit) (₱${formatAccounting(periodSurplus)}) differs from sheet Surplus/(Deficit) (₱${formatAccounting(
               sheetSurplus
-            )}) by ₱${formatAccounting(Math.abs(sheetSurplus - periodSurplus))}.`
+            )}) by ₱${formatAccounting(diff)}.`
           );
+          rowFlags.perf_surplus = `Diff vs sheet ₱${formatAccounting(diff)}`;
         }
       } else if (activeSheetStatement === 'cash_flows') {
         const sheetNetCash = excelCashIncDecRow?.amountsByTargetId[target.id] ?? null;
         if (sheetNetCash !== null && Math.abs(sheetNetCash - netCashChange) > 1.0) {
+          const diff = Math.abs(sheetNetCash - netCashChange);
           warnings.push(
             `Computed Net Cash Change (₱${formatAccounting(netCashChange)}) differs from sheet Increase/(Decrease) in Cash (₱${formatAccounting(
               sheetNetCash
-            )}) by ₱${formatAccounting(Math.abs(sheetNetCash - netCashChange))}.`
+            )}) by ₱${formatAccounting(diff)}.`
           );
+          rowFlags.cf_net_change = `Diff vs sheet ₱${formatAccounting(diff)}`;
         }
       }
 
@@ -2055,6 +2128,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         target,
         isHealthy: warnings.length === 0,
         warnings,
+        rowFlags,
         unmatchedCount: unmatchedIncludedRows.length,
         revenueSum,
         psSum,
@@ -2092,6 +2166,49 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       };
     });
   }, [activeSheetStatement, deferredRows, enabledTargets, itemById, dataStore, divisionId, encodableItemsForActiveSheet, manualBegCash2024, manualBegNetAssets2024]);
+
+  const draftAuditMarkersByColKey = useMemo<Record<string, DraftAuditColumnMarker>>(() => {
+    const map: Record<string, DraftAuditColumnMarker> = {};
+    if (activeSheetStatement === 'position') {
+      accountingVerificationByTarget.forEach((v) => {
+        const issues: string[] = [];
+        const rowFlags: Partial<Record<DraftAuditFlagKey, string>> = {};
+        if (!v.isLooseBalanced) {
+          issues.push(
+            `Assets ≠ Liabilities + Equity by ₱${formatAccounting(v.absEquationDiff)}.`
+          );
+          rowFlags.position_equation = `Equation off by ₱${formatAccounting(v.absEquationDiff)}`;
+        }
+        if (v.excelAssetsVal !== null && v.assetsDiff !== null && v.assetsDiff > 1.0) {
+          issues.push(
+            `Computed Assets (₱${formatAccounting(v.computedAssetsSum)}) differs from sheet Total Assets (₱${formatAccounting(v.excelAssetsVal)}) by ₱${formatAccounting(v.assetsDiff)}.`
+          );
+          rowFlags.position_assets = `Diff vs sheet ₱${formatAccounting(v.assetsDiff)}`;
+        }
+        if (v.unmatchedCount > 0) {
+          issues.push(`${v.unmatchedCount} included row(s) still need an official account match.`);
+        }
+        map[v.target.id] = {
+          colKey: v.target.id,
+          yearLabel: `FY ${v.target.targetYear}`,
+          isHealthy: issues.length === 0,
+          issues,
+          rowFlags,
+        };
+      });
+    } else if (activeSheetStatement !== 'budget_comparison') {
+      otherStatementVerificationByTarget.forEach((s) => {
+        map[s.target.id] = {
+          colKey: s.target.id,
+          yearLabel: `FY ${s.target.targetYear}`,
+          isHealthy: s.isHealthy,
+          issues: s.warnings,
+          rowFlags: s.rowFlags,
+        };
+      });
+    }
+    return map;
+  }, [activeSheetStatement, accountingVerificationByTarget, otherStatementVerificationByTarget]);
 
   // Previous / Existing Database Verification per enabled year column
   const dbComparisonEntries = useMemo(() => {
@@ -2620,28 +2737,52 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
   // SCBAA (Budget Comparison) row & summary state
   const budgetLiveSummary = useMemo(() => {
-    const computeGroup = (group: 'RECEIPTS' | 'PAYMENTS') => {
-      let original = 0;
-      let final = 0;
-      let actual = 0;
-      budgetRows.forEach((r) => {
-        if (!r.included || r.isSummaryRow || !r.selectedRowId) return;
-        const def = BUDGET_COMPARISON_ROWS.find((d) => d.id === r.selectedRowId);
-        if (!def || def.group !== group) return;
-        original += r.original || 0;
-        final += r.final || 0;
-        actual += r.actual || 0;
+    const rowById = new Map<string, ExtractedBudgetComparisonRow>();
+    budgetRows.forEach((r) => {
+      if (r.included && !r.isSummaryRow && r.selectedRowId) {
+        rowById.set(r.selectedRowId, r);
+      }
+    });
+
+    const buildSection = (group: 'RECEIPTS' | 'PAYMENTS') => {
+      const sectionRows = BUDGET_COMPARISON_ROWS.filter((d) => d.group === group).map((def) => {
+        const row = rowById.get(def.id);
+        const original = row?.original ?? 0;
+        const final = row?.final ?? 0;
+        const actual = row?.actual ?? 0;
+        const difference = Math.round((final - actual) * 100) / 100;
+        return {
+          ...def,
+          note: row?.note ?? '',
+          original,
+          final,
+          actual,
+          difference,
+          rawOriginal: row?.original ?? null,
+          rawFinal: row?.final ?? null,
+          rawActual: row?.actual ?? null,
+        };
       });
+
+      const original = Math.round(sectionRows.reduce((s, r) => s + r.original, 0) * 100) / 100;
+      const final = Math.round(sectionRows.reduce((s, r) => s + r.final, 0) * 100) / 100;
+      const actual = Math.round(sectionRows.reduce((s, r) => s + r.actual, 0) * 100) / 100;
+      const difference = Math.round((final - actual) * 100) / 100;
+
       return {
-        original: Math.round(original * 100) / 100,
-        final: Math.round(final * 100) / 100,
-        actual: Math.round(actual * 100) / 100,
-        difference: Math.round((final - actual) * 100) / 100,
+        rows: sectionRows,
+        totals: { original, final, actual, difference },
       };
     };
-    const totalReceipts = computeGroup('RECEIPTS');
-    const totalPayments = computeGroup('PAYMENTS');
+
+    const receiptsSection = buildSection('RECEIPTS');
+    const paymentsSection = buildSection('PAYMENTS');
+    const totalReceipts = receiptsSection.totals;
+    const totalPayments = paymentsSection.totals;
+
     return {
+      receipts: receiptsSection.rows,
+      payments: paymentsSection.rows,
       totalReceipts,
       totalPayments,
       net: {
@@ -2654,24 +2795,66 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   }, [budgetRows]);
 
   const budgetIncludedCount = useMemo(
-    () => budgetRows.filter((r) => r.included && !r.isSummaryRow && Boolean(r.selectedRowId)).length,
+    () =>
+      budgetRows.filter(
+        (r) =>
+          r.included &&
+          !r.isSummaryRow &&
+          Boolean(r.selectedRowId) &&
+          ((r.original !== null && Math.abs(r.original) >= 0.005) ||
+            (r.final !== null && Math.abs(r.final) >= 0.005) ||
+            (r.actual !== null && Math.abs(r.actual) >= 0.005) ||
+            r.note.trim() !== '')
+      ).length,
     [budgetRows]
   );
 
-  const handleToggleBudgetRowInclude = (rowId: string) => {
-    setBudgetRows((prev) =>
-      prev.map((r) => (r.rowId === rowId ? { ...r, included: !r.included } : r))
-    );
+  const unmatchedBudgetRows = useMemo(
+    () =>
+      budgetRows.filter(
+        (r) =>
+          !r.isSummaryRow &&
+          !r.selectedRowId &&
+          (r.original !== null || r.final !== null || r.actual !== null)
+      ),
+    [budgetRows]
+  );
+
+  const handleAssignUnmatchedBudgetRow = (unmatchedRowId: string, officialRowId: string) => {
+    if (!officialRowId) return;
+    setBudgetRows((prev) => {
+      const source = prev.find((r) => r.rowId === unmatchedRowId);
+      if (!source) return prev;
+      const addVal = (a: number | null, b: number | null): number | null => {
+        if (a === null && b === null) return null;
+        return Math.round(((a || 0) + (b || 0)) * 100) / 100;
+      };
+      return prev
+        .filter((r) => r.rowId !== unmatchedRowId)
+        .map((r) => {
+          if (r.rowId !== officialRowId) return r;
+          const mergedNote = [r.note.trim(), source.note.trim()].filter(Boolean).join(', ');
+          return {
+            ...r,
+            included: true,
+            note: mergedNote,
+            original: addVal(r.original, source.original),
+            final: addVal(r.final, source.final),
+            actual: addVal(r.actual, source.actual),
+          };
+        });
+    });
+    setBudgetManualTextByKey((prev) => {
+      const next = { ...prev };
+      delete next[`${officialRowId}::original`];
+      delete next[`${officialRowId}::final`];
+      delete next[`${officialRowId}::actual`];
+      return next;
+    });
   };
 
-  const handleSelectBudgetOfficialRow = (rowId: string, officialRowId: string) => {
-    setBudgetRows((prev) =>
-      prev.map((r) =>
-        r.rowId === rowId
-          ? { ...r, selectedRowId: officialRowId, included: Boolean(officialRowId) }
-          : r
-      )
-    );
+  const handleDismissUnmatchedBudgetRow = (unmatchedRowId: string) => {
+    setBudgetRows((prev) => prev.filter((r) => r.rowId !== unmatchedRowId));
   };
 
   const handleUpdateBudgetRowNote = (rowId: string, note: string) => {
@@ -2709,6 +2892,35 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       ...prev,
       [key]: Math.abs(parsed) >= 0.005 ? formatAccounting(parsed) : '',
     }));
+  };
+
+  const focusBudgetCell = (rowIndex: number, col: 'original' | 'final' | 'actual') => {
+    const targetRow = BUDGET_COMPARISON_ROWS[rowIndex];
+    if (!targetRow) return;
+    const el = budgetInputRefs.current[`${targetRow.id}::${col}`];
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  };
+
+  const handleBudgetNumericKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    rowId: string,
+    col: 'original' | 'final' | 'actual'
+  ) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const rowIdx = BUDGET_COMPARISON_ROWS.findIndex((r) => r.id === rowId);
+      if (rowIdx < 0) return;
+      if (col === 'original') {
+        focusBudgetCell(rowIdx, 'final');
+      } else if (col === 'final') {
+        focusBudgetCell(rowIdx, 'actual');
+      } else if (rowIdx + 1 < BUDGET_COMPARISON_ROWS.length) {
+        focusBudgetCell(rowIdx + 1, 'original');
+      }
+    }
   };
 
   const handleStageTargetToBatch = (target: YearImportColumnTarget) => {
@@ -2939,16 +3151,27 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             ? { year: cached.budgetYear, rows: cached.budgetRows }
             : (() => {
                 const bInsp = extractBudgetComparisonFromSheet(sheet, selectedYear);
-                return { year: bInsp.detectedYear, rows: bInsp.rows };
+                return {
+                  year: bInsp.detectedYear,
+                  rows: normalizeExtractedBudgetRows(bInsp.rows),
+                };
               })();
 
         const entryMap = new Map<string, number>();
         const budgetNotes: Record<string, string> = {};
 
+        BUDGET_COMPARISON_ROWS.forEach((def) => {
+          entryMap.set(getBudgetComparisonStorageKey(def.id, 'orig'), 0);
+          entryMap.set(getBudgetComparisonStorageKey(def.id, 'final'), 0);
+          entryMap.set(getBudgetComparisonStorageKey(def.id, 'actual'), 0);
+        });
+
+        let hasAnyBudgetData = false;
         bState.rows.forEach((r) => {
           if (!r.included || r.isSummaryRow || !r.selectedRowId) return;
           const addCol = (col: 'orig' | 'final' | 'actual', val: number | null) => {
             if (val === null || Math.abs(val) < 0.005) return;
+            hasAnyBudgetData = true;
             const k = getBudgetComparisonStorageKey(r.selectedRowId, col);
             entryMap.set(k, Math.round(((entryMap.get(k) || 0) + val) * 100) / 100);
           };
@@ -2956,6 +3179,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           addCol('final', r.final);
           addCol('actual', r.actual);
           if (r.note.trim()) {
+            hasAnyBudgetData = true;
             budgetNotes[r.selectedRowId] = r.note.trim();
           }
         });
@@ -2964,7 +3188,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           lineItemId,
           amount,
         }));
-        if (entries.length > 0 || Object.keys(budgetNotes).length > 0) {
+        if (hasAnyBudgetData) {
           allSaveItems.push({
             statementType: 'budget_comparison',
             year: bState.year,
@@ -3254,23 +3478,23 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         aria-labelledby="excel-import-modal-title"
       >
         {/* Pinned Header */}
-        <div className="px-6 py-4 bg-th-subtle border-b border-th-border flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="p-3 bg-th-primary text-th-primary-fg rounded-xl border border-th-border-strong shrink-0">
-              <FileSpreadsheet className="w-6 h-6" />
+        <div className="px-5 sm:px-6 py-3.5 bg-th-subtle border-b border-th-border flex items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2.5 bg-th-primary text-th-primary-fg rounded-xl border border-th-border-strong shrink-0">
+              <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 id="excel-import-modal-title" className="text-xl sm:text-2xl font-bold text-th-text leading-snug">
+              <h3 id="excel-import-modal-title" className="text-lg sm:text-xl font-bold text-th-text leading-tight truncate">
                 {isMultiSheetWorkbook ? 'Review Uploaded Excel Workbook' : 'Review Uploaded Excel File'}
               </h3>
-              <p className="text-sm sm:text-base text-th-muted mt-0.5 truncate">
+              <p className="text-xs sm:text-sm text-th-muted mt-0.5 truncate">
                 <strong className="text-th-text">{fileName}</strong>
-                <span aria-hidden="true" className="mx-2">·</span>
+                <span aria-hidden="true" className="mx-1.5">·</span>
                 <span>{divisionName}</span>
-                <span aria-hidden="true" className="mx-2">·</span>
+                <span aria-hidden="true" className="mx-1.5">·</span>
                 <span>
                   {includedPlans.length > 1
-                    ? `${includedPlans.length} Detailed Statements Selected`
+                    ? `${includedPlans.length} Detailed Statements`
                     : STATEMENT_TITLE_MAP[activeSheetStatement]}
                 </span>
               </p>
@@ -3279,90 +3503,76 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong transition-colors cursor-pointer shrink-0"
             aria-label="Close import review"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
             <span className="hidden sm:inline">Close</span>
           </button>
         </div>
 
-        {/* Single Unified Scrollable Workspace (keeps the whole form spacious & readable at any font scale) */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 py-5 space-y-6">
-          {/* Section 0: Top-of-Sheet Title Classification, Typo Confirmation Gate & Detailed-over-Condensed Rule */}
+        {/* Single Unified Scrollable Workspace (clean, calm, zoom-aligned) */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+          {/* Section 0: Compact Workbook Sheets Summary + Aligned Statement Tabs */}
           {showWorkbookPlanSection && (
-            <section className="bg-th-subtle border-2 border-th-border-strong rounded-2xl p-4 sm:p-5 space-y-4">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <Layers className="w-5 h-5 text-th-accent-text shrink-0" />
-                    <h4 className="text-base sm:text-lg font-bold text-th-text">
-                      Workbook Sheets Classified by Top-of-Sheet Title
-                    </h4>
-                  </div>
-                  <p className="text-sm text-th-muted">
-                    {includedPlans.length} sheet{includedPlans.length === 1 ? '' : 's'} ready to import
-                    {condensedSkippedCount > 0 && (
-                      <>
-                        <span aria-hidden="true" className="mx-2">·</span>
-                        <span>{condensedSkippedCount} condensed sheet{condensedSkippedCount === 1 ? '' : 's'} skipped automatically</span>
-                      </>
-                    )}
+            <section className="bg-th-subtle border border-th-border-strong rounded-xl p-3 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                  <Layers className="w-4 h-4 text-th-accent-text shrink-0" />
+                  <span className="text-sm font-bold text-th-text">Workbook Sheets</span>
+                  <span className="text-xs sm:text-sm text-th-muted">
+                    {includedPlans.length} detailed ready
+                    {condensedSkippedCount > 0 && ` · ${condensedSkippedCount} condensed skipped`}
                     {unconfirmedTypoPlans.length > 0 && (
-                      <>
-                        <span aria-hidden="true" className="mx-2">·</span>
-                        <span className="font-bold text-amber-800 dark:text-amber-300">
-                          {unconfirmedTypoPlans.length} misspelled title{unconfirmedTypoPlans.length === 1 ? '' : 's'} waiting for your confirmation
-                        </span>
-                      </>
+                      <span className="ml-1.5 font-bold text-amber-800 dark:text-amber-300">
+                        · {unconfirmedTypoPlans.length} spelling check needed
+                      </span>
                     )}
-                  </p>
+                  </span>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setIsSheetPlanTableOpen((prev) => !prev)}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong transition-colors cursor-pointer shrink-0 self-start md:self-auto"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong transition-colors cursor-pointer shrink-0"
                 >
-                  <span>{isSheetPlanTableOpen ? 'Hide Sheet List' : `Show All ${sheetPlans.length} Sheets`}</span>
-                  {isSheetPlanTableOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  <span>{isSheetPlanTableOpen ? 'Hide Sheet List' : `Manage Sheets (${sheetPlans.length})`}</span>
+                  {isSheetPlanTableOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
               </div>
 
               {/* Mandatory Misspelled Title Confirmation Cards (Before Proceeding) */}
               {unconfirmedTypoPlans.length > 0 && (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {unconfirmedTypoPlans.map((plan) => {
                     const cls = plan.classification;
                     const suggestedStmt = plan.targetStatement || cls.statementType || 'position';
                     return (
                       <div
                         key={`typo-${cls.sheetName}`}
-                        className="rounded-xl bg-amber-50 dark:bg-amber-950/45 border-2 border-amber-400 dark:border-amber-700 p-4 space-y-3"
+                        className="rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-400 dark:border-amber-700 p-3.5 space-y-2.5"
                       >
-                        <div className="flex items-start gap-3">
-                          <AlertTriangle className="w-6 h-6 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
-                          <div className="min-w-0 space-y-1">
-                            <div className="text-base font-bold text-amber-950 dark:text-amber-100">
-                              Possible Spelling Issue on Sheet &quot;{cls.sheetName}&quot;
+                        <div className="flex items-start gap-2.5">
+                          <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
+                          <div className="min-w-0 space-y-0.5 text-sm">
+                            <div className="font-bold text-amber-950 dark:text-amber-100">
+                              Confirm Sheet Title for &quot;{cls.sheetName}&quot;
                             </div>
-                            <p className="text-sm sm:text-base text-amber-900 dark:text-amber-200 leading-relaxed">
-                              Found top title: <strong className="font-mono">&quot;{cls.detectedTitleRaw}&quot;</strong>
-                            </p>
-                            <p className="text-sm sm:text-base font-bold text-th-text leading-relaxed">
-                              Did you mean <span className="underline underline-offset-2">&quot;{cls.suggestedCanonicalTitle}&quot;</span> ({STATEMENT_DISPLAY_NAMES[suggestedStmt]})?
+                            <p className="text-amber-900 dark:text-amber-200">
+                              Found: <strong className="font-mono">&quot;{cls.detectedTitleRaw}&quot;</strong> → Did you mean{' '}
+                              <span className="font-bold underline underline-offset-2">&quot;{cls.suggestedCanonicalTitle}&quot;</span> ({STATEMENT_DISPLAY_NAMES[suggestedStmt]})?
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2.5 pl-9">
+                        <div className="flex flex-wrap items-center gap-2 pl-7">
                           <button
                             type="button"
                             onClick={() => handleConfirmSheetTypo(cls.sheetName)}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm sm:text-base font-bold bg-th-accent hover:bg-th-accent-hover text-th-accent-fg shadow-xs cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg text-xs sm:text-sm font-bold bg-th-accent hover:bg-th-accent-hover text-th-accent-fg shadow-xs cursor-pointer transition-colors"
                           >
-                            <Check className="w-4 h-4 shrink-0" />
-                            <span>Yes, Confirm &quot;{STATEMENT_DISPLAY_NAMES[suggestedStmt]}&quot;</span>
+                            <Check className="w-3.5 h-3.5 shrink-0" />
+                            <span>Confirm &quot;{SHORT_STATEMENT_TAB_LABELS[suggestedStmt]}&quot;</span>
                           </button>
 
                           <select
@@ -3371,11 +3581,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                               handleConfirmSheetTypo(cls.sheetName, e.target.value as StatementType)
                             }
                             aria-label={`Choose statement for ${cls.sheetName}`}
-                            className="min-h-[44px] px-3 py-2 rounded-xl bg-th-surface border-2 border-th-border-strong text-sm font-bold text-th-text cursor-pointer"
+                            className="min-h-[36px] px-2.5 py-1 rounded-lg bg-th-surface border border-th-border-strong text-xs sm:text-sm font-semibold text-th-text cursor-pointer"
                           >
                             {ALL_STATEMENT_OPTIONS.map((stmtOpt) => (
                               <option key={stmtOpt} value={stmtOpt}>
-                                Assign to: {STATEMENT_DISPLAY_NAMES[stmtOpt]}
+                                Assign: {STATEMENT_DISPLAY_NAMES[stmtOpt]}
                               </option>
                             ))}
                           </select>
@@ -3383,9 +3593,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                           <button
                             type="button"
                             onClick={() => handleToggleSheetPlanIncluded(cls.sheetName)}
-                            className="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong cursor-pointer transition-colors"
+                            className="px-3 py-1.5 min-h-[36px] rounded-lg text-xs sm:text-sm font-semibold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong cursor-pointer transition-colors"
                           >
-                            Skip This Sheet
+                            Skip Sheet
                           </button>
                         </div>
                       </div>
@@ -3394,16 +3604,16 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 </div>
               )}
 
-              {/* All Sheets Classification Table */}
+              {/* Compressed Sheet Classification Table (Collapsed by default when all titles match cleanly) */}
               {isSheetPlanTableOpen && (
                 <div className="rounded-xl border border-th-border-strong bg-th-surface overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-sm">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead className="bg-th-table-head text-th-table-head-fg text-xs font-bold">
                       <tr>
-                        <th className="px-3.5 py-2.5 w-28">Include?</th>
-                        <th className="px-3.5 py-2.5">Top-of-Sheet Title &amp; Tab Name</th>
-                        <th className="px-3.5 py-2.5">Detection Result</th>
-                        <th className="px-3.5 py-2.5 min-w-[260px]">Target Financial Statement</th>
+                        <th className="px-3 py-2 w-24">Include</th>
+                        <th className="px-3 py-2">Sheet Tab &amp; Detected Title</th>
+                        <th className="px-3 py-2 whitespace-nowrap">Status</th>
+                        <th className="px-3 py-2 min-w-[260px]">Target Statement</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-th-border">
@@ -3414,16 +3624,17 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                         return (
                           <tr
                             key={cls.sheetName}
+                            title={cls.reason}
                             className={`transition-colors ${
                               isActiveRow
                                 ? 'bg-th-accent/10'
                                 : !plan.included
-                                ? 'opacity-70 bg-th-subtle/40'
+                                ? 'opacity-65 bg-th-subtle/40'
                                 : 'hover:bg-th-subtle/40'
                             }`}
                           >
-                            <td className="px-3.5 py-3 align-top">
-                              <label className="inline-flex items-center gap-2 min-h-[38px] cursor-pointer font-bold text-th-text select-none">
+                            <td className="px-3 py-1.5 align-middle">
+                              <label className="inline-flex items-center gap-1.5 min-h-[32px] cursor-pointer font-semibold text-th-text select-none">
                                 <input
                                   type="checkbox"
                                   checked={plan.included}
@@ -3434,65 +3645,55 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                               </label>
                             </td>
 
-                            <td className="px-3.5 py-3 align-top space-y-1">
-                              <div className="font-bold text-th-text break-words">
-                                {cls.detectedTitleRaw || 'No FS title found in top rows'}
-                              </div>
-                              <div className="text-xs text-th-muted font-medium flex flex-wrap items-center gap-x-2">
-                                <span>Sheet Tab: {cls.sheetName}</span>
+                            <td className="px-3 py-1.5 align-middle min-w-0">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span className="font-bold text-th-text truncate max-w-[260px]">
+                                  {cls.sheetName}
+                                </span>
                                 {plan.included && plan.targetStatement && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleSelectActiveSheet(cls.sheetName)}
-                                      className={`font-bold cursor-pointer hover:underline ${
-                                        isActiveRow ? 'text-th-accent-text' : 'text-th-text'
-                                      }`}
-                                    >
-                                      {isActiveRow ? 'Currently Reviewing' : 'Review Sheet'}
-                                    </button>
-                                  </>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelectActiveSheet(cls.sheetName)}
+                                    className={`text-xs font-bold cursor-pointer hover:underline ${
+                                      isActiveRow ? 'text-th-accent-text' : 'text-th-muted hover:text-th-text'
+                                    }`}
+                                  >
+                                    {isActiveRow ? '· Reviewing' : '· Review'}
+                                  </button>
                                 )}
                               </div>
+                              <div className="text-[11px] text-th-muted truncate max-w-[420px]">
+                                {cls.detectedTitleRaw || 'No FS title in top rows'}
+                              </div>
                             </td>
 
-                            <td className="px-3.5 py-3 align-top">
+                            <td className="px-3 py-1.5 align-middle whitespace-nowrap">
                               {cls.matchStatus === 'condensed' ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-th-muted">
-                                  <span>Condensed · Skipped Automatically</span>
-                                </span>
+                                <span className="text-xs font-semibold text-th-muted">Condensed · Skipped</span>
                               ) : isTypoPending ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300">
-                                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                                  <span>Needs Spelling Confirmation</span>
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300">
+                                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Check Title</span>
                                 </span>
                               ) : cls.isDuplicateDetailedForFs ? (
-                                <span className="text-xs sm:text-sm font-bold text-th-muted">
-                                  Duplicate Detailed · Skipped
-                                </span>
+                                <span className="text-xs font-semibold text-th-muted">Duplicate · Skipped</span>
                               ) : cls.matchStatus === 'unrecognized' && !plan.included ? (
-                                <span className="text-xs sm:text-sm font-semibold text-th-muted">
-                                  No FS Title Detected · Skipped
-                                </span>
+                                <span className="text-xs font-semibold text-th-muted">Unrecognized · Skipped</span>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                                  <span>
-                                    {cls.matchStatus === 'misspelled' ? 'Confirmed Detailed' : 'Detailed · Ready'}
-                                  </span>
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{cls.matchStatus === 'misspelled' ? 'Confirmed' : 'Ready'}</span>
                                 </span>
                               )}
-                              <div className="text-xs text-th-muted mt-0.5 max-w-md">{cls.reason}</div>
                             </td>
 
-                            <td className="px-3.5 py-3 align-top">
+                            <td className="px-3 py-1.5 align-middle">
                               <select
                                 value={plan.targetStatement || ''}
                                 onChange={(e) =>
                                   handleChangeSheetTargetStatement(cls.sheetName, e.target.value)
                                 }
-                                className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-th-input border border-th-border-strong text-sm font-bold text-th-text cursor-pointer"
+                                className="w-full min-h-[34px] px-2.5 py-1 rounded-lg bg-th-input border border-th-border-strong text-xs font-semibold text-th-text cursor-pointer"
                               >
                                 <option value="">Skip / Do Not Import</option>
                                 {ALL_STATEMENT_OPTIONS.map((stmtOpt) => (
@@ -3510,27 +3711,28 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 </div>
               )}
 
-              {/* Included Sheet Switcher Tabs (when workbook has 2+ included sheets) */}
+              {/* Tidy Aligned Included Statement Switcher Grid */}
               {includedPlans.length > 1 && (
-                <div className="pt-2 border-t border-th-border space-y-2">
-                  <div className="text-xs font-bold text-th-muted">
-                    Review Each Included Statement:
+                <div className="pt-2.5 border-t border-th-border space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-th-muted">
+                    Included Statements ({includedPlans.length})
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2">
                     {includedPlans.map((plan, idx) => {
                       const sName = plan.classification.sheetName;
                       const isCur = sName === selectedSheetName;
                       const needsTypo =
                         plan.classification.matchStatus === 'misspelled' && !plan.typoConfirmed;
-                      const stmtName = plan.targetStatement
-                        ? STATEMENT_DISPLAY_NAMES[plan.targetStatement]
+                      const shortStmt = plan.targetStatement
+                        ? SHORT_STATEMENT_TAB_LABELS[plan.targetStatement]
                         : sName;
                       return (
                         <button
                           key={`tab-${sName}`}
                           type="button"
                           onClick={() => handleSelectActiveSheet(sName)}
-                          className={`px-3.5 py-2 min-h-[42px] rounded-xl text-sm font-bold border-2 transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                          title={`${STATEMENT_DISPLAY_NAMES[plan.targetStatement!]} (${sName})`}
+                          className={`w-full px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 min-w-0 ${
                             isCur
                               ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
                               : needsTypo
@@ -3538,10 +3740,14 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                               : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
                           }`}
                         >
-                          <span>
-                            {idx + 1}. {stmtName}
-                          </span>
-                          <span className="text-xs opacity-80">({sName})</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs sm:text-sm font-bold truncate">
+                              {idx + 1}. {shortStmt}
+                            </div>
+                            <div className="text-[11px] opacity-75 truncate font-mono">
+                              {sName}
+                            </div>
+                          </div>
                           {needsTypo && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
                         </button>
                       );
@@ -3563,26 +3769,66 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               </p>
             </section>
           ) : activeSheetStatement === 'budget_comparison' ? (
-            /* SCBAA (Statement of Comparison of Budget and Actual Amounts) Review Panel */
-            <section className="space-y-5">
-              <div className="bg-th-subtle border border-th-border-strong rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <h4 className="text-base sm:text-lg font-bold text-th-text">
-                    Statement of Comparison of Budget and Actual Amounts — Sheet &quot;{selectedSheetName}&quot;
-                  </h4>
-                  <p className="text-sm text-th-muted">
-                    {budgetIncludedCount} line item{budgetIncludedCount === 1 ? '' : 's'} matched
-                    <span aria-hidden="true" className="mx-2">·</span>
-                    Target Fiscal Year: <strong className="text-th-text">FY {budgetYear}</strong>
-                  </p>
+            /* SCBAA (Statement of Comparison of Budget and Actual Amounts): Draft Financial Statement (Default) OR Add / Edit Line Items */
+            <section className="space-y-3.5">
+              <div className="bg-th-subtle border border-th-border-strong rounded-xl p-3 sm:px-4 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <div className="inline-flex items-center gap-1 p-1 bg-th-surface border border-th-border-strong rounded-xl shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setStep3ViewMode('draft')}
+                      className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                        step3ViewMode === 'draft'
+                          ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                          : 'text-th-text hover:bg-th-subtle'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span>Draft Financial Statement</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStep3ViewMode('accounts')}
+                      className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                        step3ViewMode === 'accounts'
+                          ? 'bg-th-primary text-th-primary-fg shadow-xs'
+                          : 'text-th-text hover:bg-th-subtle'
+                      }`}
+                    >
+                      <ListChecks className="w-3.5 h-3.5 shrink-0" />
+                      <span>Add / Edit Line Items</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-th-muted min-w-0">
+                    <span className="font-semibold text-th-text truncate max-w-[200px]" title={selectedSheetName}>
+                      {selectedSheetName || 'SCBAA'}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      <strong className="text-emerald-700 dark:text-emerald-300">{budgetIncludedCount}</strong> populated
+                    </span>
+                    {unmatchedBudgetRows.length > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <button
+                          type="button"
+                          onClick={() => setStep3ViewMode('accounts')}
+                          className="font-bold text-amber-800 dark:text-amber-300 hover:underline cursor-pointer"
+                        >
+                          {unmatchedBudgetRows.length} extra row{unmatchedBudgetRows.length === 1 ? '' : 's'} to assign
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                <label className="inline-flex items-center gap-2.5 shrink-0">
-                  <span className="text-sm font-bold text-th-text whitespace-nowrap">Save to Fiscal Year:</span>
+                <label className="inline-flex items-center gap-2 shrink-0">
+                  <span className="text-xs sm:text-sm font-bold text-th-text whitespace-nowrap">Save to Fiscal Year:</span>
                   <select
                     value={budgetYear}
                     onChange={(e) => setBudgetYear(e.target.value)}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-th-input border-2 border-th-border-strong text-base font-bold text-th-text cursor-pointer"
+                    className="min-h-[38px] px-3 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm font-bold text-th-text cursor-pointer"
                   >
                     {!YEAR_RANGE.includes(budgetYear) && (
                       <option value={budgetYear}>FY {budgetYear}</option>
@@ -3596,256 +3842,632 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 </label>
               </div>
 
-              {/* SCBAA Totals Verification Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-4 rounded-2xl bg-th-subtle border border-th-border-strong space-y-1.5">
-                  <div className="text-xs font-bold text-th-muted">Total Receipts</div>
-                  <div className="text-sm space-y-0.5 font-mono tabular-nums">
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Original:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalReceipts.original)}</strong>
+              {step3ViewMode === 'draft' ? (
+                <div className="space-y-3">
+                  {/* Compact Draft Header & Issue Notice */}
+                  <div className="rounded-xl border border-th-border-strong bg-th-subtle px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                    <div className="flex flex-wrap items-center gap-2 font-semibold text-th-text">
+                      <span className="text-th-muted">Draft Preview · FY {budgetYear}</span>
+                      <span aria-hidden="true" className="text-th-muted">·</span>
+                      <a href="#draft-scbaa-receipts" className="hover:text-th-accent-text underline">Receipts</a>
+                      <span aria-hidden="true" className="text-th-muted">·</span>
+                      <a href="#draft-scbaa-payments" className="hover:text-th-accent-text underline">Payments</a>
+                      <span aria-hidden="true" className="text-th-muted">·</span>
+                      <a href="#draft-scbaa-net" className="hover:text-th-accent-text underline">Net Receipts/Payment</a>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Final:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalReceipts.final)}</strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Actual:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalReceipts.actual)}</strong>
-                    </div>
-                  </div>
-                </div>
 
-                <div className="p-4 rounded-2xl bg-th-subtle border border-th-border-strong space-y-1.5">
-                  <div className="text-xs font-bold text-th-muted">Total Payments</div>
-                  <div className="text-sm space-y-0.5 font-mono tabular-nums">
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Original:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalPayments.original)}</strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Final:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalPayments.final)}</strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Actual:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.totalPayments.actual)}</strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 space-y-1.5">
-                  <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">Net Receipts / Payment</div>
-                  <div className="text-sm space-y-0.5 font-mono tabular-nums">
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Final Budget:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.net.final)}</strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Actual:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.net.actual)}</strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-sans text-th-muted">Difference:</span>
-                      <strong className="text-th-text">₱{formatAccounting(budgetLiveSummary.net.difference)}</strong>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* SCBAA Extracted Rows Review Table */}
-              <div className="rounded-2xl border-2 border-th-border-strong bg-th-surface overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm min-w-[920px]">
-                  <thead className="bg-th-table-head text-th-table-head-fg text-xs font-bold">
-                    <tr>
-                      <th className="px-3 py-3 w-24">Include?</th>
-                      <th className="px-3 py-3">Particulars in File</th>
-                      <th className="px-3 py-3 min-w-[230px]">Official Budget Row</th>
-                      <th className="px-3 py-3 w-24 text-center">Notes</th>
-                      <th className="px-3 py-3 w-36 text-right">Original</th>
-                      <th className="px-3 py-3 w-36 text-right">Final</th>
-                      <th className="px-3 py-3 w-36 text-right">Actual</th>
-                      <th className="px-3 py-3 w-32 text-right">Difference</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-th-border">
-                    {budgetRows.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} className="px-4 py-10 text-center text-base text-th-muted font-medium">
-                          No Receipts or Payments rows with numeric amounts were found on sheet &quot;{selectedSheetName}&quot;.
-                        </td>
-                      </tr>
+                    {unmatchedBudgetRows.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-2 text-amber-900 dark:text-amber-200 font-bold">
+                        <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+                        <span>
+                          {unmatchedBudgetRows.length} extra Excel row{unmatchedBudgetRows.length === 1 ? '' : 's'} unmatched
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setStep3ViewMode('accounts')}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-th-text text-xs font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          <span>Fix Line Items</span>
+                        </button>
+                      </div>
                     ) : (
-                      budgetRows.map((bRow) => {
-                        const diff = (bRow.final || 0) - (bRow.actual || 0);
-                        const renderAmountInput = (col: 'original' | 'final' | 'actual') => {
-                          const cellKey = `${bRow.rowId}::${col}`;
-                          const val = bRow[col];
-                          const textVal =
-                            budgetManualTextByKey[cellKey] ??
-                            (val !== null && Math.abs(val) >= 0.005 ? formatAccounting(val) : '');
-                          return (
-                            <input
-                              type="text"
-                              value={textVal}
-                              onChange={(e) =>
-                                handleUpdateBudgetRowAmount(bRow.rowId, col, e.target.value)
-                              }
-                              onBlur={() => handleBlurBudgetRowAmount(bRow.rowId, col)}
-                              placeholder="0.00"
-                              className="w-full px-2.5 py-1.5 min-h-[38px] text-right font-mono text-sm font-bold tabular-nums bg-th-input border border-th-border-strong rounded-lg text-th-text"
-                            />
-                          );
-                        };
+                      <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-bold">
+                        <Check className="w-4 h-4 shrink-0" />
+                        <span>Totals auto-computed from populated categories</span>
+                      </div>
+                    )}
+                  </div>
 
-                        return (
-                          <tr
-                            key={bRow.rowId}
-                            className={!bRow.included ? 'opacity-60 bg-th-subtle/40' : 'hover:bg-th-subtle/40'}
-                          >
-                            <td className="px-3 py-2.5">
-                              <label className="inline-flex items-center gap-2 cursor-pointer font-bold text-th-text">
-                                <input
-                                  type="checkbox"
-                                  checked={bRow.included}
-                                  onChange={() => handleToggleBudgetRowInclude(bRow.rowId)}
-                                  className="w-4 h-4 accent-th-accent cursor-pointer"
-                                />
-                                <span>{bRow.included ? 'Yes' : 'Skip'}</span>
-                              </label>
+                  {/* Official Read-Only Draft Financial Statement Document for SCBAA */}
+                  <div className="bg-white text-black p-6 sm:p-12 rounded-2xl border-2 border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
+                    <div className="text-center mb-8">
+                      <div className="text-base font-bold">Department of Education</div>
+                      <div className="text-base font-bold">Regional Office No. VI</div>
+                      <div className="text-base font-bold">{divisionName}</div>
+                      <div className="text-base font-bold">
+                        Statement of Comparison of Budget and Actual Amounts
+                      </div>
+                      <div className="text-base font-bold">All Funds</div>
+                      <div className="text-base font-bold">
+                        For the Year Ended December 31, {budgetYear}
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-[11pt] border-collapse">
+                        <thead>
+                          <tr>
+                            <th
+                              rowSpan={2}
+                              colSpan={2}
+                              className="py-2 px-3 text-center font-bold border border-black w-[36%]"
+                            >
+                              Particulars
+                            </th>
+                            <th
+                              colSpan={2}
+                              className="py-1.5 px-3 text-center font-bold border-t border-r border-b border-black w-[30%]"
+                            >
+                              Budgeted Amount
+                            </th>
+                            <th
+                              rowSpan={2}
+                              className="py-2 px-3 text-center font-bold border-t border-r border-b border-black w-[17%]"
+                            >
+                              Actual Amounts on Comparable Basis
+                            </th>
+                            <th
+                              rowSpan={2}
+                              className="py-2 px-3 text-center font-bold border-t border-r border-b border-black w-[17%]"
+                            >
+                              Difference Final Budget and Actual
+                            </th>
+                          </tr>
+                          <tr>
+                            <th className="py-2 px-3 text-center font-bold border-b border-r border-black w-[15%]">
+                              Original
+                            </th>
+                            <th className="py-2 px-3 text-center font-bold border-b border-r border-black w-[15%]">
+                              Final
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr id="draft-scbaa-receipts">
+                            <td className="pt-2 pb-0.5 pr-2 font-bold uppercase">RECEIPTS</td>
+                            <td className="pt-2 pb-0.5 px-2 text-center font-bold w-14">Notes</td>
+                            <td colSpan={4} />
+                          </tr>
+                          {budgetLiveSummary.receipts.map((row) => (
+                            <tr key={`draft-rec-${row.id}`}>
+                              <td className="py-0.5 pl-6 pr-2">{row.name}</td>
+                              <td className="py-0.5 px-2 text-center">{row.note || ''}</td>
+                              <td className="py-0.5 px-3 text-right tabular-nums">
+                                {formatBudgetComparisonNumber(row.original)}
+                              </td>
+                              <td className="py-0.5 px-3 text-right tabular-nums">
+                                {formatBudgetComparisonNumber(row.final)}
+                              </td>
+                              <td className="py-0.5 px-3 text-right tabular-nums">
+                                {formatBudgetComparisonNumber(row.actual)}
+                              </td>
+                              <td className="py-0.5 px-3 text-right tabular-nums">
+                                {formatBudgetComparisonNumber(row.difference)}
+                              </td>
+                            </tr>
+                          ))}
+                          <tr>
+                            <td className="py-1 pl-6 pr-2 font-bold">Total Receipts</td>
+                            <td className="py-1 px-2" />
+                            <td className="py-1 px-3 text-right font-bold tabular-nums border-t border-b border-black">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.totalReceipts.original)}
                             </td>
-                            <td className="px-3 py-2.5">
-                              <div className="font-bold text-th-text">{bRow.rawName}</div>
-                              <div className="text-xs text-th-muted">
-                                Row {bRow.excelRowNumber}
-                                {bRow.sectionHint !== 'UNKNOWN' && (
-                                  <>
-                                    <span aria-hidden="true" className="mx-1.5">·</span>
-                                    <span>{bRow.sectionHint}</span>
-                                  </>
-                                )}
-                                {bRow.isSummaryRow && bRow.summaryReason && (
-                                  <>
-                                    <span aria-hidden="true" className="mx-1.5">·</span>
-                                    <span>{bRow.summaryReason}</span>
-                                  </>
-                                )}
-                              </div>
+                            <td className="py-1 px-3 text-right font-bold tabular-nums border-t border-b border-black">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.totalReceipts.final)}
                             </td>
-                            <td className="px-3 py-2.5">
-                              <select
-                                value={bRow.selectedRowId}
-                                onChange={(e) =>
-                                  handleSelectBudgetOfficialRow(bRow.rowId, e.target.value)
-                                }
-                                className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm font-semibold text-th-text cursor-pointer"
-                              >
-                                <option value="">— Skip / Unmatched —</option>
-                                <optgroup label="RECEIPTS">
-                                  {BUDGET_COMPARISON_ROWS.filter((d) => d.group === 'RECEIPTS').map(
-                                    (d) => (
-                                      <option key={d.id} value={d.id}>
-                                        Receipts: {d.name}
-                                      </option>
-                                    )
-                                  )}
-                                </optgroup>
-                                <optgroup label="PAYMENTS">
-                                  {BUDGET_COMPARISON_ROWS.filter((d) => d.group === 'PAYMENTS').map(
-                                    (d) => (
-                                      <option key={d.id} value={d.id}>
-                                        Payments: {d.name}
-                                      </option>
-                                    )
-                                  )}
-                                </optgroup>
-                              </select>
+                            <td className="py-1 px-3 text-right font-bold tabular-nums border-t border-b border-black">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.totalReceipts.actual)}
                             </td>
-                            <td className="px-3 py-2.5">
-                              <input
-                                type="text"
-                                value={bRow.note}
-                                onChange={(e) =>
-                                  handleUpdateBudgetRowNote(bRow.rowId, e.target.value)
-                                }
-                                placeholder="—"
-                                className="w-full min-h-[38px] px-2 py-1 text-center font-mono text-sm bg-th-input border border-th-border-strong rounded-lg text-th-text"
-                              />
-                            </td>
-                            <td className="px-3 py-2.5">{renderAmountInput('original')}</td>
-                            <td className="px-3 py-2.5">{renderAmountInput('final')}</td>
-                            <td className="px-3 py-2.5">{renderAmountInput('actual')}</td>
-                            <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-th-text whitespace-nowrap">
-                              {formatAccounting(diff)}
+                            <td className="py-1 px-3 text-right font-bold tabular-nums border-t border-b border-black">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.totalReceipts.difference)}
                             </td>
                           </tr>
-                        );
-                      })
-                    )}
+
+                          <tr>
+                            <td colSpan={6} className="h-4" />
+                          </tr>
+
+                          <tr id="draft-scbaa-payments">
+                            <td className="pt-2 pb-0.5 pr-2 font-bold uppercase">PAYMENTS</td>
+                            <td colSpan={5} />
+                          </tr>
+                          {budgetLiveSummary.payments.map((row) => (
+                            <tr key={`draft-pay-${row.id}`}>
+                              <td className="py-0.5 pl-6 pr-2">{row.name}</td>
+                              <td className="py-0.5 px-2 text-center">{row.note || ''}</td>
+                              <td className="py-0.5 px-3 text-right tabular-nums">
+                                {formatBudgetComparisonNumber(row.original)}
+                              </td>
+                              <td className="py-0.5 px-3 text-right tabular-nums">
+                                {formatBudgetComparisonNumber(row.final)}
+                              </td>
+                              <td className="py-0.5 px-3 text-right tabular-nums">
+                                {formatBudgetComparisonNumber(row.actual)}
+                              </td>
+                              <td className="py-0.5 px-3 text-right tabular-nums">
+                                {formatBudgetComparisonNumber(row.difference)}
+                              </td>
+                            </tr>
+                          ))}
+                          <tr>
+                            <td className="py-1 pl-6 pr-2 font-bold">Total Payments</td>
+                            <td className="py-1 px-2" />
+                            <td className="py-1 px-3 text-right font-bold tabular-nums border-t border-b border-black">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.totalPayments.original)}
+                            </td>
+                            <td className="py-1 px-3 text-right font-bold tabular-nums border-t border-b border-black">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.totalPayments.final)}
+                            </td>
+                            <td className="py-1 px-3 text-right font-bold tabular-nums border-t border-b border-black">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.totalPayments.actual)}
+                            </td>
+                            <td className="py-1 px-3 text-right font-bold tabular-nums border-t border-b border-black">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.totalPayments.difference)}
+                            </td>
+                          </tr>
+
+                          <tr>
+                            <td colSpan={6} className="h-4" />
+                          </tr>
+
+                          <tr id="draft-scbaa-net">
+                            <td className="py-1.5 pr-2 font-bold uppercase border-t border-black border-b-4 border-double">
+                              NET RECEIPTS/PAYMENT
+                            </td>
+                            <td className="py-1.5 px-2 border-t border-black border-b-4 border-double" />
+                            <td className="py-1.5 px-3 text-right font-bold tabular-nums border-t border-black border-b-4 border-double">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.net.original)}
+                            </td>
+                            <td className="py-1.5 px-3 text-right font-bold tabular-nums border-t border-black border-b-4 border-double">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.net.final)}
+                            </td>
+                            <td className="py-1.5 px-3 text-right font-bold tabular-nums border-t border-black border-b-4 border-double">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.net.actual)}
+                            </td>
+                            <td className="py-1.5 px-3 text-right font-bold tabular-nums border-t border-black border-b-4 border-double">
+                              {formatBudgetComparisonNumber(budgetLiveSummary.net.difference)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+
+              {unmatchedBudgetRows.length > 0 && (
+                <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 p-3.5 space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>
+                      {unmatchedBudgetRows.length} extra row{unmatchedBudgetRows.length === 1 ? '' : 's'} in Excel did not auto-match an official category — assign below to include or dismiss:
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {unmatchedBudgetRows.map((uRow) => (
+                      <div
+                        key={uRow.rowId}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-th-surface border border-th-border rounded-lg px-3 py-2 text-xs sm:text-sm"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-th-text">{uRow.rawName}</span>
+                          <span className="text-th-muted ml-2 font-mono tabular-nums">
+                            (Orig: {formatBudgetComparisonNumber(uRow.original || 0)}, Final: {formatBudgetComparisonNumber(uRow.final || 0)}, Actual: {formatBudgetComparisonNumber(uRow.actual || 0)})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <select
+                            defaultValue=""
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleAssignUnmatchedBudgetRow(uRow.rowId, e.target.value);
+                              }
+                            }}
+                            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-th-input border border-th-border-strong text-xs font-semibold text-th-text cursor-pointer"
+                          >
+                            <option value="">Assign to official row…</option>
+                            <optgroup label="RECEIPTS">
+                              {BUDGET_COMPARISON_ROWS.filter((d) => d.group === 'RECEIPTS').map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  Receipts: {d.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="PAYMENTS">
+                              {BUDGET_COMPARISON_ROWS.filter((d) => d.group === 'PAYMENTS').map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  Payments: {d.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => handleDismissUnmatchedBudgetRow(uRow.rowId)}
+                            className="px-2.5 py-1 min-h-[34px] rounded-lg border border-th-border-strong text-xs font-semibold text-th-muted hover:text-th-text hover:bg-th-subtle cursor-pointer"
+                          >
+                            Ignore
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Official SCBAA Table Form (matches BudgetComparisonEntryTable) */}
+              <div className="overflow-x-auto border-2 border-th-border rounded-xl bg-th-surface">
+                <table className="w-full min-w-[1060px] border-collapse text-left">
+                  <thead>
+                    <tr className="bg-th-table-head text-th-table-head-fg text-xs sm:text-sm font-bold border-b border-th-border">
+                      <th
+                        rowSpan={2}
+                        colSpan={2}
+                        className="py-3 px-4 text-center border-r border-th-border w-[30%]"
+                      >
+                        Particulars
+                      </th>
+                      <th
+                        colSpan={2}
+                        className="py-2 px-4 text-center border-b border-r border-th-border w-[34%]"
+                      >
+                        Budgeted Amount
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="py-3 px-3 text-center border-r border-th-border w-[18%]"
+                      >
+                        Actual Amounts on Comparable Basis
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="py-3 px-3 text-center w-[18%]"
+                      >
+                        <div>Difference Final Budget and Actual</div>
+                        <div className="text-[11px] font-medium opacity-80 mt-0.5">
+                          Auto (Final − Actual)
+                        </div>
+                      </th>
+                    </tr>
+                    <tr className="bg-th-table-head text-th-table-head-fg text-xs sm:text-sm font-bold border-b-2 border-th-border">
+                      <th className="py-2 px-3 text-center border-r border-th-border w-[17%]">
+                        Original
+                      </th>
+                      <th className="py-2 px-3 text-center border-r border-th-border w-[17%]">
+                        Final
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {(
+                      [
+                        {
+                          label: 'RECEIPTS' as const,
+                          rows: budgetLiveSummary.receipts,
+                          totals: budgetLiveSummary.totalReceipts,
+                          totalLabel: 'Total Receipts',
+                          showNotesHeader: true,
+                        },
+                        {
+                          label: 'PAYMENTS' as const,
+                          rows: budgetLiveSummary.payments,
+                          totals: budgetLiveSummary.totalPayments,
+                          totalLabel: 'Total Payments',
+                          showNotesHeader: false,
+                        },
+                      ] as const
+                    ).map((sec, secIdx) => (
+                      <React.Fragment key={sec.label}>
+                        {secIdx > 0 && (
+                          <tr>
+                            <td colSpan={6} className="h-3 bg-th-surface" />
+                          </tr>
+                        )}
+                        <tr className="bg-th-subtle/80 border-y border-th-border">
+                          <td className="py-2.5 px-4 font-bold text-sm tracking-wide text-th-text uppercase">
+                            {sec.label}
+                          </td>
+                          <td className="py-2.5 px-2 text-center font-bold text-xs text-th-muted uppercase">
+                            {sec.showNotesHeader ? 'Notes' : ''}
+                          </td>
+                          <td colSpan={4} className="py-2.5 px-4 text-right text-xs text-th-muted font-medium">
+                            {sec.showNotesHeader
+                              ? 'Review or edit Original, Final, and Actual amounts. Difference & totals update automatically.'
+                              : ''}
+                          </td>
+                        </tr>
+
+                        {sec.rows.map((bRow) => {
+                          const diffIsNeg = bRow.difference < -0.004;
+                          return (
+                            <tr
+                              key={bRow.id}
+                              className="border-b border-th-border/80 hover:bg-th-subtle/40 transition-colors"
+                            >
+                              <td className="py-2 pl-7 pr-4 text-sm font-medium text-th-text">
+                                {bRow.name}
+                              </td>
+
+                              <td className="py-1.5 px-2 w-24">
+                                <input
+                                  type="text"
+                                  value={bRow.note}
+                                  onChange={(e) =>
+                                    handleUpdateBudgetRowNote(bRow.id, e.target.value)
+                                  }
+                                  placeholder="—"
+                                  aria-label={`Notes for ${bRow.name}`}
+                                  className="w-full min-h-[38px] px-2 py-1.5 text-center text-sm font-mono bg-th-input border border-th-border-strong rounded-lg text-th-text focus:outline-hidden focus:border-th-accent focus:ring-2 focus:ring-th-accent/20"
+                                />
+                              </td>
+
+                              {(
+                                [
+                                  { col: 'original' as const, rawVal: bRow.rawOriginal, label: 'Budgeted Amount Original' },
+                                  { col: 'final' as const, rawVal: bRow.rawFinal, label: 'Budgeted Amount Final' },
+                                  { col: 'actual' as const, rawVal: bRow.rawActual, label: 'Actual Amounts on Comparable Basis' },
+                                ] as const
+                              ).map(({ col, rawVal, label }) => {
+                                const cellKey = `${bRow.id}::${col}`;
+                                const textVal =
+                                  budgetManualTextByKey[cellKey] ??
+                                  (rawVal !== null && Math.abs(rawVal) >= 0.005
+                                    ? formatAccounting(rawVal)
+                                    : '');
+                                return (
+                                  <td key={col} className="py-1.5 px-2">
+                                    <input
+                                      ref={(el) => {
+                                        budgetInputRefs.current[cellKey] = el;
+                                      }}
+                                      type="text"
+                                      inputMode="decimal"
+                                      value={textVal}
+                                      onChange={(e) =>
+                                        handleUpdateBudgetRowAmount(bRow.id, col, e.target.value)
+                                      }
+                                      onFocus={(e) => e.target.select()}
+                                      onBlur={() => handleBlurBudgetRowAmount(bRow.id, col)}
+                                      onKeyDown={(e) =>
+                                        handleBudgetNumericKeyDown(e, bRow.id, col)
+                                      }
+                                      placeholder="0.00"
+                                      aria-label={`${bRow.name} — ${label}`}
+                                      className="w-full min-h-[38px] px-3 py-1.5 text-right text-sm font-mono font-semibold tabular-nums bg-th-input border border-th-border-strong rounded-lg text-th-text focus:outline-hidden focus:border-th-accent focus:ring-2 focus:ring-th-accent/20"
+                                    />
+                                  </td>
+                                );
+                              })}
+
+                              <td
+                                className={`py-2 px-4 text-right text-sm font-mono font-semibold tabular-nums bg-th-subtle/50 select-all ${
+                                  diffIsNeg ? 'text-red-700 dark:text-red-400' : 'text-th-text'
+                                }`}
+                                title="Auto-computed: Final Budget minus Actual Amounts on Comparable Basis"
+                              >
+                                {formatBudgetComparisonNumber(bRow.difference)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+
+                        <tr className="bg-th-subtle/90 border-t-2 border-b-2 border-th-border-strong font-bold text-sm text-th-text">
+                          <td className="py-3 pl-7 pr-4">{sec.totalLabel}</td>
+                          <td className="py-3 px-2 text-center text-xs text-th-muted">Auto</td>
+                          <td className="py-3 px-3 text-right font-mono tabular-nums">
+                            {formatBudgetComparisonNumber(sec.totals.original)}
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono tabular-nums">
+                            {formatBudgetComparisonNumber(sec.totals.final)}
+                          </td>
+                          <td className="py-3 px-3 text-right font-mono tabular-nums">
+                            {formatBudgetComparisonNumber(sec.totals.actual)}
+                          </td>
+                          <td
+                            className={`py-3 px-4 text-right font-mono tabular-nums ${
+                              sec.totals.difference < -0.004
+                                ? 'text-red-700 dark:text-red-400'
+                                : 'text-th-text'
+                            }`}
+                          >
+                            {formatBudgetComparisonNumber(sec.totals.difference)}
+                          </td>
+                        </tr>
+                      </React.Fragment>
+                    ))}
+
+                    <tr>
+                      <td colSpan={6} className="h-3 bg-th-surface" />
+                    </tr>
+
+                    <tr className="bg-th-subtle border-t-2 border-b-4 border-double border-th-border-strong font-extrabold text-sm sm:text-base text-th-text">
+                      <td className="py-3.5 px-4 uppercase tracking-wide">
+                        NET RECEIPTS/PAYMENT
+                      </td>
+                      <td className="py-3.5 px-2 text-center text-xs font-semibold text-th-muted">
+                        Auto
+                      </td>
+                      <td
+                        className={`py-3.5 px-3 text-right font-mono tabular-nums ${
+                          budgetLiveSummary.net.original < -0.004
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-th-text'
+                        }`}
+                      >
+                        {formatBudgetComparisonNumber(budgetLiveSummary.net.original)}
+                      </td>
+                      <td
+                        className={`py-3.5 px-3 text-right font-mono tabular-nums ${
+                          budgetLiveSummary.net.final < -0.004
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-th-text'
+                        }`}
+                      >
+                        {formatBudgetComparisonNumber(budgetLiveSummary.net.final)}
+                      </td>
+                      <td
+                        className={`py-3.5 px-3 text-right font-mono tabular-nums ${
+                          budgetLiveSummary.net.actual < -0.004
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-th-text'
+                        }`}
+                      >
+                        {formatBudgetComparisonNumber(budgetLiveSummary.net.actual)}
+                      </td>
+                      <td
+                        className={`py-3.5 px-4 text-right font-mono tabular-nums ${
+                          budgetLiveSummary.net.difference < -0.004
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-th-text'
+                        }`}
+                      >
+                        {formatBudgetComparisonNumber(budgetLiveSummary.net.difference)}
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
+                </>
+              )}
             </section>
           ) : (
             <>
-          {/* Step 1: Sheet & Year Columns (Calm Summary + Expandable Settings) */}
-          <section className="bg-th-subtle border border-th-border-strong rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-sm font-bold shrink-0">
-                    1
+          {/* Unified Workspace Toolbar (Replaces bulky Step 1 + Step 3 headers) */}
+          <section className="bg-th-subtle border border-th-border-strong rounded-xl p-3 sm:px-4 space-y-3">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+              {/* Left: Primary View Switcher (Draft FS Default vs Add / Edit Line Items) */}
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                <div className="inline-flex items-center gap-1 p-1 bg-th-surface border border-th-border-strong rounded-xl shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setStep3ViewMode('draft')}
+                    className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      step3ViewMode === 'draft'
+                        ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                        : 'text-th-text hover:bg-th-subtle'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span>Draft Financial Statement</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep3ViewMode('accounts')}
+                    className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      step3ViewMode === 'accounts'
+                        ? 'bg-th-primary text-th-primary-fg shadow-xs'
+                        : 'text-th-text hover:bg-th-subtle'
+                    }`}
+                  >
+                    <ListChecks className="w-3.5 h-3.5 shrink-0" />
+                    <span>Add / Edit Line Items ({stats.total})</span>
+                  </button>
+                </div>
+
+                {/* Compact Sheet & Match Metrics */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-th-muted min-w-0">
+                  <span className="font-semibold text-th-text truncate max-w-[200px]" title={selectedSheetName}>
+                    {selectedSheetName || 'Default'}
                   </span>
-                  <h4 className="text-base sm:text-lg font-bold text-th-text">
-                    Spreadsheet Sheet &amp; Year Columns
-                  </h4>
-                  {inspection && inspection.headerRowIndex >= 0 ? (
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      Year headers found on Row {inspection.headerRowIndex + 1}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
-                      <AlertTriangle className="w-4 h-4 shrink-0" />
-                      Please confirm which columns hold your amounts
-                    </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate">
+                    {enabledTargets.length > 0
+                      ? enabledTargets.map((t) => `FY ${t.targetYear} (${t.colLetter})`).join(', ')
+                      : 'No columns'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    <strong className="text-emerald-700 dark:text-emerald-300">{stats.exactOrAlias + stats.suggested}</strong> matched
+                  </span>
+                  {stats.unmatched > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStep3ViewMode('accounts');
+                          setFilterMode('attention');
+                        }}
+                        className="font-bold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
+                      >
+                        {stats.unmatched} need match
+                      </button>
+                    </>
+                  )}
+                  {duplicateLineItemIds.size > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStep3ViewMode('accounts');
+                          setFilterMode((prev) => (prev === 'duplicates' ? 'all' : 'duplicates'));
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-800 dark:text-amber-200 font-bold text-xs cursor-pointer"
+                      >
+                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                        <span>{duplicateLineItemIds.size} dup</span>
+                      </button>
+                    </>
                   )}
                 </div>
-                <p className="text-sm sm:text-base text-th-muted pl-9">
-                  Sheet: <strong className="text-th-text">{selectedSheetName || 'Default'}</strong>
-                  <span aria-hidden="true" className="mx-2">·</span>
-                  Importing:{' '}
-                  <strong className="text-th-text">
-                    {enabledTargets.length > 0
-                      ? enabledTargets.map((t) => `FY ${t.targetYear} (Col ${t.colLetter})`).join(', ')
-                      : 'No year column selected yet'}
-                  </strong>
-                  <span aria-hidden="true" className="mx-2">·</span>
-                  Starts at Row <strong className="text-th-text">{startRow1Based}</strong>
-                </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsColumnSettingsOpen((prev) => !prev)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm sm:text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong transition-colors cursor-pointer shrink-0 self-start md:self-auto"
-              >
-                <SlidersHorizontal className="w-4 h-4 text-th-muted" />
-                <span>{isColumnSettingsOpen ? 'Hide Column Settings' : 'Adjust Sheet / Columns'}</span>
-                {isColumnSettingsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </button>
+              {/* Right: Quick Sheet Column Settings + Add Line */}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {enabledTargets.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep3ViewMode('accounts');
+                      handleAddManualRow();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg text-xs sm:text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    title="Add a line item manually to this upload review"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-th-accent-text shrink-0" />
+                    <span>Add Line</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsColumnSettingsOpen((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    inspection && inspection.headerRowIndex < 0
+                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-400 dark:border-amber-700'
+                      : 'bg-th-surface text-th-text hover:bg-th-subtle-hover border-th-border-strong'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-th-muted shrink-0" />
+                  <span>{isColumnSettingsOpen ? 'Hide Columns' : 'Columns & Row'}</span>
+                  {isColumnSettingsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+              </div>
             </div>
 
             {isColumnSettingsOpen && (
-              <div className="pt-4 border-t border-th-border space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="pt-3 border-t border-th-border space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {workbook.SheetNames.length > 1 && (
-                    <label className="block space-y-1.5">
-                      <span className="block text-sm font-bold text-th-text">Excel Sheet Tab</span>
+                    <label className="block space-y-1">
+                      <span className="block text-xs font-bold text-th-text">Excel Sheet Tab</span>
                       <select
                         value={selectedSheetName}
                         onChange={(e) => handleSelectActiveSheet(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-th-input border-2 border-th-border-strong text-base font-bold text-th-text cursor-pointer"
+                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm font-bold text-th-text cursor-pointer"
                       >
                         {workbook.SheetNames.map((name) => (
                           <option key={name} value={name}>
@@ -3856,8 +4478,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     </label>
                   )}
 
-                  <label className="block space-y-1.5">
-                    <span className="block text-sm font-bold text-th-text">Account Name Column</span>
+                  <label className="block space-y-1">
+                    <span className="block text-xs font-bold text-th-text">Account Name Column</span>
                     <select
                       value={lineItemColOverride === 'auto' ? 'auto' : String(lineItemColOverride)}
                       onChange={(e) =>
@@ -3865,7 +4487,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                           e.target.value === 'auto' ? 'auto' : Number(e.target.value)
                         )
                       }
-                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-th-input border-2 border-th-border-strong text-base font-semibold text-th-text cursor-pointer"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm font-semibold text-th-text cursor-pointer"
                     >
                       <option value="auto">Auto-detect (before amount columns)</option>
                       {inspection?.candidateColumns.map((col) => (
@@ -3877,29 +4499,29 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     </select>
                   </label>
 
-                  <label className="block space-y-1.5">
-                    <span className="block text-sm font-bold text-th-text">First Data Row Number</span>
+                  <label className="block space-y-1">
+                    <span className="block text-xs font-bold text-th-text">First Data Row (Starts at {startRow1Based})</span>
                     <input
                       type="number"
                       min={1}
                       max={Math.max(1, inspection?.totalRows || 100)}
                       value={startRow1Based}
                       onChange={(e) => setStartRow1Based(Math.max(1, Number(e.target.value) || 1))}
-                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-th-input border-2 border-th-border-strong text-base font-mono font-bold text-th-text"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm font-mono font-bold text-th-text"
                     />
                   </label>
                 </div>
 
                 {/* Detected Year Columns Mapping */}
-                <div className="space-y-2">
-                  <div className="text-sm font-bold text-th-text">
-                    Which spreadsheet columns should be imported?
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-th-muted">
+                    Year Columns Imported ({inspection && inspection.headerRowIndex >= 0 ? `Detected Row ${inspection.headerRowIndex + 1}` : 'Confirm below'}):
                   </div>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     {yearTargets.map((target) => (
                       <div
                         key={target.id}
-                        className={`inline-flex items-center gap-2.5 px-3.5 py-2 min-h-[46px] rounded-xl border-2 text-base transition-colors ${
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[38px] rounded-lg border text-sm transition-colors ${
                           target.enabled
                             ? 'bg-th-surface border-th-border-strong text-th-text'
                             : 'bg-th-surface/60 border-th-border text-th-muted opacity-75'
@@ -3909,13 +4531,13 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                           type="checkbox"
                           checked={target.enabled}
                           onChange={() => handleToggleTargetEnabled(target.id)}
-                          className="w-5 h-5 accent-th-accent cursor-pointer"
+                          className="w-4 h-4 accent-th-accent cursor-pointer"
                           aria-label={`Include column ${target.colLetter}`}
                         />
                         <select
                           value={target.colIndex}
                           onChange={(e) => handleChangeTargetCol(target.id, Number(e.target.value))}
-                          className="bg-th-input border border-th-border-strong rounded-lg px-2.5 py-1.5 text-sm sm:text-base font-bold text-th-text cursor-pointer"
+                          className="bg-th-input border border-th-border-strong rounded-md px-2 py-1 text-xs sm:text-sm font-bold text-th-text cursor-pointer"
                           title={`Header: ${target.headerText}`}
                         >
                           {inspection?.candidateColumns.map((col) => (
@@ -3925,11 +4547,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                             </option>
                           ))}
                         </select>
-                        <span className="text-sm font-bold text-th-muted">goes to</span>
+                        <span className="text-xs font-bold text-th-muted">→</span>
                         <select
                           value={target.targetYear}
                           onChange={(e) => handleChangeTargetYear(target.id, e.target.value)}
-                          className="bg-th-input border border-th-border-strong rounded-lg px-2.5 py-1.5 text-sm sm:text-base font-bold text-th-text cursor-pointer"
+                          className="bg-th-input border border-th-border-strong rounded-md px-2 py-1 text-xs sm:text-sm font-bold text-th-text cursor-pointer"
                         >
                           {!YEAR_RANGE.includes(target.targetYear) && (
                             <option value={target.targetYear}>FY {target.targetYear}</option>
@@ -3947,13 +4569,115 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       <button
                         type="button"
                         onClick={handleAddExtraColumnTarget}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[46px] rounded-xl text-sm sm:text-base font-bold bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong text-th-text cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg text-xs sm:text-sm font-bold bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-th-text cursor-pointer"
                       >
-                        <Plus className="w-4 h-4" />
-                        <span>Add Another Year Column</span>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Year Column</span>
                       </button>
                     )}
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* Line Items Search & Filter Controls (only when Add / Edit Line Items mode is active) */}
+            {step3ViewMode === 'accounts' && (
+              <div className="pt-2.5 border-t border-th-border flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <div className="relative flex-1 min-w-[200px] max-w-md">
+                  <Search className="w-4 h-4 text-th-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={rowSearchQuery}
+                    onChange={(e) => setRowSearchQuery(e.target.value)}
+                    placeholder="Find an account in this file..."
+                    className="w-full min-h-[36px] pl-9 pr-8 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-xs sm:text-sm font-medium text-th-text placeholder:text-th-muted"
+                  />
+                  {rowSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setRowSearchQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-th-muted hover:text-th-text cursor-pointer"
+                      aria-label="Clear row search"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1 p-1 bg-th-surface border border-th-border-strong rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('all')}
+                    className={`px-2.5 py-1 min-h-[30px] rounded-md text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      filterMode === 'all'
+                        ? 'bg-th-primary text-th-primary-fg shadow-xs'
+                        : 'text-th-text hover:bg-th-subtle'
+                    }`}
+                  >
+                    All ({stats.total})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('attention')}
+                    className={`px-2.5 py-1 min-h-[30px] rounded-md text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
+                      filterMode === 'attention'
+                        ? 'bg-th-primary text-th-primary-fg shadow-xs'
+                        : 'text-th-text hover:bg-th-subtle'
+                    }`}
+                  >
+                    <Filter className="w-3.5 h-3.5" />
+                    <span>Needs Review ({stats.attentionCount})</span>
+                  </button>
+                  {(duplicateRowCount > 0 || acceptedDuplicateRowCount > 0 || filterMode === 'duplicates') && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('duplicates')}
+                      className={`px-2.5 py-1 min-h-[30px] rounded-md text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
+                        filterMode === 'duplicates'
+                          ? duplicateRowCount > 0
+                            ? 'bg-amber-500 text-slate-950 shadow-xs'
+                            : 'bg-emerald-600 text-white shadow-xs'
+                          : duplicateRowCount > 0
+                          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/40 hover:bg-amber-500/25'
+                          : 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-200 border border-emerald-500/35 hover:bg-emerald-500/20'
+                      }`}
+                    >
+                      {duplicateRowCount > 0 ? (
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>
+                        {duplicateRowCount > 0
+                          ? `Duplicates (${duplicateRowCount})`
+                          : `Aggregated (${acceptedDuplicateRowCount})`}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('matched')}
+                    className={`px-2.5 py-1 min-h-[30px] rounded-md text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      filterMode === 'matched'
+                        ? 'bg-th-primary text-th-primary-fg shadow-xs'
+                        : 'text-th-text hover:bg-th-subtle'
+                    }`}
+                  >
+                    Matched ({stats.exactOrAlias + stats.suggested})
+                  </button>
+                  {stats.skippedSummaryCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('skipped')}
+                      className={`px-2.5 py-1 min-h-[30px] rounded-md text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        filterMode === 'skipped'
+                          ? 'bg-th-primary text-th-primary-fg shadow-xs'
+                          : 'text-th-text hover:bg-th-subtle'
+                      }`}
+                    >
+                      Skipped Totals ({stats.skippedSummaryCount})
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -3961,620 +4685,693 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
           {/* Lumped Accumulated Depreciation Alert */}
           {lumpedDepRows.length > 0 && (
-            <section className="p-4 sm:p-5 bg-red-50 dark:bg-red-950/50 border-2 border-red-300 dark:border-red-800 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-base">
-              <div className="flex items-start gap-3 text-red-950 dark:text-red-100">
-                <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <div className="font-bold text-base sm:text-lg text-red-800 dark:text-red-200">
+            <section className="p-3.5 sm:px-4 bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+              <div className="flex items-start gap-2.5 text-red-950 dark:text-red-100 min-w-0">
+                <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5 min-w-0">
+                  <div className="font-bold text-red-800 dark:text-red-200">
                     Temporary Classification: Aggregated Accumulated Depreciation
                   </div>
-                  <p className="text-sm sm:text-base leading-relaxed">
+                  <p className="text-xs sm:text-sm leading-relaxed">
                     {lumpedDepRows
                       .map((r) => `Row ${r.excelRowNumber} ("${r.rawName}")`)
                       .join(', ')}{' '}
-                    was temporarily mapped to <strong className="text-red-700 dark:text-red-300">Aggregated Accumulated Depreciation</strong> (displayed in <strong>red, bold</strong> after all PPE items and above <em>Property, Plant, and Equipment (Net)</em>).{' '}
-                    <strong>This division will be excluded from Consolidated Financial Statements until a per-PPE breakdown is provided.</strong>
+                    temporarily mapped to <strong>Aggregated Accumulated Depreciation</strong>. Excluded from Consolidated FS until per-PPE breakdown is provided.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsLumpedDepPromptOpen(true)}
-                className="px-4 py-2.5 min-h-[44px] rounded-xl bg-red-100 dark:bg-red-900/70 hover:bg-red-200 dark:hover:bg-red-900 text-red-950 dark:text-red-100 font-bold text-sm sm:text-base border-2 border-red-400 dark:border-red-700 cursor-pointer shrink-0 self-start sm:self-center"
+                className="px-3 py-1.5 min-h-[34px] rounded-lg bg-red-100 dark:bg-red-900/70 hover:bg-red-200 dark:hover:bg-red-900 text-red-950 dark:text-red-100 font-bold text-xs border border-red-400 dark:border-red-700 cursor-pointer shrink-0 self-start sm:self-center"
               >
                 Read Notice
               </button>
             </section>
           )}
 
-          {/* Step 2: Statement Verification & Summary Check */}
-          {activeSheetStatement === 'position' && accountingVerificationByTarget.length > 0 && (
-            <section className="space-y-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-sm font-bold shrink-0">
-                    2
-                  </span>
-                  <h4 className="text-base sm:text-lg font-bold text-th-text flex items-center gap-2">
-                    <Scale className="w-5 h-5 text-th-accent-text shrink-0" />
-                    <span>Balance Check (Assets = Liabilities + Equity)</span>
-                  </h4>
-                </div>
-                <span className="text-sm sm:text-base font-medium text-th-muted pl-9 sm:pl-0">
-                  Please check all Assets, Liabilities, and Equity balances before saving.
-                </span>
-              </div>
+          {/* Compact Audit & Tally Verification Strip (Clean Image-3 Cards when flagged, 1-line bar when healthy) */}
+          {activeSheetStatement === 'position' &&
+            accountingVerificationByTarget.length > 0 &&
+            (() => {
+              const hasPositionIssue = accountingVerificationByTarget.some(
+                (v) =>
+                  !v.isLooseBalanced ||
+                  (v.excelAssetsVal !== null && v.assetsDiff !== null && v.assetsDiff > 1.0) ||
+                  v.unmatchedCount > 0
+              );
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {accountingVerificationByTarget.map(
-                  ({
-                    target,
-                    computedAssetsSum,
-                    computedLiabilitiesSum,
-                    computedEquitySum,
-                    computedLiabEquitySum,
-                    absEquationDiff,
-                    isExactBalanced,
-                    isLooseBalanced,
-                    excelAssetsVal,
-                    assetsDiff,
-                    culprits,
-                    unmatchedCount,
-                  }) => (
-                    <div
-                      key={target.id}
-                      className={`rounded-2xl border-2 p-4 sm:p-5 space-y-3.5 ${
-                        isLooseBalanced
-                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
-                          : 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-400 dark:border-amber-800'
-                      }`}
+              if (!hasPositionIssue && !isSummaryTotalsOpen) {
+                return (
+                  <section className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+                      <span>
+                        Balance check passed ({accountingVerificationByTarget.map((v) => `FY ${v.target.targetYear}`).join(' & ')}): Assets = Liabilities + Equity
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsSummaryTotalsOpen(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
                     >
-                      {/* Clear Year + Verdict Header */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/10 dark:border-white/10">
-                        <div className="text-lg font-bold text-th-text">
-                          FY {target.targetYear} <span className="text-sm font-semibold text-th-muted">(Column {target.colLetter})</span>
-                        </div>
-                        <div
-                          className={`inline-flex items-center gap-2 text-base font-bold ${
-                            isLooseBalanced
-                              ? 'text-emerald-800 dark:text-emerald-200'
-                              : 'text-amber-950 dark:text-amber-100'
-                          }`}
-                        >
-                          {isLooseBalanced ? (
-                            <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-300 shrink-0" />
-                          ) : (
-                            <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-300 shrink-0" />
+                      <span>Show Totals</span>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  </section>
+                );
+              }
+
+              return (
+                <section className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-bold text-th-text">
+                      <Scale className="w-4 h-4 text-th-accent-text shrink-0" />
+                      <span>Balance Sheet Audit Check (Assets = Liabilities + Equity)</span>
+                    </div>
+                    {!hasPositionIssue && (
+                      <button
+                        type="button"
+                        onClick={() => setIsSummaryTotalsOpen(false)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-th-border-strong text-xs font-bold text-th-text cursor-pointer"
+                      >
+                        <span>Collapse Totals</span>
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+                    {accountingVerificationByTarget.map(
+                      ({
+                        target,
+                        computedAssetsSum,
+                        computedLiabilitiesSum,
+                        computedEquitySum,
+                        computedLiabEquitySum,
+                        absEquationDiff,
+                        isExactBalanced,
+                        isLooseBalanced,
+                        excelAssetsVal,
+                        assetsDiff,
+                        culprits,
+                        unmatchedCount,
+                      }) => {
+                        const cardIssues = [...culprits];
+                        if (
+                          isLooseBalanced &&
+                          excelAssetsVal !== null &&
+                          assetsDiff !== null &&
+                          assetsDiff > 1.0
+                        ) {
+                          cardIssues.push(
+                            `Computed Assets (₱${formatAccounting(computedAssetsSum)}) differs from sheet Total Assets (₱${formatAccounting(excelAssetsVal)}) by ₱${formatAccounting(assetsDiff)}.`
+                          );
+                        }
+                        if (isLooseBalanced && unmatchedCount > 0 && cardIssues.length === 0) {
+                          cardIssues.push(`${unmatchedCount} included row(s) still need an official account match.`);
+                        }
+                        const cardHealthy = isLooseBalanced && cardIssues.length === 0;
+
+                        return (
+                          <div
+                            key={target.id}
+                            className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 ${
+                              cardHealthy
+                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
+                                : 'bg-amber-50/85 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700'
+                            }`}
+                          >
+                            <div className="space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-black/10 dark:border-white/10">
+                                <div className="text-sm sm:text-base font-bold text-th-text">
+                                  FY {target.targetYear}{' '}
+                                  <span className="text-xs font-semibold text-th-muted">
+                                    (Column {target.colLetter})
+                                  </span>
+                                </div>
+                                <div
+                                  className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold shrink-0 ${
+                                    cardHealthy
+                                      ? 'text-emerald-800 dark:text-emerald-200'
+                                      : 'text-amber-950 dark:text-amber-100'
+                                  }`}
+                                >
+                                  {cardHealthy ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+                                  ) : (
+                                    <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+                                  )}
+                                  <span>
+                                    {!isLooseBalanced
+                                      ? `Off by ₱${formatAccounting(absEquationDiff)}`
+                                      : cardIssues.length > 0
+                                      ? `${cardIssues.length} Item(s) to Check`
+                                      : isExactBalanced
+                                      ? 'Balanced'
+                                      : `Balanced (₱${formatAccounting(absEquationDiff)} rounding)`}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:text-sm">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Total Assets:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(computedAssetsSum)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Liabilities + Equity:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(computedLiabEquitySum)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Total Liabilities:</span>
+                                  <span className="font-mono font-semibold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(computedLiabilitiesSum)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Total Equity:</span>
+                                  <span className="font-mono font-semibold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(computedEquitySum)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {!cardHealthy && (
+                              <div className="pt-2.5 border-t border-amber-300/80 dark:border-amber-800/80 space-y-2 text-xs sm:text-sm text-amber-950 dark:text-amber-100">
+                                {cardIssues.length > 0 ? (
+                                  <ul className="space-y-1 list-disc pl-4">
+                                    {cardIssues.map((msg, idx) => (
+                                      <li key={idx} className="leading-snug font-medium">
+                                        {msg}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="font-medium leading-snug">
+                                    Assets differs from Liabilities + Equity by ₱{formatAccounting(absEquationDiff)}.
+                                  </p>
+                                )}
+                                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setStep3ViewMode('accounts');
+                                      if (unmatchedCount > 0) setFilterMode('attention');
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer"
+                                  >
+                                    {unmatchedCount > 0
+                                      ? `Fix ${unmatchedCount} Unmatched Row${unmatchedCount > 1 ? 's' : ''}`
+                                      : 'Review Line Items'}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+                    )}
+                  </div>
+                </section>
+              );
+            })()}
+
+          {activeSheetStatement !== 'position' &&
+            otherStatementVerificationByTarget.length > 0 &&
+            (() => {
+              const hasOtherIssue = otherStatementVerificationByTarget.some((s) => !s.isHealthy);
+              const needsBegBalance2024Action =
+                (activeSheetStatement === 'cash_flows' || activeSheetStatement === 'net_assets') &&
+                hasEnabled2024Target;
+
+              if (!hasOtherIssue && !isSummaryTotalsOpen && !needsBegBalance2024Action) {
+                return (
+                  <section className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+                      <span>
+                        All totals verified ({otherStatementVerificationByTarget.map((s) => `FY ${s.target.targetYear}`).join(' & ')})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsSummaryTotalsOpen(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
+                    >
+                      <span>Show Totals</span>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  </section>
+                );
+              }
+
+              return (
+                <section className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-bold text-th-text">
+                      <Scale className="w-4 h-4 text-th-accent-text shrink-0" />
+                      <span>
+                        {activeSheetStatement === 'performance'
+                          ? 'Performance Audit Check (Revenue, Expenses & Surplus)'
+                          : activeSheetStatement === 'cash_flows'
+                          ? 'Cash Flow Audit Check'
+                          : 'Net Assets / Equity Audit Check'}
+                      </span>
+                    </div>
+                    {!hasOtherIssue && (
+                      <button
+                        type="button"
+                        onClick={() => setIsSummaryTotalsOpen(false)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-th-border-strong text-xs font-bold text-th-text cursor-pointer"
+                      >
+                        <span>Collapse Summary</span>
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+                    {otherStatementVerificationByTarget.map((summary) => (
+                      <div
+                        key={summary.target.id}
+                        className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 ${
+                          summary.isHealthy
+                            ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
+                            : 'bg-amber-50/85 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700'
+                        }`}
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-black/10 dark:border-white/10">
+                            <div className="text-sm sm:text-base font-bold text-th-text">
+                              FY {summary.target.targetYear}{' '}
+                              <span className="text-xs font-semibold text-th-muted">
+                                (Column {summary.target.colLetter})
+                              </span>
+                            </div>
+                            <div
+                              className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold shrink-0 ${
+                                summary.isHealthy
+                                  ? 'text-emerald-800 dark:text-emerald-200'
+                                  : 'text-amber-950 dark:text-amber-100'
+                              }`}
+                            >
+                              {summary.isHealthy ? (
+                                <>
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+                                  <span>Totals Verified</span>
+                                </>
+                              ) : (
+                                <>
+                                  <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
+                                  <span>{summary.warnings.length} Item(s) to Check</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {activeSheetStatement === 'performance' && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:text-sm">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-th-muted font-medium">Total Revenue:</span>
+                                <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                  ₱{formatAccounting(summary.revenueSum)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-th-muted font-medium">Operating Expenses:</span>
+                                <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                  ₱{formatAccounting(summary.expensesSum)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-th-muted font-medium">Net Subsidy &amp; Transfers:</span>
+                                <span className="font-mono font-semibold text-th-text tabular-nums shrink-0">
+                                  ₱{formatAccounting(summary.transfersSum)}
+                                </span>
+                              </div>
+                              {(Math.abs(summary.nonOpSum) > 0.005 || Math.abs(summary.lossesSum) > 0.005) && (
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Non-Op Income/(Losses):</span>
+                                  <span className="font-mono font-semibold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.nonOpNetSum)}
+                                  </span>
+                                </div>
+                              )}
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-th-text">Surplus/(Deficit):</span>
+                                <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                  ₱{formatAccounting(summary.periodSurplus)}
+                                </span>
+                              </div>
+                            </div>
                           )}
-                          <span>
-                            {isExactBalanced
-                              ? 'Balanced'
-                              : isLooseBalanced
-                              ? `Balanced (₱${formatAccounting(absEquationDiff)} rounding)`
-                              : `Difference: ₱${formatAccounting(absEquationDiff)}`}
-                          </span>
-                        </div>
-                      </div>
 
-                      {/* Clear Structured Equation Rows */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-th-muted">Total Assets:</span>
-                          <span className="font-mono font-bold text-th-text tabular-nums">
-                            ₱{formatAccounting(computedAssetsSum)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-th-muted">Liabilities + Equity:</span>
-                          <span className="font-mono font-bold text-th-text tabular-nums">
-                            ₱{formatAccounting(computedLiabEquitySum)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-th-muted">Total Liabilities:</span>
-                          <span className="font-mono font-semibold text-th-text tabular-nums">
-                            ₱{formatAccounting(computedLiabilitiesSum)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-th-muted">Total Equity:</span>
-                          <span className="font-mono font-semibold text-th-text tabular-nums">
-                            ₱{formatAccounting(computedEquitySum)}
-                          </span>
-                        </div>
-                      </div>
+                          {activeSheetStatement === 'cash_flows' && (
+                            <div className="space-y-2 text-xs sm:text-sm">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Net Operating:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.netOp)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Net Investing:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.netInv)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Net Financing:</span>
+                                  <span className="font-mono font-semibold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.netFin)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-th-text">Net Change in Cash:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.netCashChange)}
+                                  </span>
+                                </div>
+                              </div>
 
-                      {excelAssetsVal !== null && (
-                        <div className="pt-2 border-t border-black/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-sm">
-                          <span className="font-semibold text-th-muted">
-                            Sheet &quot;Total Assets&quot;: <strong className="font-mono text-th-text tabular-nums">₱{formatAccounting(excelAssetsVal)}</strong>
-                          </span>
-                          <span className="font-semibold text-th-muted font-mono tabular-nums">
-                            {assetsDiff !== null && assetsDiff >= 0.01
-                              ? `Diff vs included: ₱${formatAccounting(assetsDiff)}`
-                              : 'Matches included Assets'}
-                          </span>
-                        </div>
-                      )}
+                              <div className="pt-2 border-t border-black/10 dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-th-muted font-medium">
+                                    Cash, Jan 1{summary.target.targetYear === '2024' ? ' (Beg.)' : ''}:
+                                  </span>
+                                  {summary.target.targetYear === '2024' && isEditingModalBegCash2024 ? (
+                                    <div className="flex items-center gap-1">
+                                      <input
+                                        type="text"
+                                        value={modalBegCash2024Input}
+                                        onChange={(e) => setModalBegCash2024Input(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleUpdateModalBegCash2024(parseNumberInput(modalBegCash2024Input));
+                                          } else if (e.key === 'Escape') {
+                                            setIsEditingModalBegCash2024(false);
+                                          }
+                                        }}
+                                        placeholder="0.00"
+                                        autoFocus
+                                        className="w-28 px-2 py-0.5 text-right font-mono text-xs font-bold bg-th-surface text-th-text border border-th-accent rounded-md focus:outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleUpdateModalBegCash2024(parseNumberInput(modalBegCash2024Input))
+                                        }
+                                        className="px-2 py-0.5 text-xs font-bold bg-th-accent text-th-accent-fg rounded-md cursor-pointer"
+                                      >
+                                        Apply
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setIsEditingModalBegCash2024(false)}
+                                        className="px-2 py-0.5 text-xs font-bold bg-th-surface text-th-text border border-th-border-strong rounded-md cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <span className="font-mono font-bold text-th-text tabular-nums">
+                                        ₱{formatAccounting(summary.jan1Cash)}
+                                      </span>
+                                      {summary.target.targetYear === '2024' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setModalBegCash2024Input(
+                                              summary.jan1Cash !== 0 ? String(summary.jan1Cash) : ''
+                                            );
+                                            setIsEditingModalBegCash2024(true);
+                                          }}
+                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-bold rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-900 dark:text-sky-200 border border-sky-500/40 cursor-pointer"
+                                        >
+                                          <Pencil className="w-2.5 h-2.5" />
+                                          <span>{summary.jan1Cash === 0 ? 'Encode' : 'Edit'}</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-th-text">Cash, Dec 31:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.dec31Cash)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
 
-                      {!isLooseBalanced && (
-                        <div className="pt-3 border-t border-amber-300/80 dark:border-amber-800/80 space-y-2.5 text-sm sm:text-base text-amber-950 dark:text-amber-100">
-                          <div className="font-bold">Likely Cause(s):</div>
-                          {culprits.length > 0 ? (
-                            <ul className="space-y-1.5 list-disc pl-5">
-                              {culprits.map((msg, idx) => (
-                                <li key={idx} className="leading-relaxed font-medium">
+                          {activeSheetStatement === 'net_assets' && (
+                            <div className="space-y-2 text-xs sm:text-sm">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-th-muted font-medium">
+                                    Jan 1 Balance{summary.target.targetYear === '2024' ? ' (Beg.)' : ''}:
+                                  </span>
+                                  {summary.target.targetYear === '2024' && isEditingModalBegNa2024 ? (
+                                    <div className="flex items-center gap-1">
+                                      <input
+                                        type="text"
+                                        value={modalBegNa2024Input}
+                                        onChange={(e) => setModalBegNa2024Input(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleUpdateModalBegNa2024(parseNumberInput(modalBegNa2024Input));
+                                          } else if (e.key === 'Escape') {
+                                            setIsEditingModalBegNa2024(false);
+                                          }
+                                        }}
+                                        placeholder="0.00"
+                                        autoFocus
+                                        className="w-28 px-2 py-0.5 text-right font-mono text-xs font-bold bg-th-surface text-th-text border border-th-accent rounded-md focus:outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleUpdateModalBegNa2024(parseNumberInput(modalBegNa2024Input))
+                                        }
+                                        className="px-2 py-0.5 text-xs font-bold bg-th-accent text-th-accent-fg rounded-md cursor-pointer"
+                                      >
+                                        Apply
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setIsEditingModalBegNa2024(false)}
+                                        className="px-2 py-0.5 text-xs font-bold bg-th-surface text-th-text border border-th-border-strong rounded-md cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <span className="font-mono font-bold text-th-text tabular-nums">
+                                        ₱{formatAccounting(summary.jan1NetAssets)}
+                                      </span>
+                                      {summary.target.targetYear === '2024' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setModalBegNa2024Input(
+                                              summary.jan1NetAssets !== 0 ? String(summary.jan1NetAssets) : ''
+                                            );
+                                            setIsEditingModalBegNa2024(true);
+                                          }}
+                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-bold rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-900 dark:text-sky-200 border border-sky-500/40 cursor-pointer"
+                                        >
+                                          <Pencil className="w-2.5 h-2.5" />
+                                          <span>{summary.jan1NetAssets === 0 ? 'Encode' : 'Edit'}</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Beg. Adjustments:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.begAdjSum)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">Restated Balance:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.restatedNetAssets)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-th-muted font-medium">CY Changes:</span>
+                                  <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                    ₱{formatAccounting(summary.cyChangesSum)}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/10 dark:border-white/10">
+                                <span className="font-bold text-th-text">Balance at Dec 31:</span>
+                                <span className="font-mono font-bold text-th-text tabular-nums shrink-0">
+                                  ₱{formatAccounting(summary.dec31NetAssets)}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {!summary.isHealthy && (
+                          <div className="pt-2.5 border-t border-amber-300/80 dark:border-amber-800/80 space-y-2 text-xs sm:text-sm text-amber-950 dark:text-amber-100">
+                            <ul className="space-y-1 list-disc pl-4">
+                              {summary.warnings.map((msg, idx) => (
+                                <li key={idx} className="leading-snug font-medium">
                                   {msg}
                                 </li>
                               ))}
                             </ul>
-                          ) : (
-                            <p className="leading-relaxed font-medium">
-                              No single omitted row matched the ₱{formatAccounting(absEquationDiff)} difference automatically.
-                            </p>
-                          )}
-
-                          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                            <span className="text-sm font-bold text-amber-900 dark:text-amber-200">
-                              Recommendation: Check all Assets, Liabilities, and Equity balances.
-                            </span>
-                            {unmatchedCount > 0 && (
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setStep3ViewMode('accounts');
-                                  setFilterMode('attention');
+                                  if (summary.unmatchedCount > 0) setFilterMode('attention');
                                 }}
-                                className="px-3.5 py-2 min-h-[40px] rounded-xl bg-th-surface hover:bg-th-subtle-hover border-2 border-amber-400 dark:border-amber-700 text-sm font-bold text-th-text cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer"
                               >
-                                Show {unmatchedCount} Unmatched Row{unmatchedCount > 1 ? 's' : ''}
+                                {summary.unmatchedCount > 0
+                                  ? `Fix ${summary.unmatchedCount} Unmatched Row${summary.unmatchedCount > 1 ? 's' : ''}`
+                                  : 'Review Line Items'}
                               </button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                )}
-              </div>
-            </section>
-          )}
-
-          {activeSheetStatement !== 'position' && otherStatementVerificationByTarget.length > 0 && (
-            <section className="space-y-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-sm font-bold shrink-0">
-                    2
-                  </span>
-                  <h4 className="text-base sm:text-lg font-bold text-th-text flex items-center gap-2">
-                    <Scale className="w-5 h-5 text-th-accent-text shrink-0" />
-                    <span>
-                      {activeSheetStatement === 'performance'
-                        ? 'Performance Summary (Revenue, Expenses & Surplus)'
-                        : activeSheetStatement === 'cash_flows'
-                        ? 'Cash Flow Activity Summary'
-                        : 'Net Assets / Equity Changes Summary'}
-                    </span>
-                  </h4>
-                </div>
-                <span className="text-sm sm:text-base font-medium text-th-muted pl-9 sm:pl-0">
-                  Review computed section totals before saving.
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {otherStatementVerificationByTarget.map((summary) => (
-                  <div
-                    key={summary.target.id}
-                    className={`rounded-2xl border-2 p-4 sm:p-5 space-y-3.5 ${
-                      summary.isHealthy
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
-                        : 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-400 dark:border-amber-800'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/10 dark:border-white/10">
-                      <div className="text-lg font-bold text-th-text">
-                        FY {summary.target.targetYear}{' '}
-                        <span className="text-sm font-semibold text-th-muted">
-                          (Column {summary.target.colLetter})
-                        </span>
-                      </div>
-                      <div
-                        className={`inline-flex items-center gap-2 text-base font-bold ${
-                          summary.isHealthy
-                            ? 'text-emerald-800 dark:text-emerald-200'
-                            : 'text-amber-950 dark:text-amber-100'
-                        }`}
-                      >
-                        {summary.isHealthy ? (
-                          <>
-                            <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-300 shrink-0" />
-                            <span>Totals Verified</span>
-                          </>
-                        ) : (
-                          <>
-                            <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-300 shrink-0" />
-                            <span>{summary.warnings.length} Item(s) to Check</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {activeSheetStatement === 'performance' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-th-muted">Total Revenue:</span>
-                          <span className="font-mono font-bold text-th-text tabular-nums">
-                            ₱{formatAccounting(summary.revenueSum)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-th-muted">Operating Expenses:</span>
-                          <span className="font-mono font-bold text-th-text tabular-nums">
-                            ₱{formatAccounting(summary.expensesSum)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-th-muted">Net Subsidy &amp; Transfers:</span>
-                          <span className="font-mono font-semibold text-th-text tabular-nums">
-                            ₱{formatAccounting(summary.transfersSum)}
-                          </span>
-                        </div>
-                        {(Math.abs(summary.nonOpSum) > 0.005 || Math.abs(summary.lossesSum) > 0.005) && (
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-th-muted">Non-Op Income / (Losses):</span>
-                            <span className="font-mono font-semibold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.nonOpNetSum)}
-                            </span>
+                            </div>
                           </div>
                         )}
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-th-text">Surplus/(Deficit):</span>
-                          <span className="font-mono font-bold text-th-text tabular-nums">
-                            ₱{formatAccounting(summary.periodSurplus)}
-                          </span>
-                        </div>
                       </div>
-                    )}
-
-                    {activeSheetStatement === 'cash_flows' && (
-                      <div className="space-y-2.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-th-muted">Net Operating Cash:</span>
-                            <span className="font-mono font-bold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.netOp)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-th-muted">Net Investing Cash:</span>
-                            <span className="font-mono font-bold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.netInv)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-th-muted">Net Financing Cash:</span>
-                            <span className="font-mono font-semibold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.netFin)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-th-text">Net Change in Cash:</span>
-                            <span className="font-mono font-bold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.netCashChange)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="pt-2 border-t border-black/10 dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="font-semibold text-th-muted">
-                              Cash &amp; Eq., Jan 1{summary.target.targetYear === '2024' ? ' (2024 Beg.)' : ''}:
-                            </span>
-                            {summary.target.targetYear === '2024' && isEditingModalBegCash2024 ? (
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="text"
-                                  value={modalBegCash2024Input}
-                                  onChange={(e) => setModalBegCash2024Input(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.preventDefault();
-                                      handleUpdateModalBegCash2024(parseNumberInput(modalBegCash2024Input));
-                                    } else if (e.key === 'Escape') {
-                                      setIsEditingModalBegCash2024(false);
-                                    }
-                                  }}
-                                  placeholder="0.00"
-                                  autoFocus
-                                  className="w-32 px-2 py-1 text-right font-mono text-sm font-bold bg-th-surface text-th-text border-2 border-th-accent rounded-lg focus:outline-none"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleUpdateModalBegCash2024(parseNumberInput(modalBegCash2024Input))
-                                  }
-                                  className="px-2 py-1 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
-                                >
-                                  Apply
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setIsEditingModalBegCash2024(false)}
-                                  className="px-2 py-1 text-xs font-bold bg-th-surface text-th-text border border-th-border-strong rounded-lg cursor-pointer"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-th-text tabular-nums">
-                                  ₱{formatAccounting(summary.jan1Cash)}
-                                </span>
-                                {summary.target.targetYear === '2024' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setModalBegCash2024Input(
-                                        summary.jan1Cash !== 0 ? String(summary.jan1Cash) : ''
-                                      );
-                                      setIsEditingModalBegCash2024(true);
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-900 dark:text-sky-200 border border-sky-500/40 cursor-pointer transition-colors"
-                                  >
-                                    <Pencil className="w-3 h-3" />
-                                    <span>{summary.jan1Cash === 0 ? 'Encode' : 'Edit'}</span>
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-th-text">Cash &amp; Eq., Dec 31:</span>
-                            <span className="font-mono font-bold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.dec31Cash)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeSheetStatement === 'net_assets' && (
-                      <div className="space-y-2.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm sm:text-base">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="font-semibold text-th-muted">
-                              Balance at Jan 1{summary.target.targetYear === '2024' ? ' (2024 Beg.)' : ''}:
-                            </span>
-                            {summary.target.targetYear === '2024' && isEditingModalBegNa2024 ? (
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="text"
-                                  value={modalBegNa2024Input}
-                                  onChange={(e) => setModalBegNa2024Input(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.preventDefault();
-                                      handleUpdateModalBegNa2024(parseNumberInput(modalBegNa2024Input));
-                                    } else if (e.key === 'Escape') {
-                                      setIsEditingModalBegNa2024(false);
-                                    }
-                                  }}
-                                  placeholder="0.00"
-                                  autoFocus
-                                  className="w-32 px-2 py-1 text-right font-mono text-sm font-bold bg-th-surface text-th-text border-2 border-th-accent rounded-lg focus:outline-none"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleUpdateModalBegNa2024(parseNumberInput(modalBegNa2024Input))
-                                  }
-                                  className="px-2 py-1 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
-                                >
-                                  Apply
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setIsEditingModalBegNa2024(false)}
-                                  className="px-2 py-1 text-xs font-bold bg-th-surface text-th-text border border-th-border-strong rounded-lg cursor-pointer"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-th-text tabular-nums">
-                                  ₱{formatAccounting(summary.jan1NetAssets)}
-                                </span>
-                                {summary.target.targetYear === '2024' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setModalBegNa2024Input(
-                                        summary.jan1NetAssets !== 0 ? String(summary.jan1NetAssets) : ''
-                                      );
-                                      setIsEditingModalBegNa2024(true);
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-900 dark:text-sky-200 border border-sky-500/40 cursor-pointer transition-colors"
-                                  >
-                                    <Pencil className="w-3 h-3" />
-                                    <span>{summary.jan1NetAssets === 0 ? 'Encode' : 'Edit'}</span>
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-th-muted">Beginning Adjustments:</span>
-                            <span className="font-mono font-bold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.begAdjSum)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-th-muted">Restated Balance:</span>
-                            <span className="font-mono font-bold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.restatedNetAssets)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-th-muted">Calendar Year Changes:</span>
-                            <span className="font-mono font-bold text-th-text tabular-nums">
-                              ₱{formatAccounting(summary.cyChangesSum)}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/10 dark:border-white/10 text-sm sm:text-base">
-                          <span className="font-bold text-th-text">Balance at December 31:</span>
-                          <span className="font-mono font-bold text-th-text tabular-nums">
-                            ₱{formatAccounting(summary.dec31NetAssets)}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    {!summary.isHealthy && (
-                      <div className="pt-3 border-t border-amber-300/80 dark:border-amber-800/80 space-y-2 text-sm sm:text-base text-amber-950 dark:text-amber-100">
-                        <ul className="space-y-1.5 list-disc pl-5">
-                          {summary.warnings.map((msg, idx) => (
-                            <li key={idx} className="leading-relaxed font-medium">
-                              {msg}
-                            </li>
-                          ))}
-                        </ul>
-                        {summary.unmatchedCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStep3ViewMode('accounts');
-                              setFilterMode('attention');
-                            }}
-                            className="px-3.5 py-2 min-h-[40px] rounded-xl bg-th-surface hover:bg-th-subtle-hover border-2 border-amber-400 dark:border-amber-700 text-sm font-bold text-th-text cursor-pointer"
-                          >
-                            Show {summary.unmatchedCount} Unmatched Row
-                            {summary.unmatchedCount > 1 ? 's' : ''}
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    ))}
                   </div>
-                ))}
-              </div>
-            </section>
-          )}
+                </section>
+              );
+            })()}
 
-          {/* Previous / Existing Year Database Match Check */}
+          {/* Compact Database Match Strip (Expandable on demand) */}
           {existingDbComparisons.length > 0 && (
-            <section className="space-y-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-sm font-bold shrink-0">
-                    <Database className="w-4 h-4" />
-                  </span>
-                  <h4 className="text-base sm:text-lg font-bold text-th-text">
-                    Database Match Check (Already Recorded Year{existingDbComparisons.length > 1 ? 's' : ''})
-                  </h4>
-                </div>
-                <span className="text-sm sm:text-base font-medium text-th-muted">
-                  Verifying uploaded comparative column(s) against saved figures for {divisionName}.
-                </span>
-              </div>
+            <section className="rounded-xl border border-th-border-strong bg-th-subtle p-3 sm:px-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
+                  <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-th-text shrink-0">
+                    <Database className="w-4 h-4 text-th-accent-text shrink-0" />
+                    <span>Saved DB Check:</span>
+                  </div>
 
-              <div className="space-y-4">
-                {existingDbComparisons.map(
-                  ({ target, comparison, isPriorComparativeYear, isVerifyOnly, overrideKey }) => {
-                    const isDiffsCollapsed = Boolean(collapsedDiffTargets[target.id]);
+                  {existingDbComparisons.map(({ target, comparison, isVerifyOnly, overrideKey }) => {
                     const hasDiffs = comparison.differences.length > 0;
-
                     return (
                       <div
-                        key={target.id}
-                        className={`rounded-2xl border-2 p-4 sm:p-5 space-y-4 ${
-                          comparison.isFullMatch
-                            ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
-                            : 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-400 dark:border-amber-800'
-                        }`}
+                        key={`db-chip-${target.id}`}
+                        className="flex flex-wrap items-center gap-2 text-xs sm:text-sm"
                       >
-                        {/* Header & Match Verdict */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-black/10 dark:border-white/10">
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="text-lg font-bold text-th-text">
-                              FY {target.targetYear}
-                            </span>
-                            <span className="text-sm font-semibold text-th-muted">
-                              (Column {target.colLetter} ·{' '}
-                              {isPriorComparativeYear ? 'Comparative / Previous Year' : 'Already Saved in Database'})
+                        <span
+                          className={`inline-flex items-center gap-1 font-bold ${
+                            comparison.isFullMatch
+                              ? 'text-emerald-800 dark:text-emerald-200'
+                              : 'text-amber-800 dark:text-amber-300'
+                          }`}
+                        >
+                          {comparison.isFullMatch ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                          <span>
+                            FY {target.targetYear}:{' '}
+                            {comparison.isFullMatch
+                              ? `Matches DB (${comparison.exactMatchCount}/${comparison.databaseItemCount})`
+                              : !hasDiffs && comparison.unmatchedNonZeroCount > 0
+                              ? `${comparison.exactMatchCount} match · ${comparison.unmatchedNonZeroCount} unmatched`
+                              : `${comparison.differences.length} diff${comparison.differences.length > 1 ? 's' : ''} vs DB`}
+                          </span>
+                        </span>
+
+                        <label
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-th-surface border border-th-border text-xs font-semibold text-th-text cursor-pointer select-none"
+                          title={
+                            isVerifyOnly
+                              ? `FY ${target.targetYear} is protected and will not be overwritten.`
+                              : `Saving will update FY ${target.targetYear} in the database.`
+                          }
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isVerifyOnly}
+                            onChange={(e) =>
+                              setVerifyOnlyOverrides((prev) => ({
+                                ...prev,
+                                [overrideKey]: e.target.checked,
+                              }))
+                            }
+                            className="w-3.5 h-3.5 accent-th-accent cursor-pointer"
+                          />
+                          <span>Verify only</span>
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsDbCheckOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-xs font-bold text-th-text cursor-pointer shrink-0"
+                >
+                  <span>{isDbCheckOpen ? 'Hide DB Details' : 'DB Details'}</span>
+                  {isDbCheckOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+
+              {isDbCheckOpen && (
+                <div className="pt-2.5 border-t border-th-border space-y-3">
+                  {existingDbComparisons.map(
+                    ({ target, comparison, isPriorComparativeYear, isVerifyOnly, overrideKey }) => {
+                      const isDiffsCollapsed = Boolean(collapsedDiffTargets[target.id]);
+                      const hasDiffs = comparison.differences.length > 0;
+
+                      return (
+                        <div
+                          key={target.id}
+                          className={`rounded-xl border p-3.5 space-y-3 ${
+                            comparison.isFullMatch
+                              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
+                              : 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-400 dark:border-amber-800'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                            <div>
+                              <strong className="text-th-text">FY {target.targetYear}</strong>{' '}
+                              <span className="text-th-muted">
+                                (Col {target.colLetter} · {isPriorComparativeYear ? 'Comparative Year' : 'Saved in DB'})
+                              </span>
+                            </div>
+                            <span className="text-xs font-medium text-th-muted">
+                              {isVerifyOnly
+                                ? `Protected (Verify Only)`
+                                : `Will update FY ${target.targetYear} on save`}
                             </span>
                           </div>
 
-                          <div
-                            className={`inline-flex items-center gap-2 text-base font-bold ${
-                              comparison.isFullMatch
-                                ? 'text-emerald-800 dark:text-emerald-200'
-                                : 'text-amber-950 dark:text-amber-100'
-                            }`}
-                          >
-                            {comparison.isFullMatch ? (
-                              <>
-                                <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-300 shrink-0" />
-                                <span>
-                                  Matches Saved Database ({comparison.exactMatchCount}/{comparison.databaseItemCount} accounts)
-                                </span>
-                              </>
-                            ) : !hasDiffs && comparison.unmatchedNonZeroCount > 0 ? (
-                              <>
-                                <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-300 shrink-0" />
-                                <span>
-                                  {comparison.exactMatchCount} Match · {comparison.unmatchedNonZeroCount} Unmatched Row{comparison.unmatchedNonZeroCount > 1 ? 's' : ''} Pending
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-300 shrink-0" />
-                                <span>
-                                  {comparison.differences.length} Difference{comparison.differences.length > 1 ? 's' : ''} vs Saved Database
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Plain-Language Summary + Totals Comparison */}
-                        <div className="space-y-3">
-                          <p className="text-sm sm:text-base font-medium text-th-text leading-relaxed">
-                            {comparison.isFullMatch ? (
-                              <>
-                                All <strong>{comparison.exactMatchCount}</strong> recorded account balances in{' '}
-                                <strong>FY {target.targetYear}</strong> match the data already saved in the database for{' '}
-                                <strong>{divisionName}</strong>.
-                              </>
-                            ) : (
-                              <>
-                                <strong>{comparison.exactMatchCount}</strong> account{comparison.exactMatchCount === 1 ? '' : 's'} match your saved{' '}
-                                <strong>FY {target.targetYear}</strong> database
-                                {hasDiffs && (
-                                  <>
-                                    , and <strong>{comparison.differences.length}</strong> account{comparison.differences.length === 1 ? ' differs' : 's differ'}
-                                  </>
-                                )}
-                                {comparison.unmatchedNonZeroCount > 0 && (
-                                  <>
-                                    {' '}
-                                    ({comparison.unmatchedNonZeroCount} uploaded row{comparison.unmatchedNonZeroCount === 1 ? ' is' : 's are'} still unmatched below)
-                                  </>
-                                )}
-                                .
-                              </>
-                            )}
-                          </p>
-
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs sm:text-sm">
                             {comparison.sectionSummaries.map((sec) => {
                               const secMatch = Math.abs(sec.variance) < 0.01;
                               return (
                                 <div
                                   key={sec.key}
-                                  className="p-3 rounded-xl bg-th-surface/90 border border-th-border space-y-1"
+                                  className="p-2.5 rounded-lg bg-th-surface/90 border border-th-border space-y-1"
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="font-bold text-th-text">{sec.label}</span>
@@ -4590,13 +5387,13 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                                         : `Diff ${sec.variance >= 0 ? '+' : '-'}₱${formatAccounting(Math.abs(sec.variance))}`}
                                     </span>
                                   </div>
-                                  <div className="flex items-center justify-between text-xs sm:text-sm text-th-muted">
+                                  <div className="flex items-center justify-between text-xs text-th-muted">
                                     <span>Uploaded:</span>
                                     <span className="font-mono font-bold text-th-text tabular-nums">
                                       ₱{formatAccounting(sec.uploaded)}
                                     </span>
                                   </div>
-                                  <div className="flex items-center justify-between text-xs sm:text-sm text-th-muted">
+                                  <div className="flex items-center justify-between text-xs text-th-muted">
                                     <span>Saved in DB:</span>
                                     <span className="font-mono font-semibold text-th-text tabular-nums">
                                       ₱{formatAccounting(sec.db)}
@@ -4606,101 +5403,85 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                               );
                             })}
                           </div>
-                        </div>
 
-                        {/* Line-by-Line Discrepancy Table when Differences Exist */}
-                        {hasDiffs && (
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-bold text-amber-950 dark:text-amber-100">
-                                Differing Accounts ({comparison.differences.length})
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCollapsedDiffTargets((prev) => ({
-                                    ...prev,
-                                    [target.id]: !prev[target.id],
-                                  }))
-                                }
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-xs sm:text-sm font-bold text-th-text cursor-pointer"
-                              >
-                                <span>{isDiffsCollapsed ? 'Show Details' : 'Hide Details'}</span>
-                                {isDiffsCollapsed ? (
-                                  <ChevronDown className="w-4 h-4" />
-                                ) : (
-                                  <ChevronUp className="w-4 h-4" />
-                                )}
-                              </button>
-                            </div>
-
-                            {!isDiffsCollapsed && (
-                              <div className="rounded-xl border border-th-border-strong bg-th-surface overflow-x-auto max-h-[280px] overflow-y-auto">
-                                <table className="w-full text-left border-collapse text-sm">
-                                  <thead className="sticky top-0 bg-th-table-head text-th-table-head-fg text-xs font-bold">
-                                    <tr>
-                                      <th className="px-3.5 py-2.5">Official Account</th>
-                                      <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                                        Uploaded (FY {target.targetYear})
-                                      </th>
-                                      <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                                        Saved in Database
-                                      </th>
-                                      <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                                        Difference
-                                      </th>
-                                      <th className="px-3.5 py-2.5 whitespace-nowrap">Status</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-th-border">
-                                    {comparison.differences.map((d) => (
-                                      <tr key={d.lineItemId} className="hover:bg-th-subtle/60">
-                                        <td className="px-3.5 py-2.5">
-                                          <div className="font-bold text-th-text">{d.itemName}</div>
-                                          <div className="text-xs text-th-muted">
-                                            {d.subsection} › {d.group}
-                                          </div>
-                                        </td>
-                                        <td className="px-3.5 py-2.5 text-right font-mono font-bold text-th-text tabular-nums whitespace-nowrap">
-                                          {Math.abs(d.uploadedAmount) >= 0.005
-                                            ? `₱${formatAccounting(d.uploadedAmount)}`
-                                            : '—'}
-                                        </td>
-                                        <td className="px-3.5 py-2.5 text-right font-mono font-semibold text-th-text tabular-nums whitespace-nowrap">
-                                          {Math.abs(d.databaseAmount) >= 0.005
-                                            ? `₱${formatAccounting(d.databaseAmount)}`
-                                            : '—'}
-                                        </td>
-                                        <td className="px-3.5 py-2.5 text-right font-mono font-bold text-amber-800 dark:text-amber-300 tabular-nums whitespace-nowrap">
-                                          {d.difference >= 0 ? '+' : '-'}₱{formatAccounting(Math.abs(d.difference))}
-                                        </td>
-                                        <td className="px-3.5 py-2.5 font-semibold text-xs sm:text-sm whitespace-nowrap">
-                                          {d.status === 'missing_in_upload' ? (
-                                            <span className="text-rose-700 dark:text-rose-300">
-                                              Missing / ₱0 in Upload
-                                            </span>
-                                          ) : d.status === 'new_in_upload' ? (
-                                            <span className="text-amber-800 dark:text-amber-300">
-                                              Not in Saved DB
-                                            </span>
-                                          ) : (
-                                            <span className="text-amber-800 dark:text-amber-300">
-                                              Amount Differs
-                                            </span>
-                                          )}
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
+                          {hasDiffs && (
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100">
+                                  Differing Accounts ({comparison.differences.length})
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCollapsedDiffTargets((prev) => ({
+                                      ...prev,
+                                      [target.id]: !prev[target.id],
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-xs font-bold text-th-text cursor-pointer"
+                                >
+                                  <span>{isDiffsCollapsed ? 'Show Rows' : 'Hide Rows'}</span>
+                                  {isDiffsCollapsed ? (
+                                    <ChevronDown className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <ChevronUp className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
                               </div>
-                            )}
-                          </div>
-                        )}
 
-                        {/* Verify-Only Protection vs Overwrite Toggle */}
-                        <div className="pt-2 border-t border-black/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <label className="inline-flex items-center gap-2.5 text-sm sm:text-base font-bold text-th-text cursor-pointer select-none">
+                              {!isDiffsCollapsed && (
+                                <div className="rounded-lg border border-th-border-strong bg-th-surface overflow-x-auto max-h-[240px] overflow-y-auto">
+                                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                                    <thead className="sticky top-0 bg-th-table-head text-th-table-head-fg text-xs font-bold">
+                                      <tr>
+                                        <th className="px-3 py-2">Official Account</th>
+                                        <th className="px-3 py-2 text-right whitespace-nowrap">Uploaded</th>
+                                        <th className="px-3 py-2 text-right whitespace-nowrap">Saved DB</th>
+                                        <th className="px-3 py-2 text-right whitespace-nowrap">Diff</th>
+                                        <th className="px-3 py-2 whitespace-nowrap">Status</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-th-border">
+                                      {comparison.differences.map((d) => (
+                                        <tr key={d.lineItemId} className="hover:bg-th-subtle/60">
+                                          <td className="px-3 py-2">
+                                            <div className="font-bold text-th-text">{d.itemName}</div>
+                                            <div className="text-[11px] text-th-muted">
+                                              {d.subsection} › {d.group}
+                                            </div>
+                                          </td>
+                                          <td className="px-3 py-2 text-right font-mono font-bold text-th-text tabular-nums whitespace-nowrap">
+                                            {Math.abs(d.uploadedAmount) >= 0.005
+                                              ? `₱${formatAccounting(d.uploadedAmount)}`
+                                              : '—'}
+                                          </td>
+                                          <td className="px-3 py-2 text-right font-mono font-semibold text-th-text tabular-nums whitespace-nowrap">
+                                            {Math.abs(d.databaseAmount) >= 0.005
+                                              ? `₱${formatAccounting(d.databaseAmount)}`
+                                              : '—'}
+                                          </td>
+                                          <td className="px-3 py-2 text-right font-mono font-bold text-amber-800 dark:text-amber-300 tabular-nums whitespace-nowrap">
+                                            {d.difference >= 0 ? '+' : '-'}₱{formatAccounting(Math.abs(d.difference))}
+                                          </td>
+                                          <td className="px-3 py-2 font-semibold text-xs whitespace-nowrap">
+                                            {d.status === 'missing_in_upload' ? (
+                                              <span className="text-rose-700 dark:text-rose-300">Missing in Upload</span>
+                                            ) : d.status === 'new_in_upload' ? (
+                                              <span className="text-amber-800 dark:text-amber-300">Not in Saved DB</span>
+                                            ) : (
+                                              <span className="text-amber-800 dark:text-amber-300">Amount Differs</span>
+                                            )}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-th-text cursor-pointer select-none">
                             <input
                               type="checkbox"
                               checked={isVerifyOnly}
@@ -4710,230 +5491,23 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                                   [overrideKey]: e.target.checked,
                                 }))
                               }
-                              className="w-5 h-5 accent-th-accent cursor-pointer shrink-0"
+                              className="w-4 h-4 accent-th-accent cursor-pointer shrink-0"
                             />
                             <span>
                               Verify only — keep existing saved FY {target.targetYear} database unchanged
                             </span>
                           </label>
-                          <span className="text-xs sm:text-sm font-medium text-th-muted pl-7 sm:pl-0">
-                            {isVerifyOnly
-                              ? `FY ${target.targetYear} will only be checked and will NOT be overwritten when saving.`
-                              : `Saving will update FY ${target.targetYear} in the database with these uploaded amounts.`}
-                          </span>
                         </div>
-                      </div>
-                    );
-                  }
-                )}
-              </div>
+                      );
+                    }
+                  )}
+                </div>
+              )}
             </section>
           )}
 
-          {/* Step 3: Review & Confirm Extracted Rows OR Preview Draft Financial Statement */}
-          <section className="space-y-4">
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-sm font-bold shrink-0">
-                  3
-                </span>
-                <h4 className="text-base sm:text-lg font-bold text-th-text">
-                  Review Extracted Accounts
-                </h4>
-                <span className="text-sm sm:text-base text-th-muted font-medium">
-                  <span aria-hidden="true" className="mx-1">·</span>
-                  <strong className="text-emerald-700 dark:text-emerald-300">{stats.exactOrAlias}</strong> Matched
-                  <span aria-hidden="true" className="mx-2">·</span>
-                  <strong className="text-amber-700 dark:text-amber-300">{stats.suggested}</strong> Best Guess
-                  <span aria-hidden="true" className="mx-2">·</span>
-                  <strong className={stats.unmatched > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-th-text'}>
-                    {stats.unmatched}
-                  </strong>{' '}
-                  Need Match
-                  {duplicateLineItemIds.size > 0 && (
-                    <>
-                      <span aria-hidden="true" className="mx-2">·</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStep3ViewMode('accounts');
-                          setFilterMode((prev) => (prev === 'duplicates' ? 'all' : 'duplicates'));
-                        }}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-800 dark:text-amber-200 font-bold transition-colors cursor-pointer"
-                        title="Click to filter and review duplicate accounts side-by-side"
-                      >
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                        <span>
-                          {duplicateLineItemIds.size} Duplicate{duplicateLineItemIds.size > 1 ? 's' : ''} ({duplicateRowCount} rows)
-                        </span>
-                      </button>
-                    </>
-                  )}
-                  {acceptedDuplicateLineItemIds.size > 0 && (
-                    <>
-                      <span aria-hidden="true" className="mx-2">·</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStep3ViewMode('accounts');
-                          setFilterMode((prev) => (prev === 'duplicates' ? 'all' : 'duplicates'));
-                        }}
-                        className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold hover:underline cursor-pointer"
-                        title="View accepted duplicate groups"
-                      >
-                        <Check className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          {acceptedDuplicateLineItemIds.size} Accepted &amp; Aggregated
-                        </span>
-                      </button>
-                    </>
-                  )}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {enabledTargets.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleAddManualRow}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    title="Add a line item manually to this upload review"
-                  >
-                    <Plus className="w-4 h-4 text-th-accent-text shrink-0" />
-                    <span>Add Line</span>
-                  </button>
-                )}
-
-                {/* Primary Workspace View Mode Switcher: Extracted Accounts vs Draft Statement of Financial Position */}
-                <div className="inline-flex items-center gap-1.5 p-1 bg-th-subtle border-2 border-th-border-strong rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setStep3ViewMode('accounts')}
-                    className={`px-3.5 py-2 min-h-[40px] rounded-lg text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                      step3ViewMode === 'accounts'
-                        ? 'bg-th-primary text-th-primary-fg shadow-xs'
-                        : 'text-th-text hover:bg-th-surface'
-                    }`}
-                  >
-                    <ListChecks className="w-4 h-4 shrink-0" />
-                    <span>Extracted Accounts</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep3ViewMode('draft')}
-                    className={`px-3.5 py-2 min-h-[40px] rounded-lg text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                      step3ViewMode === 'draft'
-                        ? 'bg-th-accent text-th-accent-fg shadow-xs'
-                        : 'text-th-text hover:bg-th-surface'
-                    }`}
-                  >
-                    <FileText className="w-4 h-4 shrink-0" />
-                    <span>Draft Financial Statement</span>
-                  </button>
-                </div>
-
-                {step3ViewMode === 'accounts' && (
-                  <>
-                    <div className="relative flex-1 sm:flex-initial min-w-[210px]">
-                      <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={rowSearchQuery}
-                        onChange={(e) => setRowSearchQuery(e.target.value)}
-                        placeholder="Find an account in this file..."
-                        className="w-full min-h-[44px] pl-10 pr-8 py-2 rounded-xl bg-th-input border-2 border-th-border-strong text-sm sm:text-base font-medium text-th-text placeholder:text-th-muted"
-                      />
-                      {rowSearchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setRowSearchQuery('')}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-th-muted hover:text-th-text cursor-pointer"
-                          aria-label="Clear row search"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 p-1 bg-th-subtle border border-th-border-strong rounded-xl">
-                      <button
-                        type="button"
-                        onClick={() => setFilterMode('all')}
-                        className={`px-3.5 py-2 min-h-[40px] rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                          filterMode === 'all'
-                            ? 'bg-th-primary text-th-primary-fg shadow-xs'
-                            : 'text-th-text hover:bg-th-surface'
-                        }`}
-                      >
-                        All ({stats.total})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFilterMode('attention')}
-                        className={`px-3.5 py-2 min-h-[40px] rounded-lg text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
-                          filterMode === 'attention'
-                            ? 'bg-th-primary text-th-primary-fg shadow-xs'
-                            : 'text-th-text hover:bg-th-surface'
-                        }`}
-                      >
-                        <Filter className="w-4 h-4" />
-                        <span>Needs Review ({stats.attentionCount})</span>
-                      </button>
-                      {(duplicateRowCount > 0 || acceptedDuplicateRowCount > 0 || filterMode === 'duplicates') && (
-                        <button
-                          type="button"
-                          onClick={() => setFilterMode('duplicates')}
-                          className={`px-3.5 py-2 min-h-[40px] rounded-lg text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
-                            filterMode === 'duplicates'
-                              ? duplicateRowCount > 0
-                                ? 'bg-amber-500 text-slate-950 shadow-xs'
-                                : 'bg-emerald-600 text-white shadow-xs'
-                              : duplicateRowCount > 0
-                              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/40 hover:bg-amber-500/25'
-                              : 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-200 border border-emerald-500/35 hover:bg-emerald-500/20'
-                          }`}
-                        >
-                          {duplicateRowCount > 0 ? (
-                            <AlertTriangle className="w-4 h-4 shrink-0" />
-                          ) : (
-                            <Check className="w-4 h-4 shrink-0" />
-                          )}
-                          <span>
-                            {duplicateRowCount > 0
-                              ? `Duplicates (${duplicateRowCount})`
-                              : `Aggregated Duplicates (${acceptedDuplicateRowCount})`}
-                          </span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setFilterMode('matched')}
-                        className={`px-3.5 py-2 min-h-[40px] rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                          filterMode === 'matched'
-                            ? 'bg-th-primary text-th-primary-fg shadow-xs'
-                            : 'text-th-text hover:bg-th-surface'
-                        }`}
-                      >
-                        Matched ({stats.exactOrAlias + stats.suggested})
-                      </button>
-                      {stats.skippedSummaryCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setFilterMode('skipped')}
-                          className={`px-3.5 py-2 min-h-[40px] rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                            filterMode === 'skipped'
-                              ? 'bg-th-primary text-th-primary-fg shadow-xs'
-                              : 'text-th-text hover:bg-th-surface'
-                          }`}
-                        >
-                          Skipped Totals ({stats.skippedSummaryCount})
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+          {/* Main Workspace: Draft Financial Statement (Default) OR Add / Edit Line Items */}
+          <section className="space-y-3.5">
 
             {step3ViewMode === 'accounts' &&
               (duplicateGroups.length > 0 ||
@@ -5199,6 +5773,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 enabledTargets={enabledTargets}
                 unmatchedCount={stats.unmatched}
                 duplicateCount={duplicateLineItemIds.size}
+                auditMarkersByColKey={draftAuditMarkersByColKey}
                 manualBegCash2024={manualBegCash2024}
                 onUpdateBegCash2024={handleUpdateModalBegCash2024}
                 manualBegNetAssets2024={manualBegNetAssets2024}
@@ -5212,13 +5787,13 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               />
             ) : enabledTargets.length === 0 ? (
               <div className="py-12 px-6 text-center text-base sm:text-lg text-th-muted font-medium border-2 border-dashed border-th-border-strong rounded-2xl">
-                Please open &quot;Adjust Sheet / Columns&quot; above and select at least one year column to import.
+                Please open &quot;Columns &amp; Row&quot; above and select at least one year column to import.
               </div>
             ) : visibleRows.length === 0 ? (
               <div className="py-12 px-6 text-center text-base sm:text-lg text-th-muted font-medium border-2 border-th-border rounded-2xl space-y-3">
                 <div>
                   {stats.total === 0
-                    ? 'No account rows with balances were found under the selected year columns. Try opening "Adjust Sheet / Columns" above to check the First Data Row or Year Columns.'
+                    ? 'No account rows with balances were found under the selected year columns. Try opening "Columns & Row" above to check the First Data Row or Year Columns.'
                     : filterMode === 'duplicates' && duplicateRowCount === 0
                     ? 'All duplicate account conflicts are now resolved!'
                     : 'No rows match your current filter or search.'}
@@ -5389,9 +5964,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 .map((p) => STATEMENT_DISPLAY_NAMES[p.targetStatement!])
                 .join(', ')}).`
             ) : activeSheetStatement === 'budget_comparison' ? (
-              `Target: FY ${budgetYear} · Budget Comparison (${
-                budgetRows.filter((r) => r.included && !r.isSummaryRow && r.selectedRowId).length
-              } matched rows).`
+              `Target: FY ${budgetYear} · Budget Comparison (${budgetIncludedCount} populated rows).`
             ) : enabledTargets.length === 0 ? (
               'Select at least one year column above to continue.'
             ) : targetsToSave.length === 0 ? (

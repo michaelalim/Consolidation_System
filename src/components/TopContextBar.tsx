@@ -3,7 +3,7 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
-  Printer,
+  Settings,
   Scale,
   Sun,
   Moon,
@@ -21,7 +21,7 @@ interface TopContextBarProps {
   selectedYear: string;
   onSelectYear: (yr: string) => void;
   onOpenMobileMenu: () => void;
-  onPrint: () => void;
+  onOpenOptions: () => void;
   isAuditOpen: boolean;
   onToggleAudit: () => void;
   isBalanced: boolean;
@@ -38,7 +38,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   selectedYear,
   onSelectYear,
   onOpenMobileMenu,
-  onPrint,
+  onOpenOptions,
   isAuditOpen,
   onToggleAudit,
   isBalanced,
@@ -178,7 +178,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           </div>
         </div>
 
-        {/* Top-Right: Quick Brightness, Audit Checks, Print */}
+        {/* Top-Right: Quick Brightness, Audit Checks, Data/Offices/Display Settings */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -213,11 +213,17 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
           <button
             type="button"
-            onClick={onPrint}
-            className="min-h-[40px] px-4 py-1.5 rounded-xl text-sm font-bold bg-th-accent hover:bg-th-accent-hover text-th-accent-fg shadow-xs transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            onClick={onOpenOptions}
+            aria-label="Data, Offices & Display Settings"
+            title="Data, Offices & Display Settings"
+            className={`min-w-[40px] min-h-[40px] px-3.5 py-1.5 rounded-xl text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === 'options'
+                ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-xs'
+                : 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
+            }`}
           >
-            <Printer className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">Print</span>
+            <Settings className="w-4 h-4 shrink-0" />
+            <span className="hidden md:inline">Settings</span>
           </button>
         </div>
       </div>

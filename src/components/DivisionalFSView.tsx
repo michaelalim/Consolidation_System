@@ -15,20 +15,22 @@ import {
   loadBudgetComparisonNotes,
 } from '../utils/budgetComparisonCalculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
-import { YEAR_RANGE, getComparativeYear } from '../utils/yearUtils';
+import { getComparativeYear } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { AccountingBalanceCheck } from './AccountingBalanceCheck';
 import { FinancialStatementType } from './FinancialStatementSidebar';
+import { ExportExcelMenu } from './ExportExcelMenu';
 import { TipsButton } from './TipsButton';
 import {
+  exportStatementToA4Excel,
+  exportWholeDivisionToA4Excel,
+} from '../utils/statementExcelBuilder';
+import {
   Printer,
-  Download,
   Eye,
   EyeOff,
   Search,
   X,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ChevronUp,
   Info,
@@ -41,9 +43,9 @@ interface DivisionalFSViewProps {
   divisions: Division[];
   lineItems: LineItemDefinition[];
   selectedDivisionId: string;
-  onSelectDivision: (id: string) => void;
+  onSelectDivision?: (id: string) => void;
   selectedYear: string;
-  onSelectYear: (year: string) => void;
+  onSelectYear?: (year: string) => void;
   dataStore: FinancialDataStore;
   aggregationStore?: AggregationMetadataStore;
   onSaveAmount?: (year: string, divisionId: string, lineItemId: string, amount: number) => void;
@@ -55,9 +57,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   divisions,
   lineItems,
   selectedDivisionId,
-  onSelectDivision,
   selectedYear,
-  onSelectYear,
   dataStore,
   aggregationStore,
   onSaveAmount,
@@ -115,10 +115,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   // Automatic comparative year: selecting 2026 automatically compares with 2025!
   const priorYear = getComparativeYear(selectedYear);
 
-  const currentDivisionIndex = divisions.findIndex((d) => d.id === selectedDivisionId);
-  const currentDivision = currentDivisionIndex >= 0 ? divisions[currentDivisionIndex] : divisions[0];
-  const hasPrevDivision = currentDivisionIndex > 0;
-  const hasNextDivision = currentDivisionIndex >= 0 && currentDivisionIndex < divisions.length - 1;
+  const currentDivision = divisions.find((d) => d.id === selectedDivisionId) || divisions[0];
 
   // Report for current year
   const reportCurrent = useMemo(() => {
@@ -484,394 +481,49 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
     );
   };
 
-  const handleExportCSV = () => {
-    if (selectedStatement === 'budget_comparison') {
-      const bcRows: string[][] = [
-        ['Department of Education'],
-        ['Regional Office No. VI'],
-        [currentDivision?.name || ''],
-        ['Statement of Comparison of Budget and Actual Amounts'],
-        ['All Funds'],
-        [`For the Year Ended December 31, ${selectedYear}`],
-        [],
-        [
-          'Particulars',
-          'Notes',
-          'Budgeted Amount - Original',
-          'Budgeted Amount - Final',
-          'Actual Amounts on Comparable Basis',
-          'Difference Final Budget and Actual',
-        ],
-        ['"RECEIPTS"'],
-      ];
-      budgetComparisonSummary.receipts.forEach((row) => {
-        bcRows.push([
-          `"${row.name}"`,
-          `"${budgetComparisonNotes[row.id] || ''}"`,
-          row.original.toString(),
-          row.final.toString(),
-          row.actual.toString(),
-          row.difference.toString(),
-        ]);
-      });
-      bcRows.push([
-        '"Total Receipts"',
-        '""',
-        budgetComparisonSummary.totalReceipts.original.toString(),
-        budgetComparisonSummary.totalReceipts.final.toString(),
-        budgetComparisonSummary.totalReceipts.actual.toString(),
-        budgetComparisonSummary.totalReceipts.difference.toString(),
-      ]);
-      bcRows.push([]);
-      bcRows.push(['"PAYMENTS"']);
-      budgetComparisonSummary.payments.forEach((row) => {
-        bcRows.push([
-          `"${row.name}"`,
-          `"${budgetComparisonNotes[row.id] || ''}"`,
-          row.original.toString(),
-          row.final.toString(),
-          row.actual.toString(),
-          row.difference.toString(),
-        ]);
-      });
-      bcRows.push([
-        '"Total Payments"',
-        '""',
-        budgetComparisonSummary.totalPayments.original.toString(),
-        budgetComparisonSummary.totalPayments.final.toString(),
-        budgetComparisonSummary.totalPayments.actual.toString(),
-        budgetComparisonSummary.totalPayments.difference.toString(),
-      ]);
-      bcRows.push([]);
-      bcRows.push([
-        '"NET RECEIPTS/PAYMENT"',
-        '""',
-        budgetComparisonSummary.netReceiptsPayments.original.toString(),
-        budgetComparisonSummary.netReceiptsPayments.final.toString(),
-        budgetComparisonSummary.netReceiptsPayments.actual.toString(),
-        budgetComparisonSummary.netReceiptsPayments.difference.toString(),
-      ]);
+  const getExcelExportBaseParams = () => ({
+    mode: 'divisional' as const,
+    selectedYear,
+    priorYear,
+    showComparative,
+    isCondensed,
+    hideZeroRows,
+    searchQuery,
+    divisionName: currentDivision?.name || '',
+    lineItems,
+    reportCurrent,
+    reportPrior,
+    cashFlowsSummaryCurrent,
+    cashFlowsSummaryPrior,
+    netAssetsSummaryCurrent,
+    netAssetsSummaryPrior,
+    budgetComparisonSummary,
+    budgetComparisonNotes,
+    condensedNotes,
+    hasAggregatedDep,
+    sectionsHierarchy,
+  });
 
-      const csvContent = 'data:text/csv;charset=utf-8,' + bcRows.map((e) => e.join(',')).join('\n');
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
-      link.setAttribute(
-        'download',
-        `${currentDivision?.name.replace(/\s+/g, '_')}_BUDGET_COMPARISON_${selectedYear}.csv`
-      );
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      return;
-    }
+  const handleExportCurrentStatementExcel = () => {
+    exportStatementToA4Excel({
+      ...getExcelExportBaseParams(),
+      selectedStatement,
+      statementLineItems,
+    });
+  };
 
-    const stmtTitle =
-      selectedStatement === 'cash_flows'
-        ? isCondensed
-          ? 'Condensed Statement of Cash Flows'
-          : 'Detailed Statement of Cash Flows'
-        : selectedStatement === 'performance'
-        ? isCondensed
-          ? 'Condensed Statement of Financial Performance'
-          : 'Statement of Financial Performance'
-        : selectedStatement === 'net_assets'
-        ? 'Statement of Changes in Net Assets/Equity'
-        : isCondensed
-        ? 'Statement of Financial Position'
-        : 'Detailed Statement of Financial Position';
-
-    const dateLabel =
-      selectedStatement === 'position'
-        ? `As at December 31, ${selectedYear}${showComparative ? ` and ${priorYear}` : ''}`
-        : `For the Year Ended December 31, ${selectedYear}${showComparative ? ` and ${priorYear}` : ''}`;
-
-    const rows = [
-      ['Department of Education'],
-      ['Regional Office No. VI'],
-      [currentDivision?.name || ''],
-      [stmtTitle],
-      ['All Funds'],
-      [dateLabel],
-      [],
-      ['Account Title', `Amount (${selectedYear})`, ...(showComparative ? [`Amount (${priorYear})`] : [])],
-    ];
-
-    if (selectedStatement === 'cash_flows' && isCondensed) {
-      const cfActivities: Array<{
-        title: string;
-        sectionKey: 'CASH_OPERATING' | 'CASH_INVESTING' | 'CASH_FINANCING';
-        netLabel: string;
-        getInflow: (s: CashFlowsSummary) => number;
-        getOutflow: (s: CashFlowsSummary) => number;
-        getNet: (s: CashFlowsSummary) => number;
-      }> = [
-        {
-          title: 'Cash Flows from Operating Activities',
-          sectionKey: 'CASH_OPERATING',
-          netLabel: 'Net Cash Provided by (Used in) Operating Activities',
-          getInflow: (s) => s.operatingInflows,
-          getOutflow: (s) => s.operatingOutflows,
-          getNet: (s) => s.netOperating,
-        },
-        {
-          title: 'Cash Flows from Investing Activities',
-          sectionKey: 'CASH_INVESTING',
-          netLabel: 'Net Cash Provided by (Used in) Investing Activities',
-          getInflow: (s) => s.investingInflows,
-          getOutflow: (s) => s.investingOutflows,
-          getNet: (s) => s.netInvesting,
-        },
-        {
-          title: 'Cash Flows from Financing Activities',
-          sectionKey: 'CASH_FINANCING',
-          netLabel: 'Net Cash Provided by (Used in) Financing Activities',
-          getInflow: (s) => s.financingInflows,
-          getOutflow: (s) => s.financingOutflows,
-          getNet: (s) => s.netFinancing,
-        },
-      ];
-
-      const groupByGrp = (items: LineItemDefinition[]) => {
-        const map = new Map<string, LineItemDefinition[]>();
-        items.forEach((it) => {
-          const list = map.get(it.group) || [];
-          list.push(it);
-          map.set(it.group, list);
-        });
-        return Array.from(map.entries());
-      };
-
-      const pushCfRow = (label: string, currVal: number, priorVal: number) => {
-        rows.push([
-          `"${label}"`,
-          currVal.toString(),
-          ...(showComparative ? [priorVal.toString()] : []),
-        ]);
-      };
-
-      cfActivities.forEach((act) => {
-        rows.push([`"${act.title}"`]);
-        const sectionItems = statementLineItems.filter((i) => i.section === act.sectionKey);
-        const inflowItems = sectionItems.filter((i) => i.subgroup !== 'Cash Outflows');
-        const outflowItems = sectionItems.filter((i) => i.subgroup === 'Cash Outflows');
-
-        rows.push(['"Cash Inflows"']);
-        groupByGrp(inflowItems).forEach(([grp, grpItems]) => {
-          if (grp === 'Financing Cash Inflows') {
-            grpItems.forEach((item) => {
-              const curr = reportCurrent.values[item.id] || 0;
-              const prior = reportPrior.values[item.id] || 0;
-              if (!hideZeroRows || curr !== 0 || (showComparative && prior !== 0)) {
-                pushCfRow(item.name, curr, prior);
-              }
-            });
-            return;
-          }
-          const hasNonZero = grpItems.some((item) => {
-            const c = reportCurrent.values[item.id] || 0;
-            const p = reportPrior.values[item.id] || 0;
-            return c !== 0 || (showComparative && p !== 0);
-          });
-          if (!hideZeroRows || hasNonZero) {
-            pushCfRow(grp, sumItemsNet(grpItems, reportCurrent), sumItemsNet(grpItems, reportPrior));
-          }
-        });
-        pushCfRow('Total Cash Inflows', act.getInflow(cashFlowsSummaryCurrent), act.getInflow(cashFlowsSummaryPrior));
-
-        rows.push(['"Cash Outflows"']);
-        groupByGrp(outflowItems).forEach(([grp, grpItems]) => {
-          if (grp === 'Financing Cash Outflows') {
-            grpItems.forEach((item) => {
-              const curr = reportCurrent.values[item.id] || 0;
-              const prior = reportPrior.values[item.id] || 0;
-              if (!hideZeroRows || curr !== 0 || (showComparative && prior !== 0)) {
-                pushCfRow(item.name, curr, prior);
-              }
-            });
-            return;
-          }
-          const hasNonZero = grpItems.some((item) => {
-            const c = reportCurrent.values[item.id] || 0;
-            const p = reportPrior.values[item.id] || 0;
-            return c !== 0 || (showComparative && p !== 0);
-          });
-          if (!hideZeroRows || hasNonZero) {
-            pushCfRow(grp, sumItemsNet(grpItems, reportCurrent), sumItemsNet(grpItems, reportPrior));
-          }
-        });
-        pushCfRow('Total Cash Outflows', act.getOutflow(cashFlowsSummaryCurrent), act.getOutflow(cashFlowsSummaryPrior));
-        pushCfRow(act.netLabel, act.getNet(cashFlowsSummaryCurrent), act.getNet(cashFlowsSummaryPrior));
-      });
-
-      pushCfRow(
-        'Increase/(Decrease) in Cash and Cash Equivalents',
-        cashFlowsSummaryCurrent.netIncreaseDecrease,
-        cashFlowsSummaryPrior.netIncreaseDecrease
-      );
-      if (
-        !hideZeroRows ||
-        Math.abs(cashFlowsSummaryCurrent.fxEffects) >= 0.005 ||
-        (showComparative && Math.abs(cashFlowsSummaryPrior.fxEffects) >= 0.005)
-      ) {
-        pushCfRow(
-          'Effects of Exchange Rate Changes on Cash and Cash Equivalents',
-          cashFlowsSummaryCurrent.fxEffects,
-          cashFlowsSummaryPrior.fxEffects
-        );
-      }
-      pushCfRow('Cash and Cash Equivalents, January 1', cashFlowsSummaryCurrent.january1Cash, cashFlowsSummaryPrior.january1Cash);
-      pushCfRow('Cash and Cash Equivalents, December 31', cashFlowsSummaryCurrent.december31Cash, cashFlowsSummaryPrior.december31Cash);
-    } else {
-      statementLineItems.forEach((item) => {
-        const curr = reportCurrent.values[item.id] || 0;
-        const prior = reportPrior.values[item.id] || 0;
-        if (item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID && curr === 0 && prior === 0) {
-          return;
-        }
-        if (!hideZeroRows || curr !== 0 || prior !== 0) {
-          rows.push([
-            `"${item.name}"`,
-            curr.toString(),
-            ...(showComparative ? [prior.toString()] : []),
-          ]);
-        }
-      });
-    }
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((e) => e.join(',')).join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `${currentDivision?.name.replace(/\s+/g, '_')}_${selectedStatement.toUpperCase()}_${selectedYear}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleExportWholeDivisionExcel = () => {
+    exportWholeDivisionToA4Excel(getExcelExportBaseParams());
   };
 
   return (
     <div className="w-full space-y-5">
       <div className="@container w-full space-y-5">
       {/* Control Toolbar (No-Print) */}
-      <div className="civic-card p-4 sm:p-5 space-y-4 no-print transition-colors">
-        {/* Row 1: Office, Year & Primary Actions */}
+      <div className="civic-card p-4 sm:p-5 space-y-3 no-print transition-colors">
         <div className="flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
-            <div className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasPrevDivision) {
-                    onSelectDivision(divisions[currentDivisionIndex - 1].id);
-                  }
-                }}
-                disabled={!hasPrevDivision}
-                className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border border-th-border-strong text-th-text transition-colors cursor-pointer shrink-0"
-                title="Previous Office"
-                aria-label="Previous Office"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <select
-                value={selectedDivisionId}
-                onChange={(e) => onSelectDivision(e.target.value)}
-                aria-label="Select Division Office"
-                className="min-w-0 max-w-[55vw] sm:max-w-none min-h-[42px] pl-3 sm:pl-4 pr-8 sm:pr-9 py-2 text-sm sm:text-base font-bold text-th-text bg-th-input border border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent cursor-pointer"
-              >
-                {divisions.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasNextDivision) {
-                    onSelectDivision(divisions[currentDivisionIndex + 1].id);
-                  }
-                }}
-                disabled={!hasNextDivision}
-                className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border border-th-border-strong text-th-text transition-colors cursor-pointer shrink-0"
-                title="Next Office"
-                aria-label="Next Office"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-th-muted whitespace-nowrap">Year:</span>
-              <div className="inline-flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prevYr = String(Number(selectedYear) - 1);
-                    if (YEAR_RANGE.includes(prevYr)) onSelectYear(prevYr);
-                  }}
-                  disabled={!YEAR_RANGE.includes(String(Number(selectedYear) - 1))}
-                  className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border border-th-border-strong text-th-text transition-colors cursor-pointer"
-                  title="Previous Fiscal Year"
-                  aria-label="Previous Fiscal Year"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => onSelectYear(e.target.value)}
-                  aria-label="Select Fiscal Year"
-                  className="min-h-[42px] px-4 py-2 text-base font-bold text-th-text bg-th-input border border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent cursor-pointer"
-                >
-                  {YEAR_RANGE.map((yr) => (
-                    <option key={yr} value={yr}>
-                      FY {yr}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextYr = String(Number(selectedYear) + 1);
-                    if (YEAR_RANGE.includes(nextYr)) onSelectYear(nextYr);
-                  }}
-                  disabled={!YEAR_RANGE.includes(String(Number(selectedYear) + 1))}
-                  className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border border-th-border-strong text-th-text transition-colors cursor-pointer"
-                  title="Next Fiscal Year"
-                  aria-label="Next Fiscal Year"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-              <span className="text-sm text-th-muted font-mono font-semibold whitespace-nowrap">
-                Prior: {priorYear}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-th-text bg-th-subtle border border-th-border-strong hover:bg-th-subtle-hover rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="w-4 h-4 text-th-muted shrink-0" />
-              <span>Export CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-xl shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Printer className="w-4 h-4 shrink-0" />
-              <span>Print Official Copy</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Row 2: Search, View Options & Section Jumps */}
-        <div className="pt-3.5 border-t border-th-border flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-            <div className="relative min-w-0 w-full sm:min-w-[200px] sm:flex-1 max-w-sm">
+            <div className="relative min-w-0 w-full sm:min-w-[200px] sm:flex-1 max-w-xs">
               <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -922,18 +574,18 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
             )}
 
             {selectedStatement !== 'budget_comparison' && (
-            <button
-              type="button"
-              onClick={() => setHideZeroRows(!hideZeroRows)}
-              className={`min-h-[42px] px-4 py-2 text-sm font-bold rounded-xl border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
-                hideZeroRows
-                  ? 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
-                  : 'bg-th-primary text-th-primary-fg border-th-primary'
-              }`}
-            >
-              {hideZeroRows ? <EyeOff className="w-4 h-4 text-th-muted shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
-              <span>{hideZeroRows ? 'Zero Rows Hidden' : 'Showing All Rows'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setHideZeroRows(!hideZeroRows)}
+                className={`min-h-[42px] px-4 py-2 text-sm font-bold rounded-xl border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                  hideZeroRows
+                    ? 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
+                    : 'bg-th-primary text-th-primary-fg border-th-primary'
+                }`}
+              >
+                {hideZeroRows ? <EyeOff className="w-4 h-4 text-th-muted shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
+                <span>{hideZeroRows ? 'Zero Rows Hidden' : 'Showing All Rows'}</span>
+              </button>
             )}
 
             <TipsButton heading="Report Controls">
@@ -946,7 +598,29 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
             </TipsButton>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-sm text-th-text font-bold shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <ExportExcelMenu
+              selectedStatement={selectedStatement}
+              isCondensed={isCondensed}
+              mode="divisional"
+              divisionName={currentDivision?.name}
+              onExportCurrent={handleExportCurrentStatementExcel}
+              onExportWhole={handleExportWholeDivisionExcel}
+            />
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-xl shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Printer className="w-4 h-4 shrink-0" />
+              <span>Print Official Copy</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Compact Section Jumps */}
+        <div className="hidden sm:flex items-center justify-between gap-3 pt-2.5 border-t border-th-border text-sm text-th-text font-bold">
+          <div className="flex items-center gap-2">
             <span className="text-th-muted">Jump:</span>
             {selectedStatement === 'position' && (
               <>
@@ -996,6 +670,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               </>
             )}
           </div>
+          <span className="text-xs font-mono font-semibold text-th-muted whitespace-nowrap">
+            {currentDivision?.name} · FY {selectedYear} vs {priorYear}
+          </span>
         </div>
       </div>
 

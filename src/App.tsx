@@ -725,11 +725,6 @@ export default function App() {
         onTabChange={(tab) => setActiveTab(tab)}
         isMobileOpen={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
-        isBalanced={isBalanced}
-        failedChecksCount={auditReport.failedChecksCount}
-        passedChecksCount={auditReport.passedEvaluations}
-        totalChecksCount={auditReport.totalApplicableEvaluations}
-        onOpenAudit={() => setIsAuditOpen(true)}
       />
 
       {/* Right Column: Top Context Bar + Main Workspace + Audit Drawer + Footer */}
@@ -742,7 +737,7 @@ export default function App() {
           selectedYear={selectedYear}
           onSelectYear={setSelectedYear}
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
-          onPrint={() => window.print()}
+          onOpenOptions={() => setActiveTab('options')}
           isAuditOpen={isAuditOpen}
           onToggleAudit={() => setIsAuditOpen((prev) => !prev)}
           isBalanced={isBalanced}

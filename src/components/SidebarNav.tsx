@@ -4,13 +4,9 @@ import {
   FileText,
   Building2,
   Table2,
-  Settings,
   Sun,
   Moon,
   X,
-  CheckCircle2,
-  AlertTriangle,
-  Scale,
 } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
@@ -60,11 +56,6 @@ interface SidebarNavProps {
   onTabChange: (tab: ActiveTab) => void;
   isMobileOpen: boolean;
   onCloseMobile: () => void;
-  isBalanced: boolean;
-  failedChecksCount: number;
-  passedChecksCount: number;
-  totalChecksCount: number;
-  onOpenAudit: () => void;
 }
 
 const NAV_ITEMS: {
@@ -97,12 +88,6 @@ const NAV_ITEMS: {
     hint: 'Side-by-side matrix by office',
     icon: Table2,
   },
-  {
-    id: 'options',
-    label: 'Data, Offices & Display',
-    hint: 'Data bank, accounts & text size',
-    icon: Settings,
-  },
 ];
 
 const TEXT_SCALE_OPTIONS: { id: TextScaleMode; label: string; title: string }[] = [
@@ -117,11 +102,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onTabChange,
   isMobileOpen,
   onCloseMobile,
-  isBalanced,
-  failedChecksCount,
-  passedChecksCount,
-  totalChecksCount,
-  onOpenAudit,
 }) => {
   const { isDark, setMode, textScale, setTextScale } = useTheme();
 
@@ -211,38 +191,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </nav>
         </div>
 
-        {/* Audit Check Summary Card */}
-        <div className="pt-4 border-t border-white/10">
-          <button
-            type="button"
-            onClick={() => {
-              onOpenAudit();
-              onCloseMobile();
-            }}
-            className={`w-full p-3.5 rounded-xl text-left border transition-colors cursor-pointer flex items-start gap-3 ${
-              isBalanced
-                ? 'bg-white/8 border-white/15 hover:bg-white/14'
-                : 'bg-amber-500/20 border-amber-400/50 hover:bg-amber-500/30'
-            }`}
-          >
-            {isBalanced ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
-            ) : (
-              <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-            )}
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-bold text-th-primary-fg flex items-center gap-1.5">
-                <Scale className="w-3.5 h-3.5 opacity-75 shrink-0" />
-                <span>Audit Checks</span>
-              </div>
-              <div className="text-xs text-th-primary-fg/80 mt-0.5 leading-snug">
-                {isBalanced
-                  ? `All ${passedChecksCount}/${totalChecksCount} checks match`
-                  : `${failedChecksCount} check${failedChecksCount === 1 ? '' : 's'} need review`}
-              </div>
-            </div>
-          </button>
-        </div>
       </div>
 
       {/* Bottom Readability & Theme Comfort Footer */}

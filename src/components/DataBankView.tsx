@@ -5,7 +5,7 @@ import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import { getComparativeYear, YEAR_RANGE } from '../utils/yearUtils';
 import { AccountingBalanceCheck } from './AccountingBalanceCheck';
 import { TipsButton } from './TipsButton';
-import { Search, Database, Download, Edit3, Check, Filter } from 'lucide-react';
+import { Search, Database, Download, Edit3, Check, Filter, X } from 'lucide-react';
 
 interface DataBankViewProps {
   divisions: Division[];
@@ -25,7 +25,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
   onSaveAmount,
 }) => {
   const [selectedDivisionFilter, setSelectedDivisionFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('Cash');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedClassificationFilter, setSelectedClassificationFilter] = useState<string>('all');
 
   // Inline editing state in data bank
@@ -216,9 +216,19 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search line items by account name, code, or group..."
-              className="w-full pl-10 pr-4 py-2.5 text-sm bg-th-input border border-th-border-strong text-th-text rounded-lg focus:outline-hidden focus:ring-2 focus:ring-th-accent"
+              placeholder="Search line item by account name, code, or group..."
+              className="w-full pl-10 pr-9 py-2.5 text-sm bg-th-input border border-th-border-strong text-th-text rounded-lg focus:outline-hidden focus:ring-2 focus:ring-th-accent"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-th-muted hover:text-th-text cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">

@@ -1,6 +1,6 @@
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
-import { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
+import { Division, LineItemDefinition } from '../types/fs';
 import { BudgetComparisonSummary } from './budgetComparisonCalculations';
 import { calculateReport } from './calculations';
 import { CashFlowsSummary } from './cashFlowCalculations';
@@ -9,6 +9,8 @@ import {
   ExcelCellSpec,
   ExcelColumnSpec,
   ExcelMergeSpec,
+  ExportA4SheetSpec,
+  exportA4ExcelMultiSheetWorkbook,
   exportA4ExcelWorkbook,
 } from './excelExport';
 
@@ -68,6 +70,20 @@ const textCell = (
   ...opts,
 });
 
+const buildCenterContinuousRow = (
+  text: string,
+  totalCols: number,
+  fontSize: number
+): ExcelCellSpec[] => {
+  const row: ExcelCellSpec[] = [
+    textCell(text, { bold: true, align: 'centerContinuous', fontSize }),
+  ];
+  for (let c = 1; c < totalCols; c++) {
+    row.push(textCell('', { bold: true, align: 'centerContinuous', fontSize }));
+  }
+  return row;
+};
+
 const sumItemsNet = (items: LineItemDefinition[], report: FSReport): number =>
   items.reduce((sum, item) => {
     const v = report.values[item.id] || 0;
@@ -80,7 +96,10 @@ const sumSubgroupsNet = (
 ): number =>
   Object.values(subgroups).reduce((sum, items) => sum + sumItemsNet(items, report), 0);
 
-export const exportStatementToA4Excel = (params: StatementExcelExportParams): void => {
+export const buildStatementSheetSpec = (
+  params: StatementExcelExportParams,
+  explicitSheetName?: string
+): ExportA4SheetSpec => {
   const {
     mode,
     selectedStatement,
@@ -134,20 +153,15 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
   const isSubgroupVisible = (items: LineItemDefinition[]): boolean =>
     items.some(isItemVisible);
 
-  const safePrefix =
-    mode === 'consolidated'
-      ? 'DepEd_Region_VI_Consolidated'
-      : divisionName.replace(/\s+/g, '_') || 'Division';
-
-  // 1. BUDGET COMPARISON EXPORT (6-Column A4 Layout)
+  // 1. BUDGET COMPARISON SHEET (6-Column A4 Layout)
   if (selectedStatement === 'budget_comparison') {
     const columns: ExcelColumnSpec[] = [
       { wch: 36 }, // Particulars
-      { wch: 8 },  // Notes
-      { wch: 16 }, // Original
-      { wch: 16 }, // Final
-      { wch: 16 }, // Actual
-      { wch: 16 }, // Difference
+      { wch: 9 },  // Notes
+      { wch: 18 }, // Original
+      { wch: 18 }, // Final
+      { wch: 18 }, // Actual
+      { wch: 18 }, // Difference
     ];
     const rows: (ExcelCellSpec | string | number | null)[][] = [];
     const merges: ExcelMergeSpec[] = [];
@@ -166,19 +180,18 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
 
     headerLines.forEach((line, idx) => {
       const rIdx = rows.length;
-      rows.push([textCell(line, { bold: true, align: 'center', fontSize: idx <= 3 ? 12 : 11 })]);
-      merges.push({ startRow: rIdx, startCol: 0, endRow: rIdx, endCol: 5 });
-      rowHeights[rIdx] = 19;
+      rows.push(buildCenterContinuousRow(line, 6, idx <= 3 ? 12 : 11));
+      rowHeights[rIdx] = 20;
     });
 
     rows.push([]);
-    rowHeights[rows.length - 1] = 10;
+    rowHeights[rows.length - 1] = 12;
 
-    // 2-row table header
+    // 2-row table header (merges do NOT cross Col A->B so freeze xSplit="1" stays clean)
     const h1 = rows.length;
     rows.push([
       textCell('Particulars', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
+      textCell('Notes', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
       textCell('Budgeted Amount', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
       textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
       textCell('Actual Amounts on Comparable Basis', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
@@ -198,7 +211,8 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
     rowHeights[h2] = 22;
 
     merges.push(
-      { startRow: h1, startCol: 0, endRow: h2, endCol: 1 },
+      { startRow: h1, startCol: 0, endRow: h2, endCol: 0 },
+      { startRow: h1, startCol: 1, endRow: h2, endCol: 1 },
       { startRow: h1, startCol: 2, endRow: h1, endCol: 3 },
       { startRow: h1, startCol: 4, endRow: h2, endCol: 4 },
       { startRow: h1, startCol: 5, endRow: h2, endCol: 5 }
@@ -211,10 +225,10 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       ? budgetComparisonSummary.payments.filter((r) => r.name.toLowerCase().includes(q))
       : budgetComparisonSummary.payments;
 
-    rows.push([
-      textCell('RECEIPTS', { bold: true }),
-      textCell('Notes', { bold: true, align: 'center' }),
-    ]);
+    const recHeadIdx = rows.length;
+    rows.push([textCell('RECEIPTS', { bold: true })]);
+    rowHeights[recHeadIdx] = 21;
+
     receiptRows.forEach((r) => {
       rows.push([
         textCell(r.name, { indent: 1 }),
@@ -225,6 +239,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
         numCell(r.difference),
       ]);
     });
+    const totRecIdx = rows.length;
     rows.push([
       textCell('Total Receipts', { bold: true, indent: 1 }),
       textCell(''),
@@ -233,11 +248,15 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       numCell(budgetComparisonSummary.totalReceipts.actual, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
       numCell(budgetComparisonSummary.totalReceipts.difference, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
     ]);
+    rowHeights[totRecIdx] = 21;
 
     rows.push([]);
-    rowHeights[rows.length - 1] = 10;
+    rowHeights[rows.length - 1] = 11;
 
+    const payHeadIdx = rows.length;
     rows.push([textCell('PAYMENTS', { bold: true })]);
+    rowHeights[payHeadIdx] = 21;
+
     paymentRows.forEach((r) => {
       rows.push([
         textCell(r.name, { indent: 1 }),
@@ -248,6 +267,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
         numCell(r.difference),
       ]);
     });
+    const totPayIdx = rows.length;
     rows.push([
       textCell('Total Payments', { bold: true, indent: 1 }),
       textCell(''),
@@ -256,10 +276,12 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       numCell(budgetComparisonSummary.totalPayments.actual, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
       numCell(budgetComparisonSummary.totalPayments.difference, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
     ]);
+    rowHeights[totPayIdx] = 21;
 
     rows.push([]);
-    rowHeights[rows.length - 1] = 10;
+    rowHeights[rows.length - 1] = 11;
 
+    const netIdx = rows.length;
     rows.push([
       textCell('NET RECEIPTS/PAYMENT', { bold: true, topBorder: 'thin', bottomBorder: 'double' }),
       textCell('', { topBorder: 'thin', bottomBorder: 'double' }),
@@ -268,18 +290,18 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       numCell(budgetComparisonSummary.netReceiptsPayments.actual, { bold: true, topBorder: 'thin', bottomBorder: 'double' }),
       numCell(budgetComparisonSummary.netReceiptsPayments.difference, { bold: true, topBorder: 'thin', bottomBorder: 'double' }),
     ]);
+    rowHeights[netIdx] = 24;
 
-    exportA4ExcelWorkbook({
-      fileName: `${safePrefix}_BUDGET_COMPARISON_${selectedYear}.xlsx`,
-      sheetName: 'Budget vs Actual',
+    return {
+      sheetName: explicitSheetName || 'Budget vs Actual',
       rows,
       columns,
       rowHeights,
       merges,
       orientation: 'portrait',
-      fontFamily: 'Times New Roman',
-    });
-    return;
+      showGridLines: false,
+      freeze: { row: h2 + 1, col: 1 },
+    };
   }
 
   // Document Title & Header Lines for Position, Performance, Cash Flows, Net Assets
@@ -317,11 +339,11 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
 
   const columns: ExcelColumnSpec[] = isCondensedPosition
     ? showComparative
-      ? [{ wch: 48 }, { wch: 8 }, { wch: 19 }, { wch: 19 }]
-      : [{ wch: 64 }, { wch: 10 }, { wch: 22 }]
+      ? [{ wch: 48 }, { wch: 9 }, { wch: 21 }, { wch: 21 }]
+      : [{ wch: 62 }, { wch: 10 }, { wch: 23 }]
     : showComparative
-    ? [{ wch: 56 }, { wch: 19 }, { wch: 19 }]
-    : [{ wch: 70 }, { wch: 22 }];
+    ? [{ wch: 58 }, { wch: 21 }, { wch: 21 }]
+    : [{ wch: 74 }, { wch: 23 }];
 
   const rows: (ExcelCellSpec | string | number | null)[][] = [];
   const merges: ExcelMergeSpec[] = [];
@@ -337,15 +359,15 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
     ...(mode === 'consolidated' ? [`Consolidating ${divisionsReportingCount} Divisions`] : []),
   ];
 
+  // Center titles across all columns via centerContinuous (no horizontal merge crossing Col A->B freeze boundary)
   headerLines.forEach((line, idx) => {
     const rIdx = rows.length;
-    rows.push([textCell(line, { bold: true, align: 'center', fontSize: idx <= 3 ? 12 : 11 })]);
-    merges.push({ startRow: rIdx, startCol: 0, endRow: rIdx, endCol: totalCols - 1 });
-    rowHeights[rIdx] = 19;
+    rows.push(buildCenterContinuousRow(line, totalCols, idx <= 3 ? 12 : 11));
+    rowHeights[rIdx] = 20;
   });
 
   rows.push([]);
-  rowHeights[rows.length - 1] = 10;
+  rowHeights[rows.length - 1] = 12;
 
   const pushStdRow = (
     label: string,
@@ -358,6 +380,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       topBorder?: 'thin';
       bottomBorder?: 'thin' | 'double';
       note?: string;
+      minHeight?: number;
     } = {}
   ) => {
     const labelCell = textCell(label, {
@@ -382,6 +405,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
             bottomBorder: opts.bottomBorder,
           });
 
+    const rIdx = rows.length;
     if (isCondensedPosition) {
       const noteCell = textCell(opts.note ?? '', {
         align: 'center',
@@ -395,22 +419,36 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
     } else {
       rows.push(showComparative ? [labelCell, currCell, priorCell] : [labelCell, currCell]);
     }
+
+    if (opts.minHeight) {
+      rowHeights[rIdx] = opts.minHeight;
+    } else if (opts.bottomBorder === 'double') {
+      rowHeights[rIdx] = 24;
+    } else if (opts.bold && (opts.topBorder || currVal === null)) {
+      rowHeights[rIdx] = 21;
+    }
   };
 
-  // Column Header Row
+  const pushSpacer = (heightPt = 11) => {
+    const rIdx = rows.length;
+    rows.push([]);
+    rowHeights[rIdx] = heightPt;
+  };
+
+  // Column Header Row (this row stays frozen at top along with title block; Col A stays frozen at left)
   const colHeadIdx = rows.length;
   if (isCondensedPosition) {
     rows.push(
       showComparative
         ? [
-            textCell('', { bold: true }),
-            textCell('Note', { bold: true, align: 'center' }),
+            textCell('PARTICULARS', { bold: true, bottomBorder: 'thin' }),
+            textCell('Note', { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(priorYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
         : [
-            textCell('', { bold: true }),
-            textCell('Note', { bold: true, align: 'center' }),
+            textCell('PARTICULARS', { bold: true, bottomBorder: 'thin' }),
+            textCell('Note', { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
     );
@@ -426,22 +464,22 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
     rows.push(
       showComparative
         ? [
-            textCell(firstHeader, { bold: selectedStatement !== 'position' }),
+            textCell(firstHeader, { bold: true, bottomBorder: 'thin' }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(priorYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
         : [
-            textCell(firstHeader, { bold: selectedStatement !== 'position' }),
+            textCell(firstHeader, { bold: true, bottomBorder: 'thin' }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
     );
   }
-  rowHeights[colHeadIdx] = 22;
+  rowHeights[colHeadIdx] = 24;
 
   // 2. STATEMENT OF FINANCIAL POSITION
   if (selectedStatement === 'position') {
     if (isCondensed) {
-      pushStdRow('ASSETS', null, null, { bold: true });
+      pushStdRow('ASSETS', null, null, { bold: true, minHeight: 22 });
       pushStdRow('Current Assets', null, null, { bold: true });
       if (sectionsHierarchy['Current Assets']) {
         Object.entries(sectionsHierarchy['Current Assets']).forEach(([groupName, subgroups]) => {
@@ -460,6 +498,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
         topBorder: 'thin',
       });
 
+      pushSpacer();
       pushStdRow('Non-Current Assets', null, null, { bold: true });
       if (sectionsHierarchy['Non-Current Assets']) {
         Object.entries(sectionsHierarchy['Non-Current Assets']).forEach(([groupName, subgroups]) => {
@@ -484,8 +523,8 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
         bottomBorder: 'double',
       });
 
-      rows.push([]);
-      pushStdRow('LIABILITIES', null, null, { bold: true });
+      pushSpacer();
+      pushStdRow('LIABILITIES', null, null, { bold: true, minHeight: 22 });
       pushStdRow('Current Liabilities', null, null, { bold: true });
       if (sectionsHierarchy['Current Liabilities']) {
         Object.entries(sectionsHierarchy['Current Liabilities']).forEach(([groupName, subgroups]) => {
@@ -516,8 +555,8 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
         { bold: true, bottomBorder: 'double' }
       );
 
-      rows.push([]);
-      pushStdRow('NET ASSETS/EQUITY', null, null, { bold: true });
+      pushSpacer();
+      pushStdRow('NET ASSETS/EQUITY', null, null, { bold: true, minHeight: 22 });
       pushStdRow('Accumulated Surplus/(Deficit)', reportCurrent.netAssetsEquity, reportPrior.netAssetsEquity);
       pushStdRow('Total Net Assets/Equity', reportCurrent.netAssetsEquity, reportPrior.netAssetsEquity, {
         bold: true,
@@ -586,6 +625,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
             if (!nextItem || !nextItem.isContra) {
               pushStdRow('Net Value', runningBaseCurr, runningBasePrior, {
                 indent: indentLevel,
+                topBorder: 'thin',
               });
               hasContra = false;
               if (isAggregateContraGroup) {
@@ -630,20 +670,22 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
         });
       };
 
-      pushStdRow('Current Assets', null, null, { bold: true });
+      pushStdRow('Current Assets', null, null, { bold: true, minHeight: 22 });
       renderPosSubsection('Current Assets');
       pushStdRow('Total Current Assets', reportCurrent.totalCurrentAssets, reportPrior.totalCurrentAssets, {
         indent: 1,
         bold: true,
+        topBorder: 'thin',
       });
 
-      pushStdRow('Non-Current Assets', null, null, { bold: true });
+      pushSpacer();
+      pushStdRow('Non-Current Assets', null, null, { bold: true, minHeight: 22 });
       renderPosSubsection('Non-Current Assets');
       pushStdRow(
         'Total Non-Current Assets',
         reportCurrent.totalNonCurrentAssets,
         reportPrior.totalNonCurrentAssets,
-        { indent: 1, bold: true }
+        { indent: 1, bold: true, topBorder: 'thin' }
       );
       pushStdRow('TOTAL ASSETS', reportCurrent.totalAssets, reportPrior.totalAssets, {
         bold: true,
@@ -651,15 +693,15 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
         bottomBorder: 'double',
       });
 
-      rows.push([]);
-      pushStdRow('LIABILITIES', null, null, { bold: true });
+      pushSpacer();
+      pushStdRow('LIABILITIES', null, null, { bold: true, minHeight: 22 });
       pushStdRow('Current Liabilities', null, null, { bold: true });
       renderPosSubsection('Current Liabilities');
       pushStdRow(
         'Total Current Liabilities',
         reportCurrent.totalCurrentLiabilities,
         reportPrior.totalCurrentLiabilities,
-        { indent: 1, bold: true }
+        { indent: 1, bold: true, topBorder: 'thin' }
       );
       pushStdRow(
         'Total Non-Current Liabilities',
@@ -670,16 +712,17 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       pushStdRow('Total Liabilities', reportCurrent.totalLiabilities, reportPrior.totalLiabilities, {
         indent: 1,
         bold: true,
+        topBorder: 'thin',
       });
       pushStdRow(
         'Total Assets less Total Liabilities',
         reportCurrent.netAssetsEquity,
         reportPrior.netAssetsEquity,
-        { bold: true }
+        { bold: true, topBorder: 'thin' }
       );
 
-      rows.push([]);
-      pushStdRow('Net Assets/Equity', null, null, { bold: true });
+      pushSpacer();
+      pushStdRow('Net Assets/Equity', null, null, { bold: true, minHeight: 22 });
       if (sectionsHierarchy['Net Assets/Equity']) {
         Object.entries(sectionsHierarchy['Net Assets/Equity']).forEach(([groupName, subgroups]) => {
           pushStdRow(
@@ -773,7 +816,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       }
     };
 
-    pushStdRow('REVENUE', null, null, { bold: true });
+    pushStdRow('REVENUE', null, null, { bold: true, minHeight: 22 });
     groupByKey(revItems, (i) => i.group).forEach(([groupName, items]) => {
       if (hideZeroRows && items.filter(isItemVisible).length === 0) return;
       pushPerfGroup(groupName, items, groupName === 'Miscellaneous Income' || groupName === 'Gains');
@@ -784,7 +827,8 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       topBorder: 'thin',
     });
 
-    pushStdRow('LESS: CURRENT OPERATING EXPENSES', null, null, { bold: true });
+    pushSpacer();
+    pushStdRow('LESS: CURRENT OPERATING EXPENSES', null, null, { bold: true, minHeight: 22 });
     groupByKey(expItems, (i) => i.group).forEach(([groupName, items]) => {
       if (hideZeroRows && items.filter(isItemVisible).length === 0) return;
       pushPerfGroup(groupName, items, true);
@@ -796,6 +840,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       { indent: 1, bold: true, topBorder: 'thin' }
     );
 
+    pushSpacer();
     pushStdRow(
       'Surplus/(Deficit) from Current Operations',
       sumItemsNet(revItems, reportCurrent) - sumItemsNet(expItems, reportCurrent),
@@ -804,6 +849,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
     );
 
     if (trItems.some(isItemVisible)) {
+      pushSpacer();
       if (trFromItems.some(isItemVisible)) {
         pushStdRow('Financial Assistance/Subsidy from NGAs, LGUs, GOCCs', null, null, {
           indent: 1,
@@ -859,6 +905,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
     }
 
     if (nonOpItems.some(isItemVisible)) {
+      pushSpacer();
       pushStdRow(
         'Other Non-Operating Income',
         isCondensed ? sumItemsNet(nonOpItems, reportCurrent) : null,
@@ -917,6 +964,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       sumItemsNet(nonOpItems, reportPrior) -
       sumLossAbs(reportPrior);
 
+    pushSpacer();
     pushStdRow('SURPLUS/(DEFICIT) FOR THE PERIOD', finalSurplusCurr, finalSurplusPrior, {
       bold: true,
       topBorder: 'thin',
@@ -974,8 +1022,9 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
         grpItems[0].name === grp &&
         grp !== 'Replenishment of Negotiated MDS Checks (for BTr)');
 
-    cfActivities.forEach((act) => {
-      pushStdRow(act.title, null, null, { bold: true });
+    cfActivities.forEach((act, actIdx) => {
+      if (actIdx > 0) pushSpacer();
+      pushStdRow(act.title, null, null, { bold: true, minHeight: 22 });
       const sectionItems = statementLineItems.filter((i) => i.section === act.sectionKey);
       const inflowItems = sectionItems.filter((i) => i.subgroup !== 'Cash Outflows');
       const outflowItems = sectionItems.filter((i) => i.subgroup === 'Cash Outflows');
@@ -1066,6 +1115,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       });
     });
 
+    pushSpacer();
     pushStdRow(
       'Increase/(Decrease) in Cash and Cash Equivalents',
       cashFlowsSummaryCurrent.netIncreaseDecrease,
@@ -1098,6 +1148,7 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
   } else if (selectedStatement === 'net_assets') {
     pushStdRow('Balance at January 1', netAssetsSummaryCurrent.january1Balance, netAssetsSummaryPrior.january1Balance, {
       bold: true,
+      minHeight: 22,
     });
     pushStdRow('Add/(Deduct):', null, null, { indent: 1, bold: true });
     pushStdRow(
@@ -1122,6 +1173,8 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       bold: true,
       topBorder: 'thin',
     });
+
+    pushSpacer();
     pushStdRow('Add/(Deduct):', null, null, { bold: true });
     pushStdRow('Changes in Net Assets/Equity for the Calendar Year', null, null, { bold: true });
     pushStdRow(
@@ -1137,6 +1190,8 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
       { indent: 2 }
     );
     pushStdRow('Others', netAssetsSummaryCurrent.others, netAssetsSummaryPrior.others, { indent: 2 });
+
+    pushSpacer();
     pushStdRow(
       'BALANCE AT DECEMBER 31',
       netAssetsSummaryCurrent.december31Balance,
@@ -1145,21 +1200,76 @@ export const exportStatementToA4Excel = (params: StatementExcelExportParams): vo
     );
   }
 
-  exportA4ExcelWorkbook({
-    fileName: `${safePrefix}_${selectedStatement.toUpperCase()}_${selectedYear}.xlsx`,
-    sheetName:
-      selectedStatement === 'position'
-        ? 'Financial Position'
-        : selectedStatement === 'performance'
-        ? 'Financial Performance'
-        : selectedStatement === 'cash_flows'
-        ? 'Cash Flows'
-        : 'Net Assets Equity',
+  const defaultSheetName =
+    selectedStatement === 'position'
+      ? 'Financial Position'
+      : selectedStatement === 'performance'
+      ? 'Financial Performance'
+      : selectedStatement === 'cash_flows'
+      ? 'Cash Flows'
+      : 'Net Assets Equity';
+
+  return {
+    sheetName: explicitSheetName || defaultSheetName,
     rows,
     columns,
     rowHeights,
     merges,
     orientation: 'portrait',
+    showGridLines: false,
+    freeze: { row: colHeadIdx + 1, col: 1 },
+  };
+};
+
+const getSafeFilePrefix = (mode: 'divisional' | 'consolidated', divisionName = ''): string =>
+  mode === 'consolidated'
+    ? 'DepEd_Region_VI_Consolidated'
+    : divisionName.replace(/\s+/g, '_') || 'Division';
+
+export const exportStatementToA4Excel = (params: StatementExcelExportParams): void => {
+  const safePrefix = getSafeFilePrefix(params.mode, params.divisionName);
+  const sheet = buildStatementSheetSpec(params);
+  exportA4ExcelWorkbook({
+    ...sheet,
+    fileName: `${safePrefix}_${params.selectedStatement.toUpperCase()}_${params.selectedYear}.xlsx`,
     fontFamily: 'Times New Roman',
+  });
+};
+
+export type WholeDivisionExcelExportParams = Omit<
+  StatementExcelExportParams,
+  'selectedStatement' | 'statementLineItems'
+>;
+
+export const exportWholeDivisionToA4Excel = (
+  params: WholeDivisionExcelExportParams
+): void => {
+  const safePrefix = getSafeFilePrefix(params.mode, params.divisionName);
+  const statementOrder: { type: FinancialStatementType; tabName: string }[] = [
+    { type: 'position', tabName: '1. Financial Position' },
+    { type: 'performance', tabName: '2. Financial Performance' },
+    { type: 'cash_flows', tabName: '3. Cash Flows' },
+    { type: 'net_assets', tabName: '4. Net Assets Equity' },
+    { type: 'budget_comparison', tabName: '5. Budget vs Actual' },
+  ];
+
+  const sheets: ExportA4SheetSpec[] = statementOrder.map(({ type, tabName }) =>
+    buildStatementSheetSpec(
+      {
+        ...params,
+        searchQuery: '',
+        selectedStatement: type,
+        statementLineItems: params.lineItems.filter(
+          (item) => (item.statementType || 'position') === type
+        ),
+      },
+      tabName
+    )
+  );
+
+  exportA4ExcelMultiSheetWorkbook({
+    fileName: `${safePrefix}_ALL_STATEMENTS_${params.selectedYear}.xlsx`,
+    fontFamily: 'Times New Roman',
+    sheets,
   });
 };

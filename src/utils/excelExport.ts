@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 
-export type ExcelHorizontalAlign = 'left' | 'center' | 'right';
+export type ExcelHorizontalAlign = 'left' | 'center' | 'right' | 'centerContinuous';
 export type ExcelOrientation = 'portrait' | 'landscape';
 
 export interface ExcelCellSpec {
@@ -31,26 +31,46 @@ export interface ExcelMergeSpec {
   endCol: number;
 }
 
-export interface ExportA4ExcelOptions {
-  fileName: string;
+export interface ExcelFreezeSpec {
+  /** Number of top rows to freeze (1-based count, i.e., row index + 1) */
+  row: number;
+  /** Number of left columns to freeze (1-based count, e.g. 1 freezes Column A) */
+  col: number;
+}
+
+export interface ExcelMarginsSpec {
+  left?: number;
+  right?: number;
+  top?: number;
+  bottom?: number;
+  header?: number;
+  footer?: number;
+}
+
+export interface ExportA4SheetSpec {
   sheetName: string;
   rows: (ExcelCellSpec | string | number | null | undefined)[][];
   columns: ExcelColumnSpec[];
   rowHeights?: (number | undefined)[];
   merges?: ExcelMergeSpec[];
   orientation?: ExcelOrientation;
-  fontFamily?: 'Times New Roman' | 'Calibri';
   defaultRowHeight?: number;
   fitToWidth?: number;
   fitToHeight?: number;
-  margins?: {
-    left?: number;
-    right?: number;
-    top?: number;
-    bottom?: number;
-    header?: number;
-    footer?: number;
-  };
+  margins?: ExcelMarginsSpec;
+  showGridLines?: boolean;
+  freeze?: ExcelFreezeSpec;
+}
+
+export interface ExportA4ExcelOptions extends ExportA4SheetSpec {
+  fileName: string;
+  fontFamily?: 'Times New Roman' | 'Calibri';
+}
+
+export interface ExportA4MultiSheetOptions {
+  fileName: string;
+  fontFamily?: 'Times New Roman' | 'Calibri';
+  sheets: ExportA4SheetSpec[];
 }
 
 const ACCOUNTING_NUM_FMT = '#,##0.00;(#,##0.00);"-"';
@@ -72,7 +92,7 @@ export const estimateRowHeightPt = (
   columns: ExcelColumnSpec[],
   merges: ExcelMergeSpec[] = [],
   rowIndex: number,
-  basePt = 18
+  basePt = 19
 ): number => {
   let maxLines = 1;
   let maxFontSize = 11;
@@ -86,7 +106,7 @@ export const estimateRowHeightPt = (
     }
     if (typeof spec.value !== 'string' || !spec.value.trim()) return;
 
-    // Determine effective column width including horizontal merges
+    // Determine effective column width including horizontal merges or centerContinuous spans
     let effectiveWch = columns[colIdx]?.wch ?? 18;
     const merge = merges.find(
       (m) =>
@@ -100,10 +120,22 @@ export const estimateRowHeightPt = (
       for (let c = merge.startCol; c <= merge.endCol; c++) {
         effectiveWch += columns[c]?.wch ?? 14;
       }
+    } else if (spec.align === 'centerContinuous') {
+      effectiveWch = 0;
+      for (let c = colIdx; c < columns.length; c++) {
+        const peer = row[c];
+        const peerAlign =
+          peer && typeof peer === 'object' ? peer.align : undefined;
+        if (c === colIdx || peerAlign === 'centerContinuous') {
+          effectiveWch += columns[c]?.wch ?? 14;
+        } else {
+          break;
+        }
+      }
     }
 
     const indentChars = (spec.indent ?? 0) * 2.5;
-    const usableChars = Math.max(8, Math.floor((effectiveWch - indentChars) * 0.92));
+    const usableChars = Math.max(8, Math.floor((effectiveWch - indentChars) * 0.9));
 
     const explicitLines = spec.value.split(/\r?\n/);
     let totalLinesForCell = 0;
@@ -121,8 +153,8 @@ export const estimateRowHeightPt = (
     }
   });
 
-  const lineLeading = maxFontSize >= 12 ? 15.5 : 14.5;
-  const computed = Math.ceil(maxLines * lineLeading + 4);
+  const lineLeading = maxFontSize >= 12 ? 16 : 15;
+  const computed = Math.ceil(maxLines * lineLeading + 5);
   return Math.max(basePt, computed);
 };
 
@@ -271,121 +303,178 @@ const buildStylesXml = (reg: StyleRegistry): string => {
   );
 };
 
+const sanitizeUniqueSheetName = (rawName: string, usedNames: Set<string>): string => {
+  const base =
+    (rawName || 'Financial Statement')
+      .replace(/[\\/?*[\]:]/g, ' ')
+      .trim()
+      .slice(0, 31) || 'Sheet';
+  let candidate = base;
+  let counter = 2;
+  while (usedNames.has(candidate.toLowerCase())) {
+    const suffix = ` (${counter})`;
+    candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+    counter++;
+  }
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+};
+
+const buildSheetViewsXml = (
+  sheetIdx: number,
+  showGridLines: boolean,
+  freeze?: ExcelFreezeSpec
+): string => {
+  const gridAttr = showGridLines ? '' : ' showGridLines="0"';
+  const tabAttr = sheetIdx === 0 ? ' tabSelected="1"' : '';
+
+  if (freeze && (freeze.row > 0 || freeze.col > 0)) {
+    const xSplit = Math.max(0, freeze.col);
+    const ySplit = Math.max(0, freeze.row);
+    const topLeftCell = XLSX.utils.encode_cell({ r: ySplit, c: xSplit });
+    const activePane =
+      xSplit > 0 && ySplit > 0
+        ? 'bottomRight'
+        : ySplit > 0
+        ? 'bottomLeft'
+        : 'topRight';
+    const paneAttrs = [
+      xSplit > 0 ? `xSplit="${xSplit}"` : '',
+      ySplit > 0 ? `ySplit="${ySplit}"` : '',
+      `topLeftCell="${topLeftCell}"`,
+      `activePane="${activePane}"`,
+      'state="frozen"',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return `<sheetViews><sheetView${gridAttr}${tabAttr} workbookViewId="0"><pane ${paneAttrs}/><selection pane="${activePane}" activeCell="${topLeftCell}" sqref="${topLeftCell}"/></sheetView></sheetViews>`;
+  }
+
+  return `<sheetViews><sheetView${gridAttr}${tabAttr} workbookViewId="0"/></sheetViews>`;
+};
+
 /**
- * Generates and downloads an .xlsx file with explicit column widths, explicit row heights,
- * accounting number formats, borders, merges, and A4 paper print configuration (`paperSize="9"`).
+ * Generates and downloads a single- or multi-sheet .xlsx workbook with explicit column widths,
+ * explicit row heights, accounting number formats, borders, no gridlines by default,
+ * frozen header/line-item panes, and A4 paper print configuration (`paperSize="9"`).
  */
-export const exportA4ExcelWorkbook = ({
+export const exportA4ExcelMultiSheetWorkbook = ({
   fileName,
-  sheetName,
-  rows,
-  columns,
-  rowHeights,
-  merges = [],
-  orientation = 'portrait',
   fontFamily = 'Times New Roman',
-  defaultRowHeight = 18,
-  fitToWidth = 1,
-  fitToHeight = 0,
-  margins,
-}: ExportA4ExcelOptions): void => {
-  const safeSheetName = (sheetName || 'Financial Statement')
-    .replace(/[\\/?*[\]:]/g, ' ')
-    .trim()
-    .slice(0, 31) || 'Sheet1';
+  sheets,
+}: ExportA4MultiSheetOptions): void => {
+  if (sheets.length === 0) return;
 
   const registry = createStyleRegistry(fontFamily);
-  const styleGrid: Record<string, number> = {};
+  const wb = XLSX.utils.book_new();
+  const usedNames = new Set<string>();
+  const sheetStyleGrids: Record<string, number>[] = [];
 
-  const aoa: (string | number | null)[][] = rows.map((row, rIdx) => {
-    const outRow: (string | number | null)[] = new Array(columns.length).fill(null);
-    row.forEach((rawCell, cIdx) => {
-      if (rawCell === null || rawCell === undefined) return;
-      const spec: ExcelCellSpec =
-        typeof rawCell === 'object'
-          ? rawCell
-          : {
-              value: rawCell,
-              isNumber: typeof rawCell === 'number',
-            };
+  sheets.forEach((sheetSpec) => {
+    const {
+      sheetName,
+      rows,
+      columns,
+      rowHeights,
+      merges = [],
+      defaultRowHeight = 19,
+      margins,
+    } = sheetSpec;
 
-      const isNumeric = spec.isNumber ?? typeof spec.value === 'number';
-      const normalizedSpec: ExcelCellSpec = {
-        ...spec,
-        isNumber: isNumeric,
-      };
-      outRow[cIdx] = spec.value;
-      const addr = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
-      styleGrid[addr] = getStyleIndex(registry, fontFamily, normalizedSpec);
+    const safeSheetName = sanitizeUniqueSheetName(sheetName, usedNames);
+    const styleGrid: Record<string, number> = {};
+
+    const aoa: (string | number | null)[][] = rows.map((row, rIdx) => {
+      const outRow: (string | number | null)[] = new Array(columns.length).fill(null);
+      row.forEach((rawCell, cIdx) => {
+        if (rawCell === null || rawCell === undefined) return;
+        const spec: ExcelCellSpec =
+          typeof rawCell === 'object'
+            ? rawCell
+            : {
+                value: rawCell,
+                isNumber: typeof rawCell === 'number',
+              };
+
+        const isNumeric = spec.isNumber ?? typeof spec.value === 'number';
+        const normalizedSpec: ExcelCellSpec = {
+          ...spec,
+          isNumber: isNumeric,
+        };
+        outRow[cIdx] = spec.value;
+        const addr = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
+        styleGrid[addr] = getStyleIndex(registry, fontFamily, normalizedSpec);
+      });
+      return outRow;
     });
-    return outRow;
-  });
 
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
 
-  // Retain column widths (both wch and wpx for reliable Excel & Calc rendering)
-  ws['!cols'] = columns.map((col) => ({
-    wch: col.wch,
-    wpx: Math.round(col.wch * 7.2),
-  }));
-
-  // Retain row heights (explicitly computed per row or provided)
-  ws['!rows'] = rows.map((row, rIdx) => {
-    const explicit = rowHeights?.[rIdx];
-    const hpt =
-      explicit !== undefined
-        ? explicit
-        : row.length === 0
-        ? 10
-        : estimateRowHeightPt(row, columns, merges, rIdx, defaultRowHeight);
-    return {
-      hpt,
-      hpx: Math.round((hpt * 96) / 72),
-    };
-  });
-
-  // Ensure merge boundary cells carry border styles when bordered
-  if (merges.length > 0) {
-    ws['!merges'] = merges.map((m) => ({
-      s: { r: m.startRow, c: m.startCol },
-      e: { r: m.endRow, c: m.endCol },
+    // Explicit column widths (wch + wpx)
+    ws['!cols'] = columns.map((col) => ({
+      wch: col.wch,
+      wpx: Math.round(col.wch * 7.5),
     }));
-    merges.forEach((m) => {
-      const topLeftAddr = XLSX.utils.encode_cell({ r: m.startRow, c: m.startCol });
-      const topLeftStyle = styleGrid[topLeftAddr];
-      if (topLeftStyle !== undefined) {
-        for (let r = m.startRow; r <= m.endRow; r++) {
-          for (let c = m.startCol; c <= m.endCol; c++) {
-            const addr = XLSX.utils.encode_cell({ r, c });
-            if (styleGrid[addr] === undefined) {
-              styleGrid[addr] = topLeftStyle;
-              if (!ws[addr]) {
-                ws[addr] = { t: 's', v: '' };
+
+    // Explicit row heights (guarantee minimum height + auto-expand for wrapped lines)
+    ws['!rows'] = rows.map((row, rIdx) => {
+      const explicit = rowHeights?.[rIdx];
+      const hpt =
+        row.length === 0
+          ? explicit ?? 11
+          : Math.max(
+              explicit ?? 0,
+              estimateRowHeightPt(row, columns, merges, rIdx, defaultRowHeight)
+            );
+      return {
+        hpt,
+        hpx: Math.round((hpt * 96) / 72),
+      };
+    });
+
+    // Merges + style propagation across merged regions
+    if (merges.length > 0) {
+      ws['!merges'] = merges.map((m) => ({
+        s: { r: m.startRow, c: m.startCol },
+        e: { r: m.endRow, c: m.endCol },
+      }));
+      merges.forEach((m) => {
+        const topLeftAddr = XLSX.utils.encode_cell({ r: m.startRow, c: m.startCol });
+        const topLeftStyle = styleGrid[topLeftAddr];
+        if (topLeftStyle !== undefined) {
+          for (let r = m.startRow; r <= m.endRow; r++) {
+            for (let c = m.startCol; c <= m.endCol; c++) {
+              const addr = XLSX.utils.encode_cell({ r, c });
+              if (styleGrid[addr] === undefined) {
+                styleGrid[addr] = topLeftStyle;
+                if (!ws[addr]) {
+                  ws[addr] = { t: 's', v: '' };
+                }
               }
             }
           }
         }
-      }
-    });
-  }
+      });
+    }
 
-  // Default A4 margins (inches)
-  ws['!margins'] = {
-    left: margins?.left ?? 0.45,
-    right: margins?.right ?? 0.45,
-    top: margins?.top ?? 0.55,
-    bottom: margins?.bottom ?? 0.55,
-    header: margins?.header ?? 0.25,
-    footer: margins?.footer ?? 0.25,
-  };
+    // Default A4 margins (inches)
+    ws['!margins'] = {
+      left: margins?.left ?? 0.45,
+      right: margins?.right ?? 0.45,
+      top: margins?.top ?? 0.5,
+      bottom: margins?.bottom ?? 0.5,
+      header: margins?.header ?? 0.25,
+      footer: margins?.footer ?? 0.25,
+    };
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+    sheetStyleGrids.push(styleGrid);
+    XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+  });
 
   const rawBuffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
   const cfb = XLSX.CFB.read(new Uint8Array(rawBuffer), { type: 'array' });
 
-  // Inject styles.xml with Times New Roman / Calibri fonts, accounting formats, borders, and wrapText
+  // Inject shared styles.xml
   const stylesEntry = XLSX.CFB.find(cfb, '/xl/styles.xml');
   if (stylesEntry) {
     const encodedStyles = new TextEncoder().encode(buildStylesXml(registry));
@@ -393,12 +482,20 @@ export const exportA4ExcelWorkbook = ({
     stylesEntry.size = encodedStyles.length;
   }
 
-  // Inject cell style indices, fitToPage, printOptions, and A4 paperSize="9" pageSetup into sheet1.xml
-  const sheetEntry = XLSX.CFB.find(cfb, '/xl/worksheets/sheet1.xml');
-  if (sheetEntry) {
+  // Inject styles, sheetViews (no gridlines + freeze panes), fitToPage, and A4 pageSetup per sheet
+  sheets.forEach((sheetSpec, idx) => {
+    const sheetEntry = XLSX.CFB.find(cfb, `/xl/worksheets/sheet${idx + 1}.xml`);
+    if (!sheetEntry) return;
+
+    const styleGrid = sheetStyleGrids[idx];
+    const orientation = sheetSpec.orientation ?? 'portrait';
+    const fitToWidth = sheetSpec.fitToWidth ?? 1;
+    const fitToHeight = sheetSpec.fitToHeight ?? 0;
+    const showGridLines = sheetSpec.showGridLines ?? false;
+
     let sheetXml = new TextDecoder().decode(sheetEntry.content);
 
-    // Apply style index s="..." to each cell in sheetXml
+    // Apply cell style index s="..."
     sheetXml = sheetXml.replace(
       /<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g,
       (fullMatch, addr: string, attrs: string, inner: string | undefined) => {
@@ -428,6 +525,18 @@ export const exportA4ExcelWorkbook = ({
       );
     }
 
+    // Configure sheetViews (showGridLines="0" by default + freeze panes)
+    const sheetViewsXml = buildSheetViewsXml(idx, showGridLines, sheetSpec.freeze);
+    if (/<sheetViews>[\s\S]*?<\/sheetViews>/.test(sheetXml)) {
+      sheetXml = sheetXml.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/, sheetViewsXml);
+    } else if (sheetXml.includes('<sheetFormatPr')) {
+      sheetXml = sheetXml.replace('<sheetFormatPr', `${sheetViewsXml}<sheetFormatPr`);
+    } else if (sheetXml.includes('<cols')) {
+      sheetXml = sheetXml.replace('<cols', `${sheetViewsXml}<cols`);
+    } else {
+      sheetXml = sheetXml.replace('<sheetData', `${sheetViewsXml}<sheetData`);
+    }
+
     // Add printOptions (center horizontally on A4) and pageSetup (paperSize="9" = A4)
     const printAndPageSetupXml =
       `<printOptions horizontalCentered="1"/>` +
@@ -447,7 +556,7 @@ export const exportA4ExcelWorkbook = ({
     const encodedSheet = new TextEncoder().encode(sheetXml);
     sheetEntry.content = encodedSheet;
     sheetEntry.size = encodedSheet.length;
-  }
+  });
 
   const finalOut = XLSX.CFB.write(cfb, { type: 'array', fileType: 'zip' });
   const blob = new Blob([new Uint8Array(finalOut)], {
@@ -461,4 +570,19 @@ export const exportA4ExcelWorkbook = ({
   link.click();
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/**
+ * Single-sheet convenience wrapper preserving the original API.
+ */
+export const exportA4ExcelWorkbook = ({
+  fileName,
+  fontFamily = 'Times New Roman',
+  ...sheetSpec
+}: ExportA4ExcelOptions): void => {
+  exportA4ExcelMultiSheetWorkbook({
+    fileName,
+    fontFamily,
+    sheets: [sheetSpec],
+  });
 };

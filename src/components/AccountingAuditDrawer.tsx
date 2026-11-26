@@ -7,7 +7,6 @@ import {
   YearStatementSnippetContext,
 } from '../utils/auditChecks';
 import {
-  Scale,
   CheckCircle2,
   AlertTriangle,
   ChevronDown,
@@ -29,18 +28,12 @@ interface AccountingAuditDrawerProps {
 }
 
 const CHECK_STATEMENTS: Record<AuditCheckItem['id'], string> = {
-  sfp_accum_surplus_vs_na_ending:
-    'SFP Accum. Surplus/(Deficit) = SCNAE Balance, Dec 31',
-  sfp_cash_vs_cf_ending:
-    'SFP Cash & Cash Equiv. = SCF Cash, Dec 31',
-  equity_vs_assets_less_liab:
-    'Total Net Assets/Equity = Total Assets − Total Liabilities',
-  perf_surplus_vs_na_surplus:
-    'SFPerf Surplus/(Deficit) = SCNAE Surplus/(Deficit)',
-  na_beg_vs_prev_ending:
-    'SCNAE Jan 1 Balance = Prior Year Dec 31 Balance',
-  cf_beg_vs_prev_ending:
-    'SCF Jan 1 Cash = Prior Year Dec 31 Cash',
+  sfp_accum_surplus_vs_na_ending: 'SFP Accum. Surplus = SCNAE Dec 31',
+  sfp_cash_vs_cf_ending: 'SFP Cash = SCF Dec 31 Cash',
+  equity_vs_assets_less_liab: 'Equity = Total Assets − Liabilities',
+  perf_surplus_vs_na_surplus: 'SFPerf Surplus = SCNAE Surplus',
+  na_beg_vs_prev_ending: 'SCNAE Jan 1 = Prior Year Dec 31',
+  cf_beg_vs_prev_ending: 'SCF Jan 1 Cash = Prior Year Dec 31',
 };
 
 const CHECK_PLAIN_EXPLANATIONS: Record<AuditCheckItem['id'], string> = {
@@ -635,23 +628,20 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
         <button
           type="button"
           onClick={() => toggleCheck(check.id)}
-          className="w-full p-3 flex items-start justify-between gap-2.5 text-left cursor-pointer hover:bg-th-subtle/60 transition-colors"
-          title="Click to inspect highlighted financial statement excerpts"
+          className="w-full px-3 py-2.5 flex items-center justify-between gap-2.5 text-left cursor-pointer hover:bg-th-subtle/60 transition-colors"
+          title={`${CHECK_PLAIN_EXPLANATIONS[check.id]} Click to inspect statement excerpts.`}
         >
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             {isPass ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             )}
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="text-sm font-bold text-th-text leading-snug">
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-bold text-th-text leading-tight truncate">
                 {check.number}. {CHECK_STATEMENTS[check.id]}
               </div>
-              <div className="text-xs text-th-muted leading-snug">
-                {CHECK_PLAIN_EXPLANATIONS[check.id]}
-              </div>
-              <div className="flex items-center gap-3 pt-0.5">
+              <div className="flex items-center gap-2.5 mt-1">
                 {renderYearStatus(check.currentYear)}
                 <span className="text-th-border-strong" aria-hidden="true">·</span>
                 {renderYearStatus(check.priorYear)}
@@ -659,14 +649,17 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
             </div>
           </div>
           {isExpanded ? (
-            <ChevronDown className="w-4 h-4 text-th-muted shrink-0 mt-0.5" />
+            <ChevronDown className="w-4 h-4 text-th-muted shrink-0" />
           ) : (
-            <ChevronRight className="w-4 h-4 text-th-muted shrink-0 mt-0.5" />
+            <ChevronRight className="w-4 h-4 text-th-muted shrink-0" />
           )}
         </button>
 
         {isExpanded && (
-          <div className="px-3 pb-3 pt-2.5 border-t border-th-border bg-th-subtle/30">
+          <div className="px-3 pb-3 pt-2.5 border-t border-th-border bg-th-subtle/30 space-y-2">
+            <p className="text-[11px] text-th-muted leading-snug">
+              {CHECK_PLAIN_EXPLANATIONS[check.id]}
+            </p>
             {renderStatementSnippets(check)}
           </div>
         )}
@@ -675,25 +668,7 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
   };
 
   if (!isOpen) {
-    return (
-      <button
-        type="button"
-        onClick={onToggle}
-        className="fixed right-5 bottom-7 z-40 bg-th-primary text-th-primary-fg hover:opacity-95 px-4 py-3 min-h-[46px] rounded-xl shadow-2xl flex items-center gap-2.5 text-sm sm:text-base font-bold transition-transform hover:-translate-y-0.5 no-print border border-white/15 cursor-pointer"
-        title="Open Audit Checks"
-      >
-        <Scale className="w-5 h-5 shrink-0" />
-        <span>Audit Checks</span>
-        {auditReport.allPassed ? (
-          <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0" />
-        ) : (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-xs font-extrabold">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span>{auditReport.failedChecksCount}</span>
-          </span>
-        )}
-      </button>
-    );
+    return null;
   }
 
   return (
@@ -751,9 +726,9 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
       </div>
 
       {/* Scrollable Checklist */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
         <div
-          className={`px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-xs font-bold border ${
+          className={`px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-xs font-bold border ${
             auditReport.allPassed
               ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800'
               : 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800'
@@ -778,7 +753,7 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
           </span>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {auditReport.checks.map(renderCheckRow)}
         </div>
       </div>

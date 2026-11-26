@@ -2,16 +2,15 @@ import React, { useState, useMemo } from 'react';
 import { Division, LineItemDefinition, FinancialDataStore } from '../types/fs';
 import { buildDivisionalMatrix, getExcludedAggregatedDepDivisionIds } from '../utils/calculations';
 import { formatAccounting } from '../utils/formatters';
-import { YEAR_RANGE } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { TipsButton } from './TipsButton';
-import { Download, Search, SlidersHorizontal, Table, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
+import { Download, Search, SlidersHorizontal, Table, AlertTriangle } from 'lucide-react';
 
 interface ConsolidatedMatrixViewProps {
   divisions: Division[];
   lineItems: LineItemDefinition[];
   selectedYear: string;
-  onSelectYear: (year: string) => void;
+  onSelectYear?: (year: string) => void;
   dataStore: FinancialDataStore;
 }
 
@@ -19,7 +18,6 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
   divisions,
   lineItems,
   selectedYear,
-  onSelectYear,
   dataStore,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -119,50 +117,6 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-th-muted whitespace-nowrap">Year:</span>
-              <div className="inline-flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prevYr = String(Number(selectedYear) - 1);
-                    if (YEAR_RANGE.includes(prevYr)) onSelectYear(prevYr);
-                  }}
-                  disabled={!YEAR_RANGE.includes(String(Number(selectedYear) - 1))}
-                  className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border border-th-border-strong text-th-text transition-colors cursor-pointer"
-                  title="Previous Fiscal Year"
-                  aria-label="Previous Fiscal Year"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => onSelectYear(e.target.value)}
-                  aria-label="Fiscal Year"
-                  className="min-h-[42px] px-4 py-2 text-base font-bold text-th-text bg-th-input border border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent cursor-pointer"
-                >
-                  {YEAR_RANGE.map((yr) => (
-                    <option key={yr} value={yr}>
-                      FY {yr}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextYr = String(Number(selectedYear) + 1);
-                    if (YEAR_RANGE.includes(nextYr)) onSelectYear(nextYr);
-                  }}
-                  disabled={!YEAR_RANGE.includes(String(Number(selectedYear) + 1))}
-                  className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed border border-th-border-strong text-th-text transition-colors cursor-pointer"
-                  title="Next Fiscal Year"
-                  aria-label="Next Fiscal Year"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
             <button
               type="button"
               onClick={handleExportMatrixCSV}

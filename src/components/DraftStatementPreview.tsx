@@ -21,6 +21,22 @@ import {
   Pencil,
 } from 'lucide-react';
 
+export type DraftAuditFlagKey =
+  | 'position_equation'
+  | 'position_assets'
+  | 'perf_revenue'
+  | 'perf_expenses'
+  | 'perf_surplus'
+  | 'cf_net_change';
+
+export interface DraftAuditColumnMarker {
+  colKey: string;
+  yearLabel: string;
+  isHealthy: boolean;
+  issues: string[];
+  rowFlags?: Partial<Record<DraftAuditFlagKey, string>>;
+}
+
 interface DraftStatementPreviewProps {
   statementType?: StatementType;
   divisionId?: string;
@@ -32,6 +48,7 @@ interface DraftStatementPreviewProps {
   enabledTargets: YearImportColumnTarget[];
   unmatchedCount: number;
   duplicateCount: number;
+  auditMarkersByColKey?: Record<string, DraftAuditColumnMarker>;
   manualBegCash2024?: number | null;
   onUpdateBegCash2024?: (amount: number) => void;
   manualBegNetAssets2024?: number | null;
@@ -89,6 +106,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   enabledTargets,
   unmatchedCount,
   duplicateCount,
+  auditMarkersByColKey,
   manualBegCash2024 = null,
   onUpdateBegCash2024,
   manualBegNetAssets2024 = null,
@@ -623,7 +641,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   if (orderedColumns.length === 0) {
     return (
       <div className="py-12 px-6 text-center text-base sm:text-lg text-th-muted font-medium border-2 border-dashed border-th-border-strong rounded-2xl">
-        Please open &quot;Adjust Sheet / Columns&quot; above and enable at least one year column to preview the Draft Financial Statement.
+        Please open &quot;Columns &amp; Row&quot; above and enable at least one year column to preview the Draft Financial Statement.
       </div>
     );
   }
@@ -638,40 +656,72 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     ? statementTitles.condensed
     : statementTitles.detailed;
 
+  const auditMarkerList = orderedColumns
+    .map(({ colKey }) => auditMarkersByColKey?.[colKey])
+    .filter((m): m is DraftAuditColumnMarker => Boolean(m));
+  const auditIssuesList = auditMarkerList.flatMap((m) =>
+    m.issues.map((issue) => ({ yearLabel: m.yearLabel, issue }))
+  );
+  const hasAnyAuditIssue = auditIssuesList.length > 0;
+
+  const getAuditFlag = (colKey: string, flagKey: DraftAuditFlagKey): string | undefined =>
+    auditMarkersByColKey?.[colKey]?.rowFlags?.[flagKey];
+
+  const renderInlineAuditBadge = (colKey: string, flagKeys: DraftAuditFlagKey[]) => {
+    const msgs = flagKeys
+      .map((k) => getAuditFlag(colKey, k))
+      .filter((v): v is string => Boolean(v));
+    if (msgs.length === 0) return null;
+    return (
+      <div className="no-print mt-1 flex flex-col items-end gap-0.5 font-sans">
+        {msgs.map((msg, i) => (
+          <span
+            key={i}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-400 text-amber-950 text-[10.5px] font-bold leading-tight text-right"
+            title={msg}
+          >
+            <AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />
+            <span>{msg}</span>
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       {/* Draft Preview Controls Banner */}
-      <div className="bg-th-subtle border-2 border-th-border-strong rounded-2xl p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-th-primary text-th-primary-fg border border-th-border-strong shrink-0">
-              <FileText className="w-5 h-5" />
+      <div className="bg-th-subtle border border-th-border-strong rounded-xl p-3.5 sm:px-4 space-y-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 rounded-lg bg-th-primary text-th-primary-fg border border-th-border-strong shrink-0">
+              <FileText className="w-4 h-4" />
             </div>
-            <div>
-              <div className="text-base font-bold text-th-text">
-                {statementDisplayName} — Not Yet Saved
+            <div className="min-w-0">
+              <div className="text-sm sm:text-base font-bold text-th-text truncate">
+                {statementDisplayName}
               </div>
-              <p className="text-sm text-th-muted">
-                Shows how your included &amp; matched rows will appear in the Financial Statements tab.
+              <p className="text-xs text-th-muted truncate">
+                Unsaved preview from uploaded Excel — non-tallying lines are highlighted below.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-              <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="relative min-w-[180px] flex-1 sm:flex-initial">
+              <Search className="w-4 h-4 text-th-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Find account in draft..."
-                className="w-full min-h-[40px] pl-9 pr-8 py-1.5 text-sm font-semibold text-th-text bg-th-input border-2 border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent"
+                placeholder="Find account..."
+                className="w-full min-h-[36px] pl-8.5 pr-7 py-1 text-xs sm:text-sm font-semibold text-th-text bg-th-input border border-th-border-strong rounded-lg focus:outline-hidden focus:border-th-accent"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-th-muted hover:text-th-text cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-th-muted hover:text-th-text cursor-pointer"
                   aria-label="Clear draft search"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -683,37 +733,38 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCondensed((prev) => !prev)}
-                className={`min-h-[40px] px-4 py-2 text-sm font-bold rounded-xl border-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isCondensed
-                    ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-xs'
+                    ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-2xs'
                     : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
                 }`}
               >
-                {isCondensed ? 'Condensed FS' : 'Detailed FS'}
+                {isCondensed ? 'Condensed' : 'Detailed'}
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setHideZeroRows((prev) => !prev)}
-              className={`min-h-[40px] px-4 py-2 text-sm font-bold rounded-xl border-2 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[36px] px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 hideZeroRows
                   ? 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
                   : 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
               }`}
             >
               {hideZeroRows ? (
-                <EyeOff className="w-4 h-4 text-th-muted shrink-0" />
+                <EyeOff className="w-3.5 h-3.5 text-th-muted shrink-0" />
               ) : (
-                <Eye className="w-4 h-4 shrink-0" />
+                <Eye className="w-3.5 h-3.5 shrink-0" />
               )}
-              <span>{hideZeroRows ? 'Zero Balances Hidden' : 'Showing All Accounts'}</span>
+              <span>{hideZeroRows ? 'Hide ₱0' : 'Show All'}</span>
             </button>
           </div>
         </div>
 
-        <div className="pt-2.5 border-t border-th-border flex flex-wrap items-center justify-between gap-3 text-sm">
-          <div className="flex flex-wrap items-center gap-3 font-bold text-th-text">
+        {/* Compact Jump Links + Audit Check Status */}
+        <div className="pt-2 border-t border-th-border flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm">
+          <div className="flex flex-wrap items-center gap-2.5 font-semibold text-th-text">
             <span className="text-th-muted">Jump:</span>
             {statementType === 'position' && (
               <>
@@ -781,25 +832,31 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
             )}
           </div>
 
-          {(unmatchedCount > 0 || duplicateCount > 0) && (
-            <div className="flex flex-wrap items-center gap-2.5 text-amber-900 dark:text-amber-200 font-bold">
+          {(hasAnyAuditIssue || unmatchedCount > 0 || duplicateCount > 0) ? (
+            <div className="flex flex-wrap items-center gap-2 text-amber-900 dark:text-amber-200 font-bold">
               <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
               <span>
-                {unmatchedCount > 0 && `${unmatchedCount} unmatched (excluded)`}
+                {hasAnyAuditIssue && `${auditIssuesList.length} tally check${auditIssuesList.length === 1 ? '' : 's'} to review`}
+                {hasAnyAuditIssue && (unmatchedCount > 0 || duplicateCount > 0) && ' · '}
+                {unmatchedCount > 0 && `${unmatchedCount} unmatched`}
                 {unmatchedCount > 0 && duplicateCount > 0 && ' · '}
-                {duplicateCount > 0 &&
-                  `${duplicateCount} combined duplicate${duplicateCount === 1 ? '' : 's'} (totaled automatically)`}
+                {duplicateCount > 0 && `${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}`}
               </span>
               <button
                 type="button"
                 onClick={() => onBackToAccounts(unmatchedCount > 0)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-th-text text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-th-text text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{unmatchedCount > 0 ? 'Fix in Accounts List' : 'Review in Accounts List'}</span>
+                <span>{unmatchedCount > 0 ? 'Fix Line Items' : 'Add / Edit Line Items'}</span>
               </button>
             </div>
-          )}
+          ) : auditMarkerList.length > 0 ? (
+            <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-bold">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>All statement totals tally</span>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -1017,14 +1074,20 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     })}
                     <tr>
                       <td className="pt-2 pb-3 pl-4 font-bold">Total Revenue</td>
-                      {orderedColumns.map(({ colKey }) => (
-                        <td
-                          key={colKey}
-                          className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black"
-                        >
-                          {formatFSNumber(sumSection(revItems, colKey))}
-                        </td>
-                      ))}
+                      {orderedColumns.map(({ colKey }) => {
+                        const hasFlag = Boolean(getAuditFlag(colKey, 'perf_revenue'));
+                        return (
+                          <td
+                            key={colKey}
+                            className={`pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black align-top ${
+                              hasFlag ? 'bg-amber-100/80' : ''
+                            }`}
+                          >
+                            <div>{formatFSNumber(sumSection(revItems, colKey))}</div>
+                            {renderInlineAuditBadge(colKey, ['perf_revenue'])}
+                          </td>
+                        );
+                      })}
                     </tr>
 
                     {/* CURRENT OPERATING EXPENSES */}
@@ -1048,14 +1111,20 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     })}
                     <tr>
                       <td className="pt-2 pb-3 pl-4 font-bold">Current Operating Expenses</td>
-                      {orderedColumns.map(({ colKey }) => (
-                        <td
-                          key={colKey}
-                          className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black"
-                        >
-                          {formatFSNumber(sumSection(expItems, colKey))}
-                        </td>
-                      ))}
+                      {orderedColumns.map(({ colKey }) => {
+                        const hasFlag = Boolean(getAuditFlag(colKey, 'perf_expenses'));
+                        return (
+                          <td
+                            key={colKey}
+                            className={`pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black align-top ${
+                              hasFlag ? 'bg-amber-100/80' : ''
+                            }`}
+                          >
+                            <div>{formatFSNumber(sumSection(expItems, colKey))}</div>
+                            {renderInlineAuditBadge(colKey, ['perf_expenses'])}
+                          </td>
+                        );
+                      })}
                     </tr>
 
                     {/* SURPLUS / (DEFICIT) FROM CURRENT OPERATIONS */}
@@ -1283,12 +1352,16 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                           getNetTransfers(colKey) +
                           sumSection(nonOpItems, colKey) -
                           sumLossAbs(colKey);
+                        const hasFlag = Boolean(getAuditFlag(colKey, 'perf_surplus'));
                         return (
                           <td
                             key={colKey}
-                            className="pt-3 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double"
+                            className={`pt-3 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double align-top ${
+                              hasFlag ? 'bg-amber-100/80' : ''
+                            }`}
                           >
-                            {formatFSNumber(netSurplus)}
+                            <div>{formatFSNumber(netSurplus)}</div>
+                            {renderInlineAuditBadge(colKey, ['perf_surplus'])}
                           </td>
                         );
                       })}
@@ -1592,14 +1665,20 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                       <td className="pt-4 pb-1 font-bold">
                         Increase/(Decrease) in Cash and Cash Equivalents
                       </td>
-                      {orderedColumns.map(({ colKey }) => (
-                        <td
-                          key={colKey}
-                          className="pt-4 pb-1 px-4 text-right font-bold tabular-nums border-t border-black"
-                        >
-                          {formatFSNumber(cashFlowsSummaryByColKey[colKey].netIncreaseDecrease)}
-                        </td>
-                      ))}
+                      {orderedColumns.map(({ colKey }) => {
+                        const hasFlag = Boolean(getAuditFlag(colKey, 'cf_net_change'));
+                        return (
+                          <td
+                            key={colKey}
+                            className={`pt-4 pb-1 px-4 text-right font-bold tabular-nums border-t border-black align-top ${
+                              hasFlag ? 'bg-amber-100/80' : ''
+                            }`}
+                          >
+                            <div>{formatFSNumber(cashFlowsSummaryByColKey[colKey].netIncreaseDecrease)}</div>
+                            {renderInlineAuditBadge(colKey, ['cf_net_change'])}
+                          </td>
+                        );
+                      })}
                     </tr>
                     {(hasAnyFx || !hideZeroRows) && (
                       <tr>
@@ -1987,14 +2066,23 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                 <tr>
                   <td className="pt-1 pb-4 font-bold uppercase">TOTAL ASSETS</td>
                   <td></td>
-                  {orderedColumns.map(({ colKey }) => (
-                    <td
-                      key={colKey}
-                      className="pt-1 pb-4 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double"
-                    >
-                      {formatFSNumber(reportsByColKey[colKey].totalAssets)}
-                    </td>
-                  ))}
+                  {orderedColumns.map(({ colKey }) => {
+                    const hasFlag = Boolean(
+                      getAuditFlag(colKey, 'position_assets') ||
+                        getAuditFlag(colKey, 'position_equation')
+                    );
+                    return (
+                      <td
+                        key={colKey}
+                        className={`pt-1 pb-4 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double align-top ${
+                          hasFlag ? 'bg-amber-100/80' : ''
+                        }`}
+                      >
+                        <div>{formatFSNumber(reportsByColKey[colKey].totalAssets)}</div>
+                        {renderInlineAuditBadge(colKey, ['position_assets', 'position_equation'])}
+                      </td>
+                    );
+                  })}
                 </tr>
 
                 <tr id="draft-liabilities-section">
@@ -2075,14 +2163,20 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                 <tr>
                   <td className="pt-1 pb-2 font-bold">Total Net Assets/Equity</td>
                   <td></td>
-                  {orderedColumns.map(({ colKey }) => (
-                    <td
-                      key={colKey}
-                      className="pt-1 pb-2 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double"
-                    >
-                      {formatFSNumber(reportsByColKey[colKey].netAssetsEquity)}
-                    </td>
-                  ))}
+                  {orderedColumns.map(({ colKey }) => {
+                    const hasFlag = Boolean(getAuditFlag(colKey, 'position_equation'));
+                    return (
+                      <td
+                        key={colKey}
+                        className={`pt-1 pb-2 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double align-top ${
+                          hasFlag ? 'bg-amber-100/80' : ''
+                        }`}
+                      >
+                        <div>{formatFSNumber(reportsByColKey[colKey].netAssetsEquity)}</div>
+                        {renderInlineAuditBadge(colKey, ['position_equation'])}
+                      </td>
+                    );
+                  })}
                 </tr>
               </tbody>
             </table>
@@ -2221,11 +2315,23 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                 {/* TOTAL ASSETS */}
                 <tr>
                   <td className="pt-4 pb-3 font-bold uppercase">TOTAL ASSETS</td>
-                  {orderedColumns.map(({ colKey }) => (
-                    <td key={colKey} className="pt-4 pb-3 px-4 text-right font-bold tabular-nums">
-                      {formatFSNumber(reportsByColKey[colKey].totalAssets)}
-                    </td>
-                  ))}
+                  {orderedColumns.map(({ colKey }) => {
+                    const hasFlag = Boolean(
+                      getAuditFlag(colKey, 'position_assets') ||
+                        getAuditFlag(colKey, 'position_equation')
+                    );
+                    return (
+                      <td
+                        key={colKey}
+                        className={`pt-4 pb-3 px-4 text-right font-bold tabular-nums align-top ${
+                          hasFlag ? 'bg-amber-100/80' : ''
+                        }`}
+                      >
+                        <div>{formatFSNumber(reportsByColKey[colKey].totalAssets)}</div>
+                        {renderInlineAuditBadge(colKey, ['position_assets', 'position_equation'])}
+                      </td>
+                    );
+                  })}
                 </tr>
 
                 {/* LIABILITIES */}
@@ -2394,11 +2500,20 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   ))}
                 <tr>
                   <td className="pt-4 pb-3 font-bold">Total Net Assets/Equity</td>
-                  {orderedColumns.map(({ colKey }) => (
-                    <td key={colKey} className="pt-4 pb-3 px-4 text-right font-bold tabular-nums">
-                      {formatFSNumber(reportsByColKey[colKey].netAssetsEquity)}
-                    </td>
-                  ))}
+                  {orderedColumns.map(({ colKey }) => {
+                    const hasFlag = Boolean(getAuditFlag(colKey, 'position_equation'));
+                    return (
+                      <td
+                        key={colKey}
+                        className={`pt-4 pb-3 px-4 text-right font-bold tabular-nums align-top ${
+                          hasFlag ? 'bg-amber-100/80' : ''
+                        }`}
+                      >
+                        <div>{formatFSNumber(reportsByColKey[colKey].netAssetsEquity)}</div>
+                        {renderInlineAuditBadge(colKey, ['position_equation'])}
+                      </td>
+                    );
+                  })}
                 </tr>
               </tbody>
             </table>
