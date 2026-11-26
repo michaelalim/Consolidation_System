@@ -19,6 +19,7 @@ import {
   Info,
   Check,
   Pencil,
+  ArrowRightLeft,
 } from 'lucide-react';
 
 export type DraftAuditFlagKey =
@@ -53,6 +54,10 @@ interface DraftStatementPreviewProps {
   onUpdateBegCash2024?: (amount: number) => void;
   manualBegNetAssets2024?: number | null;
   onUpdateBegNetAssets2024?: (amount: number) => void;
+  onTransferMiscIncome?: (
+    direction: 'to_non_op' | 'to_revenue',
+    targetColIds?: string[]
+  ) => void;
   onBackToAccounts: (filterNeedsReview?: boolean) => void;
 }
 
@@ -111,6 +116,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   onUpdateBegCash2024,
   manualBegNetAssets2024 = null,
   onUpdateBegNetAssets2024,
+  onTransferMiscIncome,
   onBackToAccounts,
 }) => {
   const [isCondensed, setIsCondensed] = useState(false);
@@ -830,6 +836,120 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                 </a>
               </>
             )}
+            {statementType === 'performance' &&
+              onTransferMiscIncome &&
+              (() => {
+                const revMiscSet = new Set(
+                  encodableItems
+                    .filter(
+                      (i) =>
+                        i.section === 'REVENUE' &&
+                        (i.id === 'perf-rev-misc' ||
+                          i.name.trim().toLowerCase() === 'miscellaneous income')
+                    )
+                    .map((i) => i.id)
+                );
+                const nonOpMiscSet = new Set(
+                  encodableItems
+                    .filter(
+                      (i) =>
+                        i.section === 'NON_OPERATING' &&
+                        (i.id === 'perf-nonop-sale-misc' ||
+                          i.name.trim().toLowerCase() === 'miscellaneous income')
+                    )
+                    .map((i) => i.id)
+                );
+                if (revMiscSet.size === 0 || nonOpMiscSet.size === 0) return null;
+                const revActiveCols = orderedColumns.filter(({ colKey }) =>
+                  Array.from(revMiscSet).some(
+                    (id) => Math.abs(reportsByColKey[colKey]?.values[id] || 0) >= 0.005
+                  )
+                );
+                const nonOpActiveCols = orderedColumns.filter(({ colKey }) =>
+                  Array.from(nonOpMiscSet).some(
+                    (id) => Math.abs(reportsByColKey[colKey]?.values[id] || 0) >= 0.005
+                  )
+                );
+                if (revActiveCols.length === 0 && nonOpActiveCols.length === 0) return null;
+                return (
+                  <>
+                    {revActiveCols.length > 0 && (
+                      <>
+                        <span className="text-th-muted" aria-hidden="true">·</span>
+                        <div className="inline-flex flex-wrap items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-500/10 border border-sky-500/35">
+                          <span className="inline-flex items-center gap-1 text-sky-900 dark:text-sky-200 text-xs font-bold whitespace-nowrap mr-0.5">
+                            <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+                            <span>Misc. → Non-Op:</span>
+                          </span>
+                          {revActiveCols.map((col) => (
+                            <button
+                              key={`toolbar-rev-${col.colKey}`}
+                              type="button"
+                              onClick={() => onTransferMiscIncome('to_non_op', [col.colKey])}
+                              className="px-2 py-0.5 rounded-md bg-th-surface hover:bg-sky-500/20 border border-sky-500/40 text-sky-900 dark:text-sky-100 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+                              title={`Transfer ${col.label} Miscellaneous Income from Revenue to Other Non-Operating Income`}
+                            >
+                              {col.label}
+                            </button>
+                          ))}
+                          {revActiveCols.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onTransferMiscIncome(
+                                  'to_non_op',
+                                  revActiveCols.map((c) => c.colKey)
+                                )
+                              }
+                              className="px-2 py-0.5 rounded-md bg-sky-600 hover:bg-sky-700 border border-sky-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+                              title="Transfer all years of Miscellaneous Income from Revenue to Other Non-Operating Income"
+                            >
+                              All
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                    {nonOpActiveCols.length > 0 && (
+                      <>
+                        <span className="text-th-muted" aria-hidden="true">·</span>
+                        <div className="inline-flex flex-wrap items-center gap-1 px-2 py-0.5 rounded-lg bg-th-surface border border-th-border-strong">
+                          <span className="inline-flex items-center gap-1 text-th-text text-xs font-bold whitespace-nowrap mr-0.5">
+                            <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+                            <span>Misc. → Revenue:</span>
+                          </span>
+                          {nonOpActiveCols.map((col) => (
+                            <button
+                              key={`toolbar-nonop-${col.colKey}`}
+                              type="button"
+                              onClick={() => onTransferMiscIncome('to_revenue', [col.colKey])}
+                              className="px-2 py-0.5 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong text-th-text text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+                              title={`Transfer ${col.label} Miscellaneous Income from Other Non-Operating Income back to Revenue`}
+                            >
+                              {col.label}
+                            </button>
+                          ))}
+                          {nonOpActiveCols.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onTransferMiscIncome(
+                                  'to_revenue',
+                                  nonOpActiveCols.map((c) => c.colKey)
+                                )
+                              }
+                              className="px-2 py-0.5 rounded-md bg-th-primary hover:bg-th-primary-hover text-th-primary-fg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+                              title="Transfer all years of Miscellaneous Income from Other Non-Operating Income back to Revenue"
+                            >
+                              All
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </>
+                );
+              })()}
           </div>
 
           {(hasAnyAuditIssue || unmatchedCount > 0 || duplicateCount > 0) ? (
@@ -917,6 +1037,97 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
             const getNetTransfers = (colKey: string) =>
               sumSection(trFromItems, colKey) - sumSection(trToItems, colKey);
 
+            const revMiscIds = new Set(
+              revItems
+                .filter(
+                  (i) =>
+                    i.id === 'perf-rev-misc' ||
+                    i.name.trim().toLowerCase() === 'miscellaneous income'
+                )
+                .map((i) => i.id)
+            );
+            const nonOpMiscIds = new Set(
+              nonOpItems
+                .filter(
+                  (i) =>
+                    i.id === 'perf-nonop-sale-misc' ||
+                    i.name.trim().toLowerCase() === 'miscellaneous income'
+                )
+                .map((i) => i.id)
+            );
+            const canTransferMisc = Boolean(
+              onTransferMiscIncome && revMiscIds.size > 0 && nonOpMiscIds.size > 0
+            );
+            const nonOpMiscActiveCols = orderedColumns.filter(({ colKey }) =>
+              nonOpItems.some(
+                (i) =>
+                  nonOpMiscIds.has(i.id) &&
+                  Math.abs(reportsByColKey[colKey]?.values[i.id] || 0) >= 0.005
+              )
+            );
+
+            const renderInlineMiscYearTransfer = (
+              direction: 'to_non_op' | 'to_revenue',
+              activeCols: typeof orderedColumns
+            ) => {
+              if (!canTransferMisc || activeCols.length === 0) return null;
+              const isToNonOp = direction === 'to_non_op';
+              return (
+                <span className="inline-flex flex-wrap items-center gap-1 font-sans">
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-bold ${
+                      isToNonOp ? 'text-sky-900' : 'text-slate-700'
+                    }`}
+                  >
+                    <ArrowRightLeft className="w-3 h-3 shrink-0" />
+                    <span>{isToNonOp ? 'Move to Non-Op:' : 'Move to Revenue:'}</span>
+                  </span>
+                  {activeCols.map((col) => (
+                    <button
+                      key={`${direction}-${col.colKey}`}
+                      type="button"
+                      onClick={() => onTransferMiscIncome?.(direction, [col.colKey])}
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        isToNonOp
+                          ? 'bg-sky-50 hover:bg-sky-100 border-sky-300 text-sky-900'
+                          : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                      }`}
+                      title={
+                        isToNonOp
+                          ? `Transfer ${col.label} Miscellaneous Income from Revenue to Other Non-Operating Income`
+                          : `Transfer ${col.label} Miscellaneous Income from Other Non-Operating Income back to Revenue`
+                      }
+                    >
+                      {col.label}
+                    </button>
+                  ))}
+                  {activeCols.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onTransferMiscIncome?.(
+                          direction,
+                          activeCols.map((c) => c.colKey)
+                        )
+                      }
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        isToNonOp
+                          ? 'bg-sky-600 hover:bg-sky-700 border-sky-700 text-white'
+                          : 'bg-slate-700 hover:bg-slate-800 border-slate-800 text-white'
+                      }`}
+                      title={
+                        isToNonOp
+                          ? 'Transfer all years of Miscellaneous Income from Revenue to Other Non-Operating Income'
+                          : 'Transfer all years of Miscellaneous Income from Other Non-Operating Income back to Revenue'
+                      }
+                    >
+                      All
+                    </button>
+                  )}
+                </span>
+              );
+            };
+
             const renderDetailedGroupWithSubgroups = (
               groupName: string,
               items: LineItemDefinition[],
@@ -928,6 +1139,16 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
             ) => {
               const subgroups = groupByKey(items, (i) => i.subgroup || '__NONE__');
               const hasRealSubgroups = subgroups.some(([sg]) => sg !== '__NONE__');
+              const isCondensedMiscGroup =
+                isCondensed &&
+                canTransferMisc &&
+                groupName === 'Miscellaneous Income' &&
+                items.some((i) => revMiscIds.has(i.id));
+              const condensedRevMiscActiveCols = isCondensedMiscGroup
+                ? orderedColumns.filter(
+                    ({ colKey }) => Math.abs(sumSection(items, colKey)) >= 0.005
+                  )
+                : [];
 
               return (
                 <React.Fragment key={groupName}>
@@ -937,7 +1158,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         isCondensed ? 'font-normal' : 'font-bold'
                       }`}
                     >
-                      {groupName}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{groupName}</span>
+                        {isCondensedMiscGroup &&
+                          renderInlineMiscYearTransfer('to_non_op', condensedRevMiscActiveCols)}
+                      </div>
                     </td>
                     {orderedColumns.map(({ colKey }) => (
                       <td
@@ -975,23 +1200,36 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                               ))}
                             </tr>
                           )}
-                          {visSgItems.map((item) => (
-                            <tr key={item.id}>
-                              <td
-                                className={`py-0.5 align-top ${
-                                  isSubheader ? leafIndentClassWithSub : leafIndentClassNoSub
-                                }`}
-                              >
-                                <div>{item.name}</div>
-                                {renderDraftAggNotice(item.id)}
-                              </td>
-                              {orderedColumns.map(({ colKey }) => (
-                                <td key={colKey} className="py-0.5 px-4 text-right tabular-nums align-top">
-                                  {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                          {visSgItems.map((item) => {
+                            const canMoveToNonOp = canTransferMisc && revMiscIds.has(item.id);
+                            const revItemActiveCols = canMoveToNonOp
+                              ? orderedColumns.filter(
+                                  ({ colKey }) =>
+                                    Math.abs(reportsByColKey[colKey]?.values[item.id] || 0) >= 0.005
+                                )
+                              : [];
+                            return (
+                              <tr key={item.id}>
+                                <td
+                                  className={`py-0.5 align-top ${
+                                    isSubheader ? leafIndentClassWithSub : leafIndentClassNoSub
+                                  }`}
+                                >
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span>{item.name}</span>
+                                    {canMoveToNonOp &&
+                                      renderInlineMiscYearTransfer('to_non_op', revItemActiveCols)}
+                                  </div>
+                                  {renderDraftAggNotice(item.id)}
                                 </td>
-                              ))}
-                            </tr>
-                          ))}
+                                {orderedColumns.map(({ colKey }) => (
+                                  <td key={colKey} className="py-0.5 px-4 text-right tabular-nums align-top">
+                                    {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                  </td>
+                                ))}
+                              </tr>
+                            );
+                          })}
                           {isSubheader && (
                             <tr>
                               <td className={`pt-1 pb-2 ${leafIndentClassWithSub} font-bold`}>
@@ -1245,7 +1483,13 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     {hasAnyNonOp && (
                       <>
                         <tr>
-                          <td className="pt-2 pb-1 pl-6 font-bold">Other Non-Operating Income</td>
+                          <td className="pt-2 pb-1 pl-6 font-bold">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span>Other Non-Operating Income</span>
+                              {isCondensed &&
+                                renderInlineMiscYearTransfer('to_revenue', nonOpMiscActiveCols)}
+                            </div>
+                          </td>
                           {orderedColumns.map(({ colKey }) => (
                             <td key={colKey} className="pt-2 pb-1 px-4 text-right font-bold tabular-nums">
                               {isCondensed ? formatFSNumber(sumSection(nonOpItems, colKey)) : ''}
@@ -1269,19 +1513,36 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                     </td>
                                   ))}
                                 </tr>
-                                {visSg.map((item) => (
-                                  <tr key={item.id}>
-                                    <td className="py-0.5 pl-18 align-top">
-                                      <div>{item.name}</div>
-                                      {renderDraftAggNotice(item.id)}
-                                    </td>
-                                    {orderedColumns.map(({ colKey }) => (
-                                      <td key={colKey} className="py-0.5 px-4 text-right tabular-nums align-top">
-                                        {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                {visSg.map((item) => {
+                                  const canMoveToRev = canTransferMisc && nonOpMiscIds.has(item.id);
+                                  const nonOpItemActiveCols = canMoveToRev
+                                    ? orderedColumns.filter(
+                                        ({ colKey }) =>
+                                          Math.abs(reportsByColKey[colKey]?.values[item.id] || 0) >=
+                                          0.005
+                                      )
+                                    : [];
+                                  return (
+                                    <tr key={item.id}>
+                                      <td className="py-0.5 pl-18 align-top">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span>{item.name}</span>
+                                          {canMoveToRev &&
+                                            renderInlineMiscYearTransfer(
+                                              'to_revenue',
+                                              nonOpItemActiveCols
+                                            )}
+                                        </div>
+                                        {renderDraftAggNotice(item.id)}
                                       </td>
-                                    ))}
-                                  </tr>
-                                ))}
+                                      {orderedColumns.map(({ colKey }) => (
+                                        <td key={colKey} className="py-0.5 px-4 text-right tabular-nums align-top">
+                                          {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  );
+                                })}
                                 <tr>
                                   <td className="pt-1 pb-2 pl-18 font-bold">Total {sgName}</td>
                                   {orderedColumns.map(({ colKey }) => (

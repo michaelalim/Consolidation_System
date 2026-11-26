@@ -2671,6 +2671,187 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     setSavedAliases(updatedAliases);
   };
 
+  const handleTransferMiscIncome = useCallback(
+    (direction: 'to_non_op' | 'to_revenue', targetColIds?: string[]) => {
+      if (activeSheetStatement !== 'performance') return;
+      const revMiscItem =
+        encodableItemsForActiveSheet.find((i) => i.id === 'perf-rev-misc') ||
+        encodableItemsForActiveSheet.find(
+          (i) =>
+            i.section === 'REVENUE' &&
+            i.name.trim().toLowerCase() === 'miscellaneous income'
+        );
+      const nonOpMiscItem =
+        encodableItemsForActiveSheet.find((i) => i.id === 'perf-nonop-sale-misc') ||
+        encodableItemsForActiveSheet.find(
+          (i) =>
+            i.section === 'NON_OPERATING' &&
+            i.name.trim().toLowerCase() === 'miscellaneous income'
+        );
+      if (!revMiscItem || !nonOpMiscItem) return;
+
+      const sourceId = direction === 'to_non_op' ? revMiscItem.id : nonOpMiscItem.id;
+      const targetId = direction === 'to_non_op' ? nonOpMiscItem.id : revMiscItem.id;
+
+      const activeColIds =
+        targetColIds && targetColIds.length > 0
+          ? targetColIds
+          : enabledTargets.map((t) => t.id);
+      if (activeColIds.length === 0) return;
+
+      const selectedColSet = new Set(activeColIds);
+      const enabledColSet = new Set(enabledTargets.map((t) => t.id));
+      const hasAmount = (val: number | null | undefined) =>
+        val !== null && val !== undefined && Math.abs(val) >= 0.005;
+
+      const currentRows = rowsRef.current;
+      const nextRows: ExtractedPositionRow[] = currentRows.map((r) => ({
+        ...r,
+        amountsByTargetId: { ...r.amountsByTargetId },
+      }));
+      const rowIdsToDrop = new Set<string>();
+      const newSplitRows: ExtractedPositionRow[] = [];
+      const manualTextUpdates: { key: string; value?: string }[] = [];
+      let movedSomething = false;
+
+      nextRows.forEach((r) => {
+        if (r.selectedLineItemId !== sourceId) return;
+
+        const colsToMove = activeColIds.filter((colId) =>
+          hasAmount(r.amountsByTargetId[colId])
+        );
+        if (colsToMove.length === 0) return;
+
+        movedSomething = true;
+
+        const remainingEnabledCols = Array.from(enabledColSet).filter(
+          (colId) => !selectedColSet.has(colId) && hasAmount(r.amountsByTargetId[colId])
+        );
+
+        const movedAmounts: Record<string, number | null> = {};
+        colsToMove.forEach((colId) => {
+          movedAmounts[colId] = r.amountsByTargetId[colId] ?? null;
+        });
+
+        const mergeCandidate =
+          nextRows.find(
+            (cand) =>
+              !rowIdsToDrop.has(cand.rowId) &&
+              cand.selectedLineItemId === targetId &&
+              cand.included === r.included &&
+              colsToMove.every((colId) => !hasAmount(cand.amountsByTargetId[colId]))
+          ) ||
+          newSplitRows.find(
+            (cand) =>
+              cand.selectedLineItemId === targetId &&
+              cand.included === r.included &&
+              colsToMove.every((colId) => !hasAmount(cand.amountsByTargetId[colId]))
+          );
+
+        if (remainingEnabledCols.length > 0) {
+          colsToMove.forEach((colId) => {
+            r.amountsByTargetId[colId] = null;
+            manualTextUpdates.push({ key: `${r.rowId}::${colId}` });
+          });
+          r.userModified = true;
+
+          if (mergeCandidate) {
+            colsToMove.forEach((colId) => {
+              mergeCandidate.amountsByTargetId[colId] = movedAmounts[colId];
+              if (mergeCandidate.rowId.startsWith('manual-row-')) {
+                const origManualText = manualTextUpdates.length
+                  ? manualAmountTextByKeyRef.current[`${r.rowId}::${colId}`]
+                  : undefined;
+                if (origManualText !== undefined) {
+                  manualTextUpdates.push({
+                    key: `${mergeCandidate.rowId}::${colId}`,
+                    value: origManualText,
+                  });
+                }
+              }
+            });
+            mergeCandidate.userModified = true;
+          } else {
+            const splitRowId = `${r.rowId}::split::${Date.now()}-${Math.random()
+              .toString(36)
+              .slice(2, 6)}`;
+            if (r.rowId.startsWith('manual-row-')) {
+              colsToMove.forEach((colId) => {
+                const origManualText =
+                  manualAmountTextByKeyRef.current[`${r.rowId}::${colId}`];
+                if (origManualText !== undefined) {
+                  manualTextUpdates.push({
+                    key: `${splitRowId}::${colId}`,
+                    value: origManualText,
+                  });
+                }
+              });
+            }
+            newSplitRows.push({
+              ...r,
+              rowId: splitRowId,
+              selectedLineItemId: targetId,
+              amountsByTargetId: { ...movedAmounts },
+              aggregationBreakdown: undefined,
+              aggregationNote: undefined,
+              userModified: true,
+            });
+          }
+        } else {
+          if (mergeCandidate) {
+            colsToMove.forEach((colId) => {
+              mergeCandidate.amountsByTargetId[colId] = movedAmounts[colId];
+              manualTextUpdates.push({ key: `${r.rowId}::${colId}` });
+            });
+            mergeCandidate.userModified = true;
+            rowIdsToDrop.add(r.rowId);
+          } else {
+            r.selectedLineItemId = targetId;
+            r.userModified = true;
+          }
+        }
+      });
+
+      if (!movedSomething) return;
+
+      const finalRows = [
+        ...nextRows.filter((r) => !rowIdsToDrop.has(r.rowId)),
+        ...newSplitRows,
+      ];
+
+      const targetIncludedCount = finalRows.filter(
+        (r) => r.included && r.selectedLineItemId === targetId
+      ).length;
+
+      setRows(finalRows);
+      if (manualTextUpdates.length > 0) {
+        setManualAmountTextByKey((prev) => {
+          const next = { ...prev };
+          let changed = false;
+          manualTextUpdates.forEach(({ key, value }) => {
+            if (value === undefined) {
+              if (key in next) {
+                delete next[key];
+                changed = true;
+              }
+            } else if (next[key] !== value) {
+              next[key] = value;
+              changed = true;
+            }
+          });
+          return changed ? next : prev;
+        });
+      }
+      if (targetIncludedCount > 1) {
+        setAcceptedDuplicateItemIds((prev) => ({
+          ...prev,
+          [targetId]: true,
+        }));
+      }
+    },
+    [activeSheetStatement, encodableItemsForActiveSheet, enabledTargets]
+  );
+
   // Workbook Sheet Plan Helpers (Typo Confirmation, Include Toggle, Statement Reassignment)
   const handleConfirmSheetTypo = (sheetName: string, overrideStmt?: StatementType) => {
     setSheetPlans((prev) =>
@@ -5778,6 +5959,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 onUpdateBegCash2024={handleUpdateModalBegCash2024}
                 manualBegNetAssets2024={manualBegNetAssets2024}
                 onUpdateBegNetAssets2024={handleUpdateModalBegNa2024}
+                onTransferMiscIncome={
+                  activeSheetStatement === 'performance'
+                    ? handleTransferMiscIncome
+                    : undefined
+                }
                 onBackToAccounts={(filterNeedsReview) => {
                   setStep3ViewMode('accounts');
                   if (filterNeedsReview) {

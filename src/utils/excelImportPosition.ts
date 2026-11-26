@@ -258,7 +258,9 @@ export function parseExcelNumericCell(rawVal: unknown, formattedText?: string): 
     return { hasValue: true, value: 0 };
   }
 
-  let clean = text.replace(/(?:php|[₱$,\s])/gi, '');
+  let clean = text
+    .replace(/[*†‡]+$/g, '')
+    .replace(/(?:php|[₱$,\s])/gi, '');
   let negative = false;
   if (clean.startsWith('(') && clean.endsWith(')')) {
     negative = true;
@@ -273,6 +275,22 @@ export function parseExcelNumericCell(rawVal: unknown, formattedText?: string): 
   if (Number.isNaN(parsed)) return { hasValue: false, value: 0 };
   if (Math.abs(parsed) < 0.005) return { hasValue: true, value: 0 };
   return { hasValue: true, value: negative ? -Math.abs(parsed) : parsed };
+}
+
+function evaluateSimpleConstantFormula(formula: string): number | null {
+  const cleaned = formula.replace(/^=/, '').replace(/[,\s]/g, '');
+  if (!cleaned || /[a-zA-Z!]/.test(cleaned)) return null;
+  if (!/^[\d.+\-*/()]+$/.test(cleaned)) return null;
+  try {
+    // Pure arithmetic expression verified to contain only digits, decimal points, operators, and parens
+    const result = Function(`"use strict"; return (${cleaned});`)();
+    if (typeof result === 'number' && Number.isFinite(result)) {
+      return Math.abs(result) < 0.005 ? 0 : result;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 interface ParsedSheetGrid {
@@ -340,7 +358,14 @@ function getTrimmedSheetGrid(sheet: XLSX.WorkSheet): ParsedSheetGrid {
       rowArr = [];
       rows[r] = rowArr;
     }
-    rowArr[c] = cell.v !== undefined ? cell.v : '';
+    let val: unknown = cell.v !== undefined ? cell.v : '';
+    if ((val === '' || val === null) && (!cell.w || cell.w.trim() === '') && typeof cell.f === 'string') {
+      const evaluated = evaluateSimpleConstantFormula(cell.f);
+      if (evaluated !== null) {
+        val = evaluated;
+      }
+    }
+    rowArr[c] = val;
     if (r > maxRow) maxRow = r;
     if (c > maxCol) maxCol = c;
   }
@@ -442,9 +467,13 @@ export function inspectPositionWorksheet(
     }
 
     const distinctYears = new Set(foundInRow.map((yc) => yc.year));
+    const exactCompactHeaderCount = foundInRow.filter((yc) =>
+      /^(?:(?:cy|fy)\s*)?20\d{2}(?:\s*\([^)]{1,24}\))?$/i.test(yc.headerText.trim())
+    ).length;
     let score = 0;
     score += distinctYears.size * 30;
     score += validColsWithNumbers.length * 40;
+    if (exactCompactHeaderCount > 0) score += 12;
     if (distinctYears.has(preferredCurrentYear)) score += 25;
     if (distinctYears.has(preferredComparativeYear)) score += 20;
     if (foundInRow.every((yc) => yc.colIndex >= 1)) score += 15;
@@ -1920,6 +1949,9 @@ interface PreparedLabelInfo {
   hasRepairs: boolean;
   hasDist: boolean;
   hasInv: boolean;
+  hasNot: boolean;
+  hasInflow: boolean;
+  hasOutflow: boolean;
 }
 
 const PREPARED_LABEL_CACHE = new Map<string, PreparedLabelInfo>();
@@ -1952,6 +1984,9 @@ function getPreparedLabel(raw: string): PreparedLabelInfo {
     hasRepairs: hasRepairsKeywords(tokensAll),
     hasDist: tokensAll.includes('distribution'),
     hasInv: tokensAll.includes('inventory') || tokensAll.includes('inventories'),
+    hasNot: tokensAll.includes('not'),
+    hasInflow: tokensAll.some((t) => singularizeToken(t) === 'inflow'),
+    hasOutflow: tokensAll.some((t) => singularizeToken(t) === 'outflow'),
   };
 
   if (PREPARED_LABEL_CACHE.size > 8000) PREPARED_LABEL_CACHE.clear();
@@ -2292,6 +2327,28 @@ const CASH_FLOWS_SYNONYM_GROUPS: string[][] = [
   ['repaymentoflongtermloansbygoccgfi', 'repaymentoflongtermloansbygoccsgfis'],
   ['collectionofreceivablefromauditdisallowances', 'collectionofreceivablesfromauditdisallowances'],
   [
+    'remittanceofemployeespremiumcontributionsandotherpayablestogsispagibigphilhealth',
+    'remittanceofemployeespremiumcontributionsandotherpayablestobirgsispagibigphilhealth',
+  ],
+  [
+    'otheradjustmentsinflow',
+    'otheradjustmentinflow',
+    'otheradjustmentsinflows',
+    'otherinflowadjustments',
+    'otheroperatingadjustmentsinflow',
+    'adjustmentsinflow',
+    'adjustmentinflow',
+  ],
+  [
+    'otheradjustmentsoutflow',
+    'otheradjustmentoutflow',
+    'otheradjustmentsoutflows',
+    'otheroutflowadjustments',
+    'otheroperatingadjustmentsoutflow',
+    'adjustmentsoutflow',
+    'adjustmentoutflow',
+  ],
+  [
     'cashandcashequivalentsjanuary1',
     'cashandcashequivalentsjan1',
     'cashandcashequivalentsbeginning',
@@ -2369,6 +2426,52 @@ function resolveCashFlowClippedTargetId(
       return cashCtx === 'CASH_INVESTING_OUT' ||
         cashGroupCtx === 'Purchase/Construction of Property, Plant and Equipment'
         ? 'cf-inv-out-ppe-19'
+        : undefined;
+    case 'otheradjustmentsinflow':
+    case 'otheradjustmentinflow':
+    case 'otheradjustmentsinflows':
+    case 'otherinflowadjustments':
+    case 'otheroperatingadjustmentsinflow':
+    case 'adjustmentsinflow':
+    case 'adjustmentinflow':
+    case 'otheradjustmentsadd':
+    case 'addotheradjustmentsinflow':
+    case 'otheradjustmentsinflowspecify':
+    case 'otheradjustmentsinflowothers':
+      return 'cf-op-in-adj-3';
+    case 'otheradjustmentsoutflow':
+    case 'otheradjustmentoutflow':
+    case 'otheradjustmentsoutflows':
+    case 'otheroutflowadjustments':
+    case 'otheroperatingadjustmentsoutflow':
+    case 'adjustmentsoutflow':
+    case 'adjustmentoutflow':
+    case 'otheradjustmentsless':
+    case 'lessotheradjustmentsoutflow':
+    case 'otheradjustmentsoutflowspecify':
+    case 'otheradjustmentsoutflowothers':
+      return 'cf-op-out-adj-5';
+    case 'otheradjustments':
+    case 'otheradjustment':
+    case 'otheroperatingadjustments':
+    case 'otheroperatingadjustment':
+    case 'adjustmentsothers':
+    case 'othersadjustments':
+    case 'adjustmentothers':
+    case 'otheradjustmentsothers':
+    case 'otheradjustmentsnet':
+      if (cashCtx === 'CASH_OPERATING_OUT') return 'cf-op-out-adj-5';
+      if (!cashCtx || cashCtx === 'CASH_OPERATING_IN') return 'cf-op-in-adj-3';
+      return undefined;
+    case 'inflow':
+    case 'inflows':
+      return cashGroupCtx === 'Adjustments' && (!cashCtx || cashCtx === 'CASH_OPERATING_IN')
+        ? 'cf-op-in-adj-3'
+        : undefined;
+    case 'outflow':
+    case 'outflows':
+      return cashGroupCtx === 'Adjustments' && cashCtx === 'CASH_OPERATING_OUT'
+        ? 'cf-op-out-adj-5'
         : undefined;
     default:
       return undefined;
@@ -2698,6 +2801,17 @@ function scoreLineItemMatchFast(
     score -= 12;
   }
 
+  if (q.qPrep.hasNot !== cMeta.prep.hasNot) {
+    score -= 18;
+  }
+
+  if (
+    item.statementType === 'cash_flows' &&
+    ((q.qPrep.hasInflow && cMeta.prep.hasOutflow) || (q.qPrep.hasOutflow && cMeta.prep.hasInflow))
+  ) {
+    score -= 22;
+  }
+
   if (q.perfCtx && item.statementType === 'performance' && !cMeta.isNonOpDual) {
     if (itemMatchesPerfContext(item, q.perfCtx)) {
       score = Math.min(100, score + 4);
@@ -2727,15 +2841,20 @@ function scoreLineItemMatchFast(
   }
 
   if (q.cashCtx && item.statementType === 'cash_flows') {
+    const isExplicitClippedTarget = Boolean(q.clippedTargetId && item.id === q.clippedTargetId);
     if (item.section !== 'CASH_FLOWS') {
       if (itemMatchesCashFlowContext(item, q.cashCtx)) {
         score = Math.min(100, score + 6);
-      } else {
+      } else if (!isExplicitClippedTarget) {
         score = Math.max(0, score - 14);
       }
     }
-    if (q.cashGroupCtx && item.group === q.cashGroupCtx) {
-      score = Math.min(100, score + 8);
+    if (q.cashGroupCtx && item.section !== 'CASH_FLOWS') {
+      if (item.group === q.cashGroupCtx) {
+        score = Math.min(100, score + 8);
+      } else if (!isExplicitClippedTarget) {
+        score = Math.max(0, score - 12);
+      }
     }
   }
 
@@ -2759,7 +2878,11 @@ export function matchLineItemWithRecommendation(
       ? isPerfSectionContext(sectionContext)
         ? normMatches.find((i) => itemMatchesPerfContext(i, sectionContext))
         : isCashFlowSectionContext(sectionContext)
-        ? normMatches.find((i) => itemMatchesCashFlowContext(i, sectionContext))
+        ? (subContext
+            ? normMatches.find(
+                (i) => itemMatchesCashFlowContext(i, sectionContext) && i.group === subContext
+              )
+            : undefined) || normMatches.find((i) => itemMatchesCashFlowContext(i, sectionContext))
         : undefined
       : undefined;
     if (aliasItem && (!exactInContext || exactInContext.id === aliasItem.id)) {
@@ -2856,6 +2979,9 @@ interface HierarchyClassifier {
   strictHierarchyLabels: string[];   // Group/Subgroup/Subsection names that NEVER match a leaf item name
   ambiguousHierarchyLabels: string[]; // Labels that exist BOTH as a group/subgroup header AND as a leaf item name
   leafNormSet: Set<string>;
+  strictNormSet: Set<string>;
+  ambiguousNormSet: Set<string>;
+  directLeafSelfNamedNormSet: Set<string>;
 }
 
 function buildHierarchyClassifier(
@@ -2864,6 +2990,28 @@ function buildHierarchyClassifier(
 ): HierarchyClassifier {
   const leafNormSet = new Set(encodableItems.map((i) => normalizeAliasKey(i.name)));
   const allHierarchyRaw = new Map<string, string>();
+  const directLeafSelfNamedNormSet = new Set<string>();
+
+  const groupItemCounts = new Map<string, LineItemDefinition[]>();
+  encodableItems.forEach((item) => {
+    const gKey = `${item.section}::${item.subgroup || ''}::${normalizeAliasKey(item.group)}`;
+    const list = groupItemCounts.get(gKey) || [];
+    list.push(item);
+    groupItemCounts.set(gKey, list);
+  });
+
+  if (statementType === 'cash_flows') {
+    groupItemCounts.forEach((list) => {
+      if (
+        list.length === 1 &&
+        normalizeAliasKey(list[0].group) === normalizeAliasKey(list[0].name) &&
+        list[0].group !== 'Replenishment of Negotiated MDS Checks (for BTr)'
+      ) {
+        const key = normalizeAliasKey(list[0].name);
+        if (key) directLeafSelfNamedNormSet.add(key);
+      }
+    });
+  }
 
   const register = (label?: string) => {
     if (!label) return;
@@ -2924,16 +3072,27 @@ function buildHierarchyClassifier(
 
   const strictHierarchyLabels: string[] = [];
   const ambiguousHierarchyLabels: string[] = [];
+  const strictNormSet = new Set<string>();
+  const ambiguousNormSet = new Set<string>();
 
   allHierarchyRaw.forEach((label, key) => {
     if (leafNormSet.has(key)) {
       ambiguousHierarchyLabels.push(label);
+      ambiguousNormSet.add(key);
     } else {
       strictHierarchyLabels.push(label);
+      strictNormSet.add(key);
     }
   });
 
-  return { strictHierarchyLabels, ambiguousHierarchyLabels, leafNormSet };
+  return {
+    strictHierarchyLabels,
+    ambiguousHierarchyLabels,
+    leafNormSet,
+    strictNormSet,
+    ambiguousNormSet,
+    directLeafSelfNamedNormSet,
+  };
 }
 
 export function detectSummaryRowKind(
@@ -3550,7 +3709,8 @@ function checkIfRollupOfRowsBelow(
   parentIdx: number,
   activeTargetIds: string[],
   maxLookahead = 25,
-  depth = 0
+  depth = 0,
+  statementType: StatementType = 'position'
 ): { isRollup: boolean; childCount: number; singleMatchedChildIdx?: number } {
   const parent = allRows[parentIdx];
   const nonZeroTargets = activeTargetIds.filter((tid) => {
@@ -3598,6 +3758,15 @@ function checkIfRollupOfRowsBelow(
       break;
     }
 
+    // In Cash Flows, encountering a sibling strict group header at the same/shallower indent marks the next group
+    if (
+      statementType === 'cash_flows' &&
+      child.matchesStrictHierarchy &&
+      child.indentScore <= parentIndent
+    ) {
+      break;
+    }
+
     // Skip nested sub-headers / subtotals / net-value rows while accumulating leaf items underneath
     if (child.strictSummaryKind || child.matchesStrictHierarchy) {
       continue;
@@ -3607,8 +3776,14 @@ function checkIfRollupOfRowsBelow(
       const childHasIndentedChildren = hasIndentedNonContraChild(allRows, j);
       const childIsNestedRollup =
         depth < 1 &&
-        checkIfRollupOfRowsBelow(allRows, j, activeTargetIds, Math.max(1, limit - j), depth + 1)
-          .isRollup;
+        checkIfRollupOfRowsBelow(
+          allRows,
+          j,
+          activeTargetIds,
+          Math.max(1, limit - j),
+          depth + 1,
+          statementType
+        ).isRollup;
 
       if (child.indentScore > parentIndent) {
         // Inside parent's indented block: skip only if this row itself is an intermediate subgroup header
@@ -3723,37 +3898,82 @@ export function extractPositionRowsFromSheet(
       if (it.group.startsWith('Purchase of Semi-Expendable')) {
         cashGroupByNorm.set(`${ctx}::andbooks`, { group: it.group, cashCtx: ctx });
       }
+      if (it.group === 'Receipt of Assistance and Subsidy from Other NGAs, LGUs and GOCCs') {
+        cashGroupByNorm.set(`${ctx}::receiptofassistancesubsidy`, { group: it.group, cashCtx: ctx });
+      }
+      if (it.group === 'Collection of Income/Revenues') {
+        cashGroupByNorm.set(`${ctx}::collectionofincomerevenue`, { group: it.group, cashCtx: ctx });
+      }
+      if (it.group === 'Adjustments') {
+        cashGroupByNorm.set(`${ctx}::adjustment`, { group: it.group, cashCtx: ctx });
+        cashGroupByNorm.set(`${ctx}::adjustmentsinflow`, { group: it.group, cashCtx: ctx });
+        cashGroupByNorm.set(`${ctx}::adjustmentsoutflow`, { group: it.group, cashCtx: ctx });
+      }
     });
   }
 
   const updateCashContextFromText = (txt: string) => {
     const cleanedLow = cleanAccountLabel(txt).toLowerCase().trim();
-    const norm = normalizeAliasKey(txt);
-    if (!cleanedLow || !norm) return;
+    const ctxLow = cleanedLow.replace(/^(?:[ivx]+|[a-z]|\d{1,2})\s*[.)\-–—]\s+/i, '').trim();
+    const norm = normalizeAliasKey(ctxLow || txt);
+    if (!ctxLow || !norm) return;
 
-    if (/^(?:cash\s+flows\s+from\s+)?operating\s+activities\b/.test(cleanedLow)) {
-      currentCashContext = 'CASH_OPERATING_IN';
+    const isTotalLine =
+      /^(?:total|sub-?total|grand\s+total)\b/.test(ctxLow) ||
+      detectSummaryRowKind(txt, 'cash_flows') !== undefined;
+
+    if (
+      !isTotalLine &&
+      /^(?:cash\s+flows?\s+(?:from|provided\s+by(?:\s*\(used\s+in\))?)\s+)?operating\s+activities\b/.test(
+        ctxLow
+      )
+    ) {
+      currentCashContext = /\boutflows?\b/.test(ctxLow)
+        ? 'CASH_OPERATING_OUT'
+        : 'CASH_OPERATING_IN';
       currentCashGroupContext = undefined;
       return;
     }
-    if (/^(?:cash\s+flows\s+from\s+)?investing\s+activities\b/.test(cleanedLow)) {
-      currentCashContext = 'CASH_INVESTING_IN';
+    if (
+      !isTotalLine &&
+      /^(?:cash\s+flows?\s+(?:from|provided\s+by(?:\s*\(used\s+in\))?)\s+)?investing\s+activities\b/.test(
+        ctxLow
+      )
+    ) {
+      currentCashContext = /\boutflows?\b/.test(ctxLow)
+        ? 'CASH_INVESTING_OUT'
+        : 'CASH_INVESTING_IN';
       currentCashGroupContext = undefined;
       return;
     }
-    if (/^(?:cash\s+flows\s+from\s+)?financing\s+activities\b/.test(cleanedLow)) {
-      currentCashContext = 'CASH_FINANCING_IN';
+    if (
+      !isTotalLine &&
+      /^(?:cash\s+flows?\s+(?:from|provided\s+by(?:\s*\(used\s+in\))?)\s+)?financing\s+activities\b/.test(
+        ctxLow
+      )
+    ) {
+      currentCashContext = /\boutflows?\b/.test(ctxLow)
+        ? 'CASH_FINANCING_OUT'
+        : 'CASH_FINANCING_IN';
       currentCashGroupContext = undefined;
       return;
     }
-    if (/^(?:add\s*:\s*)?cash\s+inflows\b/.test(cleanedLow)) {
+    if (
+      !isTotalLine &&
+      (/^(?:(?:add|plus)\s*[:\-–—]?\s*)?cash\s+inflows?\b/.test(ctxLow) ||
+        /^(?:(?:add|plus)\s*[:\-–—]?\s*)?inflows?\s*:?$/.test(ctxLow))
+    ) {
       if (currentCashContext?.startsWith('CASH_INVESTING')) currentCashContext = 'CASH_INVESTING_IN';
       else if (currentCashContext?.startsWith('CASH_FINANCING')) currentCashContext = 'CASH_FINANCING_IN';
       else currentCashContext = 'CASH_OPERATING_IN';
       currentCashGroupContext = undefined;
       return;
     }
-    if (/^(?:less\s*:\s*)?cash\s+outflows\b/.test(cleanedLow)) {
+    if (
+      !isTotalLine &&
+      (/^(?:(?:less|deduct)\s*[:\-–—]?\s*)?cash\s+outflows?\b/.test(ctxLow) ||
+        /^(?:(?:less|deduct)\s*[:\-–—]?\s*)?outflows?\s*:?$/.test(ctxLow))
+    ) {
       if (currentCashContext?.startsWith('CASH_INVESTING')) currentCashContext = 'CASH_INVESTING_OUT';
       else if (currentCashContext?.startsWith('CASH_FINANCING')) currentCashContext = 'CASH_FINANCING_OUT';
       else currentCashContext = 'CASH_OPERATING_OUT';
@@ -3761,10 +3981,10 @@ export function extractPositionRowsFromSheet(
       return;
     }
     if (
-      /^(?:total\s+cash\s+(?:inflows|outflows)|(?:net\s+)?cash\s+(?:provided|generated|used|from)|(?:net\s+)?increase)/.test(
-        cleanedLow
+      /^(?:total\s+cash\s+(?:inflows?|outflows?)|(?:net\s+)?cash\s+(?:provided|generated|used|from)|(?:net\s+)?increase)/.test(
+        ctxLow
       ) ||
-      detectSummaryRowKind(txt, 'cash_flows') !== undefined
+      isTotalLine
     ) {
       currentCashGroupContext = undefined;
       return;
@@ -3775,6 +3995,60 @@ export function extractPositionRowsFromSheet(
         currentCashGroupContext = grpEntry.group;
       }
     }
+  };
+
+  const isKnownStandaloneGroupOrHeader = (txt: string): boolean => {
+    if (!txt) return false;
+    if (detectSummaryRowKind(txt, statementType) !== undefined) return true;
+    const norm = normalizeAliasKey(txt);
+    if (!norm) return false;
+    if (hierarchy.strictNormSet.has(norm) || hierarchy.ambiguousNormSet.has(norm)) return true;
+    if (hierarchy.leafNormSet.has(norm)) return true;
+    const low = cleanAccountLabel(txt)
+      .toLowerCase()
+      .replace(/^(?:[ivx]+|[a-z]|\d{1,2})\s*[.)\-–—]\s+/i, '')
+      .trim();
+    if (statementType === 'cash_flows') {
+      if (
+        /^(?:cash\s+flows?\s+(?:from|provided\s+by(?:\s*\(used\s+in\))?)\s+)?(?:operating|investing|financing)\s+activities\b/.test(
+          low
+        ) ||
+        /^(?:(?:add|plus)\s*[:\-–—]?\s*)?(?:cash\s+)?inflows?\s*:?$/.test(low) ||
+        /^(?:(?:less|deduct)\s*[:\-–—]?\s*)?(?:cash\s+)?outflows?\s*:?$/.test(low)
+      ) {
+        return true;
+      }
+      if (currentCashContext && cashGroupByNorm.has(`${currentCashContext}::${norm}`)) {
+        return true;
+      }
+    } else if (statementType === 'net_assets') {
+      if (isNetAssetsSummaryOrHeaderText(low)) return true;
+    }
+    return false;
+  };
+
+  const hasDanglingPrefixEnding = (txt: string): boolean => {
+    const trimmed = txt.trim();
+    if (!trimmed) return false;
+    if (/[-–—,/]$/.test(trimmed)) return true;
+    if (
+      /\b(?:to|for|of|from|in|by|and|or|with|the|on|at|plant|fixtures|other\s+adjustments)$/i.test(
+        trimmed
+      )
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  const isContinuationFragmentText = (txt: string): boolean => {
+    const trimmed = txt.trim();
+    if (!trimmed) return false;
+    if (/^(?:[-–—]\s*)?\(?(?:inflows?|outflows?)\)?$/i.test(trimmed)) return true;
+    if (/^(?:and|or|of|to|from|for|in|by|not|bir\/|gsis\/)\b/i.test(trimmed)) return true;
+    if (/^\((?:inflow|outflow|not\s+capitalizable|capitalized\s+repair)/i.test(trimmed)) return true;
+    if (/^[a-z]/.test(trimmed)) return true;
+    return false;
   };
 
   const updatePerfContextFromText = (txt: string) => {
@@ -3858,6 +4132,53 @@ export function extractPositionRowsFromSheet(
     return prev;
   };
 
+  const buildRowHierarchyMeta = (rawText: string) => {
+    const prep = getPreparedLabel(rawText);
+    let maxStrictScore = 0;
+    for (let h = 0; h < strictHierarchyPreps.length; h++) {
+      const s = scorePreparedSimilarity(prep, strictHierarchyPreps[h], 68);
+      if (s > maxStrictScore) {
+        maxStrictScore = s;
+        if (maxStrictScore >= 97) break;
+      }
+    }
+
+    let maxAmbiguousScore = 0;
+    for (let h = 0; h < ambiguousHierarchyPreps.length; h++) {
+      const s = scorePreparedSimilarity(prep, ambiguousHierarchyPreps[h], 68);
+      if (s > maxAmbiguousScore) {
+        maxAmbiguousScore = s;
+        if (maxAmbiguousScore >= 97) break;
+      }
+    }
+
+    const isExactLeafName = hierarchy.leafNormSet.has(normalizeAliasKey(rawText));
+    const matchesStrictHierarchy =
+      !isExactLeafName &&
+      maxStrictScore >= 86 &&
+      !(maxAmbiguousScore >= 90 && maxAmbiguousScore >= maxStrictScore);
+    const matchesAmbiguousHierarchy = maxAmbiguousScore >= 90;
+    const fuzzyHierarchyScore = Math.max(maxStrictScore, maxAmbiguousScore);
+
+    return {
+      prep,
+      cleanedName: prep.cleaned,
+      isContraName: prep.hasContra,
+      strictSummaryKind: detectSummaryRowKind(rawText, statementType),
+      matchesStrictHierarchy,
+      matchesAmbiguousHierarchy,
+      fuzzyHierarchyScore,
+    };
+  };
+
+  let pendingWrappedPrefix: {
+    rowIndex: number;
+    text: string;
+    col: number;
+    indentSpaces: number;
+    accountCode?: string;
+  } | null = null;
+
   for (let r = Math.max(0, startRowIndex); r < rows.length; r++) {
     // Audit/checking rows placed after "Balance at December 31" on Statement of Changes in Net Assets/Equity are ignored
     if (statementType === 'net_assets' && passedNetAssetsEndingBalance) break;
@@ -3936,6 +4257,32 @@ export function extractPositionRowsFromSheet(
             bestCandidateScore = effectiveScore;
             chosenCol = cand.col;
             chosenText = cand.text;
+          }
+        }
+        const joinedCandText = candidateCells
+          .map((c) => c.text.trim())
+          .filter(Boolean)
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (joinedCandText && joinedCandText !== chosenText) {
+          const isJoinedSum = Boolean(detectSummaryRowKind(joinedCandText, statementType));
+          const joinedRec = isJoinedSum
+            ? null
+            : matchLineItemWithRecommendation(
+                joinedCandText,
+                encodableItems,
+                savedAliases,
+                currentPerfContext || currentCashContext || currentNetAssetsContext,
+                currentPerfContext ? currentPerfSubContext : currentCashGroupContext
+              );
+          const joinedScore = isJoinedSum ? 98 : (joinedRec?.confidence ?? 0);
+          if (
+            joinedScore >= 85 &&
+            (bestCandidateScore < 92 || joinedScore >= bestCandidateScore + 5)
+          ) {
+            chosenCol = candidateCells[0].col;
+            chosenText = joinedCandText;
           }
         }
       } else {
@@ -4018,9 +4365,173 @@ export function extractPositionRowsFromSheet(
     if ((!hasAnyNumericCell || !hasAnyNonZeroAmount) && !isProvisionalZeroUmbrella) {
       if (hitNetAssetsEndingBalanceOnThisRow) {
         passedNetAssetsEndingBalance = true;
+        pendingWrappedPrefix = null;
+        continue;
+      }
+
+      if (chosenText && !looksLikeNoteOrCodeOnly(chosenText) && lineItemColOverride === 'auto') {
+        const lastRaw = rawExtracted[rawExtracted.length - 1];
+        const canAppendSuffixToPrevRow =
+          lastRaw &&
+          lastRaw.excelRowNumber === r &&
+          !lastRaw.strictSummaryKind &&
+          !isKnownStandaloneGroupOrHeader(chosenText) &&
+          (hasDanglingPrefixEnding(lastRaw.rawName) || isContinuationFragmentText(chosenText));
+
+        if (canAppendSuffixToPrevRow) {
+          const combined = `${lastRaw.rawName} ${chosenText}`.replace(/\s+/g, ' ').trim();
+          const secCtx = lastRaw.perfContext || lastRaw.cashContext || lastRaw.netAssetsContext;
+          const subCtx = lastRaw.perfContext ? lastRaw.perfSubContext : lastRaw.cashGroupContext;
+          const prevRec = matchLineItemWithRecommendation(
+            lastRaw.rawName,
+            encodableItems,
+            savedAliases,
+            secCtx,
+            subCtx,
+            lastRaw.accountCode
+          );
+          const nextRec = matchLineItemWithRecommendation(
+            combined,
+            encodableItems,
+            savedAliases,
+            secCtx,
+            subCtx,
+            lastRaw.accountCode
+          );
+          if (
+            hasDanglingPrefixEnding(lastRaw.rawName) ||
+            (nextRec.confidence >= 82 && nextRec.confidence > prevRec.confidence)
+          ) {
+            const updatedMeta = buildRowHierarchyMeta(combined);
+            lastRaw.rawName = combined;
+            lastRaw.cleanedName = updatedMeta.cleanedName;
+            lastRaw.isContraName = updatedMeta.isContraName;
+            lastRaw.strictSummaryKind = updatedMeta.strictSummaryKind;
+            lastRaw.matchesStrictHierarchy = updatedMeta.matchesStrictHierarchy;
+            lastRaw.matchesAmbiguousHierarchy = updatedMeta.matchesAmbiguousHierarchy;
+            lastRaw.fuzzyHierarchyScore = updatedMeta.fuzzyHierarchyScore;
+            if (statementType === 'cash_flows') updateCashContextFromText(combined);
+            pendingWrappedPrefix = null;
+            continue;
+          }
+        }
+
+        const leadingSpacesForPrefix =
+          chosenCol >= 0 ? getCellLeadingIndentSpaces(sheet, r, chosenCol, row[chosenCol]) : 0;
+
+        if (
+          pendingWrappedPrefix &&
+          r - pendingWrappedPrefix.rowIndex <= 2 &&
+          !isKnownStandaloneGroupOrHeader(chosenText) &&
+          (hasDanglingPrefixEnding(pendingWrappedPrefix.text) ||
+            isContinuationFragmentText(chosenText))
+        ) {
+          pendingWrappedPrefix = {
+            rowIndex: r,
+            text: `${pendingWrappedPrefix.text} ${chosenText}`.replace(/\s+/g, ' ').trim(),
+            col: pendingWrappedPrefix.col,
+            indentSpaces: pendingWrappedPrefix.indentSpaces,
+            accountCode: pendingWrappedPrefix.accountCode || accountCode,
+          };
+        } else if (
+          !isKnownStandaloneGroupOrHeader(chosenText) ||
+          hasDanglingPrefixEnding(chosenText)
+        ) {
+          pendingWrappedPrefix = {
+            rowIndex: r,
+            text: chosenText,
+            col: chosenCol,
+            indentSpaces: leadingSpacesForPrefix,
+            accountCode,
+          };
+        } else {
+          pendingWrappedPrefix = null;
+        }
       }
       continue;
     }
+
+    let leadingSpacesOverride: number | null = null;
+    if (
+      pendingWrappedPrefix &&
+      r - pendingWrappedPrefix.rowIndex <= 2 &&
+      hasAnyNonZeroAmount &&
+      lineItemColOverride === 'auto'
+    ) {
+      if (!chosenText || looksLikeNoteOrCodeOnly(chosenText)) {
+        // Pattern 2b: Wrapped label on previous row + amounts on blank-label row
+        chosenText = pendingWrappedPrefix.text;
+        chosenCol = pendingWrappedPrefix.col;
+        leadingSpacesOverride = pendingWrappedPrefix.indentSpaces;
+        if (!accountCode && pendingWrappedPrefix.accountCode) {
+          accountCode = pendingWrappedPrefix.accountCode;
+        }
+        if (statementType === 'cash_flows') updateCashContextFromText(chosenText);
+        else if (statementType === 'performance') updatePerfContextFromText(chosenText);
+        else if (statementType === 'net_assets') {
+          currentNetAssetsContext = resolveNetAssetsContextFromText(
+            chosenText,
+            currentNetAssetsContext
+          );
+        }
+      } else {
+        // Pattern 2a: Label prefix on previous row + continuation fragment on numeric row
+        const combined = `${pendingWrappedPrefix.text} ${chosenText}`.replace(/\s+/g, ' ').trim();
+        const mustStitch =
+          hasDanglingPrefixEnding(pendingWrappedPrefix.text) ||
+          isContinuationFragmentText(chosenText);
+        let shouldStitch = mustStitch;
+        if (!shouldStitch) {
+          const secCtx = currentPerfContext || currentCashContext || currentNetAssetsContext;
+          const subCtx = currentPerfContext ? currentPerfSubContext : currentCashGroupContext;
+          const singleRec = matchLineItemWithRecommendation(
+            chosenText,
+            encodableItems,
+            savedAliases,
+            secCtx,
+            subCtx,
+            accountCode
+          );
+          const combinedRec = matchLineItemWithRecommendation(
+            combined,
+            encodableItems,
+            savedAliases,
+            secCtx,
+            subCtx,
+            pendingWrappedPrefix.accountCode || accountCode
+          );
+          const combinedIsSummaryOrHierarchy =
+            detectSummaryRowKind(combined, statementType) !== undefined ||
+            isKnownStandaloneGroupOrHeader(combined);
+          if (
+            singleRec.confidence < 78 &&
+            detectSummaryRowKind(chosenText, statementType) === undefined &&
+            (combinedRec.confidence >= 86 || combinedIsSummaryOrHierarchy) &&
+            combinedRec.confidence >= singleRec.confidence + 15
+          ) {
+            shouldStitch = true;
+          }
+        }
+        if (shouldStitch) {
+          chosenText = combined;
+          chosenCol = pendingWrappedPrefix.col;
+          leadingSpacesOverride = pendingWrappedPrefix.indentSpaces;
+          if (!accountCode && pendingWrappedPrefix.accountCode) {
+            accountCode = pendingWrappedPrefix.accountCode;
+          }
+          if (statementType === 'cash_flows') updateCashContextFromText(chosenText);
+          else if (statementType === 'performance') updatePerfContextFromText(chosenText);
+          else if (statementType === 'net_assets') {
+            currentNetAssetsContext = resolveNetAssetsContextFromText(
+              chosenText,
+              currentNetAssetsContext
+            );
+          }
+        }
+      }
+    }
+    pendingWrappedPrefix = null;
+
     if (!chosenText || looksLikeNoteOrCodeOnly(chosenText)) {
       if (hitNetAssetsEndingBalanceOnThisRow) {
         passedNetAssetsEndingBalance = true;
@@ -4036,43 +4547,24 @@ export function extractPositionRowsFromSheet(
       }
     }
 
-    const chosenPrep = getPreparedLabel(chosenText);
-    const cleanedName = chosenPrep.cleaned;
+    const rowMeta = buildRowHierarchyMeta(chosenText);
+    const cleanedName = rowMeta.cleanedName;
     const leadingSpaces =
-      chosenCol >= 0 ? getCellLeadingIndentSpaces(sheet, r, chosenCol, row[chosenCol]) : 0;
+      leadingSpacesOverride !== null
+        ? leadingSpacesOverride
+        : chosenCol >= 0
+        ? getCellLeadingIndentSpaces(sheet, r, chosenCol, row[chosenCol])
+        : 0;
     const indentScore = Math.max(0, chosenCol) * 100 + Math.min(99, leadingSpaces);
-    const isContraName = chosenPrep.hasContra;
-    const strictSummaryKind = detectSummaryRowKind(chosenText, statementType);
+    const isContraName = rowMeta.isContraName;
+    const strictSummaryKind = rowMeta.strictSummaryKind;
     const isLumpedDep = isPositionStatement && isLumpedAccumulatedDepreciation(chosenText);
     const isNetPpeSummary = isPositionStatement && isNetPPESummaryRow(chosenText);
     const equityRole =
       isPositionStatement && inEquitySection ? classifyEquityRow(chosenText) : undefined;
-
-    let maxStrictScore = 0;
-    for (let h = 0; h < strictHierarchyPreps.length; h++) {
-      const s = scorePreparedSimilarity(chosenPrep, strictHierarchyPreps[h], 68);
-      if (s > maxStrictScore) {
-        maxStrictScore = s;
-        if (maxStrictScore >= 97) break;
-      }
-    }
-
-    let maxAmbiguousScore = 0;
-    for (let h = 0; h < ambiguousHierarchyPreps.length; h++) {
-      const s = scorePreparedSimilarity(chosenPrep, ambiguousHierarchyPreps[h], 68);
-      if (s > maxAmbiguousScore) {
-        maxAmbiguousScore = s;
-        if (maxAmbiguousScore >= 97) break;
-      }
-    }
-
-    const isExactLeafName = hierarchy.leafNormSet.has(normalizeAliasKey(chosenText));
-    const matchesStrictHierarchy =
-      !isExactLeafName &&
-      maxStrictScore >= 86 &&
-      !(maxAmbiguousScore >= 90 && maxAmbiguousScore >= maxStrictScore);
-    const matchesAmbiguousHierarchy = maxAmbiguousScore >= 90;
-    const fuzzyHierarchyScore = Math.max(maxStrictScore, maxAmbiguousScore);
+    const matchesStrictHierarchy = rowMeta.matchesStrictHierarchy;
+    const matchesAmbiguousHierarchy = rowMeta.matchesAmbiguousHierarchy;
+    const fuzzyHierarchyScore = rowMeta.fuzzyHierarchyScore;
 
     rawExtracted.push({
       excelRowNumber: r + 1,
@@ -4739,11 +5231,13 @@ export function extractPositionRowsFromSheet(
 
   // Pass 2: Enforce lowest-level leaf extraction, statement-specific summary rules, and SFP guards
   const finalRows: ExtractedPositionRow[] = [];
+  const consumedScfBreakdownIndices = new Map<number, string>();
 
   for (let i = 0; i < rawExtracted.length; i++) {
     if (dropProvisionalZeroIndices.has(i)) continue;
     const raw = rawExtracted[i];
     const umbrellaRes = umbrellaResolutionByRawIdx.get(i);
+    const consumedScfReason = consumedScfBreakdownIndices.get(i);
     let isSummaryRow = false;
     let summaryKind: ExtractedPositionRow['summaryKind'] = raw.strictSummaryKind;
     let summaryReason: string | undefined;
@@ -4752,7 +5246,11 @@ export function extractPositionRowsFromSheet(
     let isLumpedDepreciation = false;
     let amountsByTargetId = raw.amountsByTargetId;
 
-    if (umbrellaRes?.mode === 'consumed_child') {
+    if (consumedScfReason) {
+      isSummaryRow = true;
+      summaryKind = 'hierarchy_group';
+      summaryReason = consumedScfReason;
+    } else if (umbrellaRes?.mode === 'consumed_child') {
       isSummaryRow = true;
       summaryKind = 'hierarchy_group';
       summaryReason = umbrellaRes.reason;
@@ -4856,8 +5354,24 @@ export function extractPositionRowsFromSheet(
       );
 
       if (!immediatelyFollowedByOwnSubtotal) {
-        const rollup = checkIfRollupOfRowsBelow(rawExtracted, i, activeTargetIds);
+        const isScfDirectLeaf =
+          statementType === 'cash_flows' &&
+          hierarchy.directLeafSelfNamedNormSet.has(normalizeAliasKey(raw.cleanedName));
+        const rollup = checkIfRollupOfRowsBelow(
+          rawExtracted,
+          i,
+          activeTargetIds,
+          25,
+          0,
+          statementType
+        );
         const hasIndentedChildren = !raw.accountCode && hasIndentedNonContraChild(rawExtracted, i);
+        const nextIsSameLeaf = Boolean(
+          nextRow &&
+            !nextRow.strictSummaryKind &&
+            (normalizeAliasKey(raw.cleanedName) === normalizeAliasKey(nextRow.cleanedName) ||
+              scoreStringSimilarity(raw.cleanedName, nextRow.cleanedName) >= 92)
+        );
         const noCodeWhileSheetHasCodes =
           sheetUsesAccountCodes &&
           !raw.accountCode &&
@@ -4876,11 +5390,15 @@ export function extractPositionRowsFromSheet(
             )
           );
 
+        const allowScfDirectLeafSkip =
+          !isScfDirectLeaf || hasIndentedChildren || nextIsSameLeaf || hasDownwardSumFormula;
+
         if (
-          rollup.isRollup ||
-          hasIndentedChildren ||
-          noCodeWhileSheetHasCodes ||
-          hasDownwardSumFormula
+          allowScfDirectLeafSkip &&
+          (rollup.isRollup ||
+            hasIndentedChildren ||
+            noCodeWhileSheetHasCodes ||
+            hasDownwardSumFormula)
         ) {
           isSummaryRow = true;
           summaryKind = 'hierarchy_group';
@@ -4892,42 +5410,103 @@ export function extractPositionRowsFromSheet(
         }
       }
     } else if (!raw.accountCode) {
-      const rollup = checkIfRollupOfRowsBelow(rawExtracted, i, activeTargetIds);
-      const hasIndentedChildren = hasIndentedNonContraChild(rawExtracted, i);
-      const singleChild =
-        rollup.isRollup && rollup.childCount === 1 && rollup.singleMatchedChildIdx !== undefined
-          ? rawExtracted[rollup.singleMatchedChildIdx]
-          : undefined;
-      const isSingleLeafWrapper = Boolean(
-        singleChild &&
-          !singleChild.strictSummaryKind &&
-          singleChild.isContraName === raw.isContraName &&
-          raw.cashContext === singleChild.cashContext &&
-          raw.perfContext === singleChild.perfContext &&
-          ((hasIndentedChildren && singleChild.indentScore > raw.indentScore) ||
-            (singleChild.indentScore >= raw.indentScore &&
-              (normalizeAliasKey(raw.cleanedName) === normalizeAliasKey(singleChild.cleanedName) ||
-                scoreStringSimilarity(raw.cleanedName, singleChild.cleanedName) >= 92)))
+      const rollup = checkIfRollupOfRowsBelow(
+        rawExtracted,
+        i,
+        activeTargetIds,
+        25,
+        0,
+        statementType
       );
+      const hasIndentedChildren = hasIndentedNonContraChild(rawExtracted, i);
+      const rawRecForLeafCheck =
+        statementType === 'cash_flows'
+          ? matchLineItemWithRecommendation(
+              raw.rawName,
+              encodableItems,
+              savedAliases,
+              raw.cashContext,
+              raw.cashGroupContext
+            )
+          : null;
+      const isOfficialScfLeafWithCustomBreakdown = (() => {
+        if (
+          statementType !== 'cash_flows' ||
+          !hasIndentedChildren ||
+          !rawRecForLeafCheck?.bestItem ||
+          rawRecForLeafCheck.confidence < 95
+        ) {
+          return false;
+        }
+        const indentedChildIndices: number[] = [];
+        for (let j = i + 1; j < rawExtracted.length; j++) {
+          const child = rawExtracted[j];
+          if (child.indentScore <= raw.indentScore) break;
+          if (child.strictSummaryKind) break;
+          const childRec = matchLineItemWithRecommendation(
+            child.rawName,
+            encodableItems,
+            savedAliases,
+            child.cashContext,
+            child.cashGroupContext
+          );
+          if (
+            childRec.bestItem &&
+            childRec.bestItem.id !== rawRecForLeafCheck.bestItem!.id &&
+            childRec.confidence >= 88
+          ) {
+            return false;
+          }
+          indentedChildIndices.push(j);
+        }
+        if (indentedChildIndices.length > 0) {
+          indentedChildIndices.forEach((cIdx) => {
+            consumedScfBreakdownIndices.set(
+              cIdx,
+              `Breakdown detail already included in "${rawRecForLeafCheck.bestItem!.name}" above`
+            );
+          });
+          return true;
+        }
+        return false;
+      })();
 
-      if (
-        rollup.isRollup &&
-        rollup.childCount >= 2 &&
-        (raw.hasSumFormula ||
-          sheetUsesAccountCodes ||
-          raw.fuzzyHierarchyScore >= 72 ||
-          hasIndentedChildren)
-      ) {
-        isSummaryRow = true;
-        summaryKind = 'hierarchy_group';
-        summaryReason = `Higher-level rollup of ${rollup.childCount} items below`;
-      } else if (isSingleLeafWrapper) {
-        isSummaryRow = true;
-        summaryKind = 'hierarchy_group';
-        summaryReason =
-          singleChild && singleChild.indentScore > raw.indentScore
-            ? 'Group header wrapping single indented leaf account below'
-            : 'Group/wrapper row duplicating single leaf account below';
+      if (!isOfficialScfLeafWithCustomBreakdown) {
+        const singleChild =
+          rollup.isRollup && rollup.childCount === 1 && rollup.singleMatchedChildIdx !== undefined
+            ? rawExtracted[rollup.singleMatchedChildIdx]
+            : undefined;
+        const isSingleLeafWrapper = Boolean(
+          singleChild &&
+            !singleChild.strictSummaryKind &&
+            singleChild.isContraName === raw.isContraName &&
+            raw.cashContext === singleChild.cashContext &&
+            raw.perfContext === singleChild.perfContext &&
+            ((hasIndentedChildren && singleChild.indentScore > raw.indentScore) ||
+              (singleChild.indentScore >= raw.indentScore &&
+                (normalizeAliasKey(raw.cleanedName) === normalizeAliasKey(singleChild.cleanedName) ||
+                  scoreStringSimilarity(raw.cleanedName, singleChild.cleanedName) >= 92)))
+        );
+
+        if (
+          rollup.isRollup &&
+          rollup.childCount >= 2 &&
+          (raw.hasSumFormula ||
+            sheetUsesAccountCodes ||
+            raw.fuzzyHierarchyScore >= 72 ||
+            hasIndentedChildren)
+        ) {
+          isSummaryRow = true;
+          summaryKind = 'hierarchy_group';
+          summaryReason = `Higher-level rollup of ${rollup.childCount} items below`;
+        } else if (isSingleLeafWrapper) {
+          isSummaryRow = true;
+          summaryKind = 'hierarchy_group';
+          summaryReason =
+            singleChild && singleChild.indentScore > raw.indentScore
+              ? 'Group header wrapping single indented leaf account below'
+              : 'Group/wrapper row duplicating single leaf account below';
+        }
       }
     } else {
       const nextRow = rawExtracted[i + 1];
