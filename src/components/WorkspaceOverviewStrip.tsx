@@ -169,11 +169,11 @@ export const WorkspaceOverviewStrip: React.FC<WorkspaceOverviewStripProps> = ({
   return (
     <section
       aria-label="Key figures summary"
-      className="civic-card px-5 py-3.5 no-print transition-colors"
+      className="@container civic-card px-5 py-3.5 no-print transition-colors"
     >
-      <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-th-border text-sm">
-        <div className="font-bold text-th-text flex items-center gap-2 min-w-0">
-          <span className="truncate">{activeOfficeName}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-th-border text-sm">
+        <div className="font-bold text-th-text flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+          <span className="truncate max-w-full">{activeOfficeName}</span>
           <span className="text-th-muted shrink-0" aria-hidden="true">·</span>
           <span className="font-semibold text-th-muted shrink-0">FY {selectedYear}</span>
         </div>
@@ -188,16 +188,14 @@ export const WorkspaceOverviewStrip: React.FC<WorkspaceOverviewStripProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-th-border">
-        {metrics.map((m, idx) => (
+      <div className="grid grid-cols-1 @md:grid-cols-2 @4xl:grid-cols-4 gap-3">
+        {metrics.map((m) => (
           <div
             key={m.label}
-            className={`py-2 sm:py-0 ${
-              idx === 0 ? 'sm:pr-5' : idx === metrics.length - 1 ? 'sm:pl-5' : 'sm:px-5'
-            }`}
+            className="px-3.5 py-2.5 rounded-xl bg-th-subtle/50 border border-th-border/70 min-w-0"
           >
-            <div className="text-xs font-semibold text-th-muted">{m.label}</div>
-            <div className="mt-0.5 text-lg sm:text-xl font-bold font-mono tabular-nums text-th-text flex items-center gap-2">
+            <div className="text-xs font-semibold text-th-muted truncate">{m.label}</div>
+            <div className="mt-0.5 text-lg sm:text-xl font-bold font-mono tabular-nums text-th-text flex items-center gap-2 min-w-0">
               {m.status === 'ok' && (
                 <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
               )}

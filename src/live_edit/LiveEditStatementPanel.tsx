@@ -56,18 +56,19 @@ interface LiveEditStatementPanelProps {
   onClose: () => void;
 }
 
-const STORAGE_KEY_SIDE_WIDTH = 'deped_ro6_live_edit_side_width_v1';
-const STORAGE_KEY_STACKED_HEIGHT = 'deped_ro6_live_edit_stacked_height_v1';
+const STORAGE_KEY_SIDE_WIDTH = 'deped_ro6_live_edit_side_width_v2';
+const STORAGE_KEY_DOCKED_HEIGHT = 'deped_ro6_live_edit_docked_height_v2';
 const STORAGE_KEY_FLOATING_RECT = 'deped_ro6_live_edit_floating_rect_v1';
-const STORAGE_KEY_FONT_SIZE = 'deped_ro6_live_edit_font_size_v1';
+const STORAGE_KEY_FONT_SIZE = 'deped_ro6_live_edit_font_size_v2';
 
-const DEFAULT_SIDE_WIDTH = 460;
-const MIN_SIDE_WIDTH = 300;
-const MAX_SIDE_WIDTH = 920;
+const DEFAULT_SIDE_WIDTH = 520;
+const MIN_SIDE_WIDTH = 320;
+const MIN_DATA_ENTRY_WIDTH = 480;
+const PREFERRED_DATA_ENTRY_MAX_WIDTH = 860;
 
-const DEFAULT_STACKED_HEIGHT = 460;
-const MIN_STACKED_HEIGHT = 240;
-const MAX_STACKED_HEIGHT = 900;
+const DEFAULT_DOCKED_HEIGHT = 360;
+const MIN_DOCKED_HEIGHT = 220;
+const MAX_DOCKED_HEIGHT = 960;
 
 interface FloatingRect {
   x: number;
@@ -126,7 +127,7 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
   modifiedItemIds,
   hideZeroRows,
   isCondensed,
-  fontSizePx = 11,
+  fontSizePx = 13,
 }) => {
   const priorYear = getComparativeYear(selectedYear);
 
@@ -244,20 +245,22 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
           return (
             <tr
               key={`${subKey}-${groupName}`}
-              className={hasModifiedInGroup ? 'bg-amber-100/90 font-semibold' : ''}
+              className={`border-b border-slate-100 transition-colors ${
+                hasModifiedInGroup ? 'bg-amber-50 font-semibold' : 'hover:bg-slate-50/80'
+              }`}
             >
-              <td className="py-0.5 pl-4 pr-2">
+              <td className="py-1 pl-3 pr-2 text-slate-900">
                 {groupName}
                 {hasModifiedInGroup && (
-                  <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                  <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-200 font-sans text-[9px] font-bold uppercase tracking-wide text-amber-950">
                     Live
                   </span>
                 )}
               </td>
-              <td className="py-0.5 px-2 text-right tabular-nums">
+              <td className="py-1 px-2 text-right font-mono tabular-nums text-slate-950">
                 {formatFSNum(sumItemsNet(grpItems, reportCurrent))}
               </td>
-              <td className="py-0.5 px-2 text-right tabular-nums">
+              <td className="py-1 px-2 text-right font-mono tabular-nums text-slate-700">
                 {formatFSNum(sumItemsNet(grpItems, reportPrior))}
               </td>
             </tr>
@@ -269,8 +272,8 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
         return (
           <React.Fragment key={`${subKey}-${groupName}`}>
             {subKey !== 'Net Assets/Equity' && (
-              <tr>
-                <td colSpan={3} className="pt-1.5 pb-0.5 pl-3 font-bold">
+              <tr className="bg-slate-50/80">
+                <td colSpan={3} className="pt-2 pb-1 pl-3 font-bold text-slate-900">
                   {groupName}
                 </td>
               </tr>
@@ -279,7 +282,7 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
               <React.Fragment key={`${subKey}-${groupName}-${sgName}`}>
                 {sgName !== '__NONE__' && sgName !== groupName && subKey !== 'Net Assets/Equity' && (
                   <tr>
-                    <td colSpan={3} className="pt-1 pb-0.5 pl-5 font-semibold text-slate-700">
+                    <td colSpan={3} className="pt-1.5 pb-0.5 pl-5 font-semibold text-slate-700">
                       {sgName}
                     </td>
                   </tr>
@@ -291,17 +294,26 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
                   const dispCurr = item.isContra && rawCurr > 0 ? -rawCurr : rawCurr;
                   const dispPrior = item.isContra && rawPrior > 0 ? -rawPrior : rawPrior;
                   return (
-                    <tr key={item.id} className={isMod ? 'bg-amber-100/90 font-semibold' : ''}>
-                      <td className="py-0.5 pl-7 pr-2">
+                    <tr
+                      key={item.id}
+                      className={`border-b border-slate-100 transition-colors ${
+                        isMod ? 'bg-amber-50 font-semibold' : 'hover:bg-slate-50/80'
+                      }`}
+                    >
+                      <td className="py-1 pl-7 pr-2 text-slate-900">
                         {item.name}
                         {isMod && (
-                          <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                          <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-200 font-sans text-[9px] font-bold uppercase tracking-wide text-amber-950">
                             Live
                           </span>
                         )}
                       </td>
-                      <td className="py-0.5 px-2 text-right tabular-nums">{formatFSNum(dispCurr)}</td>
-                      <td className="py-0.5 px-2 text-right tabular-nums">{formatFSNum(dispPrior)}</td>
+                      <td className="py-1 px-2 text-right font-mono tabular-nums text-slate-950">
+                        {formatFSNum(dispCurr)}
+                      </td>
+                      <td className="py-1 px-2 text-right font-mono tabular-nums text-slate-700">
+                        {formatFSNum(dispPrior)}
+                      </td>
                     </tr>
                   );
                 })}
@@ -309,11 +321,11 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
             ))}
             {!isCondensed && subKey !== 'Net Assets/Equity' && visItems.length > 0 && (
               <tr>
-                <td className="pt-0.5 pb-1 pl-3 font-bold">Total {groupName}</td>
-                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                <td className="pt-1 pb-1.5 pl-3 font-bold text-slate-900">Total {groupName}</td>
+                <td className="pt-1 pb-1.5 px-2 text-right font-bold font-mono tabular-nums text-slate-950 border-t border-slate-800">
                   {formatFSNum(sumItemsNet(grpItems, reportCurrent))}
                 </td>
-                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                <td className="pt-1 pb-1.5 px-2 text-right font-bold font-mono tabular-nums text-slate-800 border-t border-slate-800">
                   {formatFSNum(sumItemsNet(grpItems, reportPrior))}
                 </td>
               </tr>
@@ -329,18 +341,20 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
       priorVal: number,
       doubleBottom = false
     ) => (
-      <tr>
-        <td className={`pt-1 pb-2 pl-2 font-bold ${doubleBottom ? 'uppercase' : ''}`}>{label}</td>
+      <tr className={doubleBottom ? 'bg-slate-100/80' : ''}>
+        <td className={`pt-1.5 pb-2 pl-2 font-bold text-slate-950 ${doubleBottom ? 'uppercase' : ''}`}>
+          {label}
+        </td>
         <td
-          className={`pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black ${
-            doubleBottom ? 'border-b-4 border-double' : ''
+          className={`pt-1.5 pb-2 px-2 text-right font-bold font-mono tabular-nums text-slate-950 border-t border-slate-900 ${
+            doubleBottom ? 'border-b-4 border-double border-slate-900' : ''
           }`}
         >
           {formatFSNum(currVal)}
         </td>
         <td
-          className={`pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black ${
-            doubleBottom ? 'border-b-4 border-double' : ''
+          className={`pt-1.5 pb-2 px-2 text-right font-bold font-mono tabular-nums text-slate-800 border-t border-slate-900 ${
+            doubleBottom ? 'border-b-4 border-double border-slate-900' : ''
           }`}
         >
           {formatFSNum(priorVal)}
@@ -350,13 +364,13 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
 
     return (
       <table className="w-full text-left border-collapse">
-        <thead>
-          <tr>
-            <th className="py-1 pr-2 font-bold uppercase w-[56%]">Account Title</th>
-            <th className="py-1 px-2 text-right font-bold border-b border-black w-[22%]">
+        <thead className="sticky top-0 z-10 bg-white">
+          <tr className="border-b-2 border-slate-900 bg-slate-50">
+            <th className="py-1.5 pl-2 pr-2 font-bold uppercase text-slate-900 w-[54%]">Account Title</th>
+            <th className="py-1.5 px-2 text-right font-bold text-slate-950 w-[23%]">
               {selectedYear}
             </th>
-            <th className="py-1 px-2 text-right font-bold border-b border-black w-[22%]">
+            <th className="py-1.5 px-2 text-right font-bold text-slate-700 w-[23%]">
               {priorYear}
             </th>
           </tr>
@@ -548,12 +562,12 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
     return (
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr>
-            <th className="py-1 pr-2 font-bold uppercase w-[56%]">Account Title</th>
-            <th className="py-1 px-2 text-right font-bold border-b border-black w-[22%]">
+          <tr className="border-b-2 border-slate-900 bg-slate-50">
+            <th className="py-1.5 pl-2 pr-2 font-bold uppercase text-slate-900 w-[54%]">Account Title</th>
+            <th className="py-1.5 px-2 text-right font-bold text-slate-950 w-[23%]">
               {selectedYear}
             </th>
-            <th className="py-1 px-2 text-right font-bold border-b border-black w-[22%]">
+            <th className="py-1.5 px-2 text-right font-bold text-slate-700 w-[23%]">
               {priorYear}
             </th>
           </tr>
@@ -689,12 +703,12 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
     return (
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr>
-            <th className="py-1 pr-2 font-bold uppercase w-[56%]">Cash Flow Activity</th>
-            <th className="py-1 px-2 text-right font-bold border-b border-black w-[22%]">
+          <tr className="border-b-2 border-slate-900 bg-slate-50">
+            <th className="py-1.5 pl-2 pr-2 font-bold uppercase text-slate-900 w-[54%]">Cash Flow Activity</th>
+            <th className="py-1.5 px-2 text-right font-bold text-slate-950 w-[23%]">
               {selectedYear}
             </th>
-            <th className="py-1 px-2 text-right font-bold border-b border-black w-[22%]">
+            <th className="py-1.5 px-2 text-right font-bold text-slate-700 w-[23%]">
               {priorYear}
             </th>
           </tr>
@@ -872,12 +886,12 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
     return (
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr>
-            <th className="py-1 pr-2 font-bold uppercase w-[56%]">Particulars</th>
-            <th className="py-1 px-2 text-right font-bold border-b border-black w-[22%]">
+          <tr className="border-b-2 border-slate-900 bg-slate-50">
+            <th className="py-1.5 pl-2 pr-2 font-bold uppercase text-slate-900 w-[54%]">Particulars</th>
+            <th className="py-1.5 px-2 text-right font-bold text-slate-950 w-[23%]">
               {selectedYear}
             </th>
-            <th className="py-1 px-2 text-right font-bold border-b border-black w-[22%]">
+            <th className="py-1.5 px-2 text-right font-bold text-slate-700 w-[23%]">
               {priorYear}
             </th>
           </tr>
@@ -941,18 +955,18 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
         </div>
       )}
 
-      <div className="p-3 bg-th-canvas/50 overflow-y-auto flex-1">
+      <div className="p-2.5 sm:p-3.5 bg-th-subtle/40 overflow-y-auto flex-1 min-h-0">
         <div
-          className="bg-white text-black p-4 sm:p-5 rounded-xl border border-slate-300 shadow-2xs font-['Times_New_Roman',Times,serif] leading-snug"
+          className="bg-white text-slate-950 p-4 sm:p-5 rounded-xl border border-slate-300 shadow-xs font-['Public_Sans',sans-serif] leading-relaxed min-h-full"
           style={{ fontSize: `${fontSizePx}px` }}
         >
-          <div className="text-center mb-4 font-bold">
-            <div>Department of Education</div>
-            <div>Regional Office No. VI</div>
-            <div>{divisionName}</div>
-            <div>{statementTitle}</div>
-            <div>All Funds</div>
-            <div>{dateLine}</div>
+          <div className="text-center mb-4 pb-3 border-b border-slate-200 space-y-0.5">
+            <div className="text-[0.95em] font-semibold text-slate-700">Department of Education · Regional Office No. VI</div>
+            <div className="text-[1.05em] font-extrabold text-slate-950">{divisionName}</div>
+            <div className="text-[1em] font-bold text-slate-900">{statementTitle}</div>
+            <div className="text-[0.9em] font-semibold text-slate-600">
+              All Funds · {dateLine}
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -987,35 +1001,45 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
   const [fontSizePx, setFontSizePx] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(STORAGE_KEY_FONT_SIZE));
-      if (Number.isFinite(saved)) return clamp(saved, 9, 15);
+      if (Number.isFinite(saved) && saved >= 10) return clamp(saved, 10, 18);
     } catch {
       // ignore
     }
-    return 11;
+    return 13;
   });
 
   const [isDesktopXl, setIsDesktopXl] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
   );
 
+  const [hasManualSideWidth, setHasManualSideWidth] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY_SIDE_WIDTH) !== null;
+    } catch {
+      return false;
+    }
+  });
+
   const [sideWidth, setSideWidth] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(STORAGE_KEY_SIDE_WIDTH));
-      if (Number.isFinite(saved)) return clamp(saved, MIN_SIDE_WIDTH, MAX_SIDE_WIDTH);
+      if (Number.isFinite(saved) && saved >= MIN_SIDE_WIDTH) return saved;
     } catch {
       // ignore
     }
     return DEFAULT_SIDE_WIDTH;
   });
 
-  const [stackedHeight, setStackedHeight] = useState<number>(() => {
+  const [dockedHeight, setDockedHeight] = useState<number>(() => {
     try {
-      const saved = Number(localStorage.getItem(STORAGE_KEY_STACKED_HEIGHT));
-      if (Number.isFinite(saved)) return clamp(saved, MIN_STACKED_HEIGHT, MAX_STACKED_HEIGHT);
+      const saved = Number(localStorage.getItem(STORAGE_KEY_DOCKED_HEIGHT));
+      if (Number.isFinite(saved) && saved >= MIN_DOCKED_HEIGHT) {
+        return clamp(saved, MIN_DOCKED_HEIGHT, MAX_DOCKED_HEIGHT);
+      }
     } catch {
       // ignore
     }
-    return DEFAULT_STACKED_HEIGHT;
+    return DEFAULT_DOCKED_HEIGHT;
   });
 
   const [floatingRect, setFloatingRect] = useState<FloatingRect>(() => {
@@ -1041,6 +1065,8 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
 
   const [activeInteractionLabel, setActiveInteractionLabel] = useState<string | null>(null);
   const preMaximizeRectRef = useRef<FloatingRect | null>(null);
+  const dockedAsideRef = useRef<HTMLElement | null>(null);
+  const prevParentWidthRef = useRef<number | null>(null);
 
   useEffect(() => {
     const handleResize = () => {
@@ -1051,21 +1077,78 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Automatically expand Live Statement Preview width into extra side whitespace when the screen widens
   useEffect(() => {
+    if (windowMode !== 'docked' || !isDesktopXl) {
+      prevParentWidthRef.current = null;
+      return;
+    }
+    const parentEl = dockedAsideRef.current?.parentElement;
+    if (!parentEl || typeof ResizeObserver === 'undefined') return;
+
+    const updateForParentWidth = (parentW: number) => {
+      if (parentW <= 0) return;
+      const maxAllowed = Math.max(MIN_SIDE_WIDTH, parentW - MIN_DATA_ENTRY_WIDTH - 20);
+      const prevW = prevParentWidthRef.current;
+
+      if (prevW === null) {
+        prevParentWidthRef.current = parentW;
+        if (!hasManualSideWidth) {
+          const fillWidth = Math.max(
+            DEFAULT_SIDE_WIDTH,
+            parentW - PREFERRED_DATA_ENTRY_MAX_WIDTH - 20
+          );
+          setSideWidth(clamp(Math.round(fillWidth), MIN_SIDE_WIDTH, maxAllowed));
+        } else {
+          setSideWidth((prev) => clamp(prev, MIN_SIDE_WIDTH, maxAllowed));
+        }
+        return;
+      }
+
+      const delta = parentW - prevW;
+      prevParentWidthRef.current = parentW;
+      if (Math.abs(delta) < 2) return;
+
+      setSideWidth((prev) => {
+        if (delta > 0) {
+          const remainingForEntry = parentW - prev - 20;
+          if (remainingForEntry > PREFERRED_DATA_ENTRY_MAX_WIDTH) {
+            const extraWhitespace = remainingForEntry - PREFERRED_DATA_ENTRY_MAX_WIDTH;
+            return clamp(Math.round(prev + extraWhitespace), MIN_SIDE_WIDTH, maxAllowed);
+          }
+          return clamp(prev, MIN_SIDE_WIDTH, maxAllowed);
+        }
+        return clamp(prev, MIN_SIDE_WIDTH, maxAllowed);
+      });
+    };
+
+    updateForParentWidth(parentEl.clientWidth);
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        updateForParentWidth(entry.contentRect.width);
+      }
+    });
+    observer.observe(parentEl);
+    return () => observer.disconnect();
+  }, [windowMode, isDesktopXl, hasManualSideWidth]);
+
+  useEffect(() => {
+    if (!hasManualSideWidth) return;
     try {
       localStorage.setItem(STORAGE_KEY_SIDE_WIDTH, String(sideWidth));
     } catch {
       // ignore
     }
-  }, [sideWidth]);
+  }, [sideWidth, hasManualSideWidth]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY_STACKED_HEIGHT, String(stackedHeight));
+      localStorage.setItem(STORAGE_KEY_DOCKED_HEIGHT, String(dockedHeight));
     } catch {
       // ignore
     }
-  }, [stackedHeight]);
+  }, [dockedHeight]);
 
   useEffect(() => {
     try {
@@ -1088,12 +1171,45 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     selectedStatement === 'performance' ||
     selectedStatement === 'cash_flows';
 
+  const getMaxDockedWidth = () => {
+    const parentW = dockedAsideRef.current?.parentElement?.clientWidth;
+    if (parentW && parentW > 0) {
+      return Math.max(MIN_SIDE_WIDTH, parentW - MIN_DATA_ENTRY_WIDTH - 20);
+    }
+    return Math.max(MIN_SIDE_WIDTH, window.innerWidth - 520);
+  };
+
+  const getMaxDockedHeight = () => {
+    if (isDesktopXl) {
+      return Math.max(MIN_DOCKED_HEIGHT, Math.min(MAX_DOCKED_HEIGHT, window.innerHeight - 108));
+    }
+    return MAX_DOCKED_HEIGHT;
+  };
+
+  const resetDockedWidth = () => {
+    setHasManualSideWidth(false);
+    try {
+      localStorage.removeItem(STORAGE_KEY_SIDE_WIDTH);
+    } catch {
+      // ignore
+    }
+    const parentW = dockedAsideRef.current?.parentElement?.clientWidth;
+    if (parentW && parentW > 0) {
+      const maxAllowed = Math.max(MIN_SIDE_WIDTH, parentW - MIN_DATA_ENTRY_WIDTH - 20);
+      const fillWidth = Math.max(DEFAULT_SIDE_WIDTH, parentW - PREFERRED_DATA_ENTRY_MAX_WIDTH - 20);
+      setSideWidth(clamp(Math.round(fillWidth), MIN_SIDE_WIDTH, maxAllowed));
+    } else {
+      setSideWidth(DEFAULT_SIDE_WIDTH);
+    }
+  };
+
   // Docked horizontal drag resize (desktop xl+)
   const startSideWidthResize = (e: React.PointerEvent) => {
     e.preventDefault();
     const startX = e.clientX;
     const startWidth = sideWidth;
-    const maxAllowed = Math.max(MIN_SIDE_WIDTH, Math.min(MAX_SIDE_WIDTH, window.innerWidth - 360));
+    const maxAllowed = getMaxDockedWidth();
+    setHasManualSideWidth(true);
     setActiveInteractionLabel(`${startWidth}px`);
 
     const onMove = (moveEvt: PointerEvent) => {
@@ -1115,18 +1231,54 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     window.addEventListener('pointercancel', onUp);
   };
 
-  // Docked vertical drag resize (stacked mobile/tablet)
-  const startStackedHeightResize = (e: React.PointerEvent) => {
+  // Docked vertical drag resize (both desktop xl+ and stacked < xl)
+  const startDockedHeightResize = (e: React.PointerEvent) => {
     e.preventDefault();
     const startY = e.clientY;
-    const startHeight = stackedHeight;
+    const startHeight = dockedHeight;
+    const maxH = getMaxDockedHeight();
     setActiveInteractionLabel(`${startHeight}px`);
 
     const onMove = (moveEvt: PointerEvent) => {
       const delta = moveEvt.clientY - startY;
-      const next = clamp(Math.round(startHeight + delta), MIN_STACKED_HEIGHT, MAX_STACKED_HEIGHT);
-      setStackedHeight(next);
+      const next = clamp(Math.round(startHeight + delta), MIN_DOCKED_HEIGHT, maxH);
+      setDockedHeight(next);
       setActiveInteractionLabel(`${next}px`);
+    };
+
+    const onUp = () => {
+      setActiveInteractionLabel(null);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  // Docked bottom-left corner resize (width + height together on desktop xl+)
+  const startDockedCornerResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startWidth = sideWidth;
+    const startHeight = dockedHeight;
+    const maxW = getMaxDockedWidth();
+    const maxH = getMaxDockedHeight();
+    setHasManualSideWidth(true);
+    setActiveInteractionLabel(`${startWidth} × ${startHeight}`);
+
+    const onMove = (moveEvt: PointerEvent) => {
+      const dx = startX - moveEvt.clientX;
+      const dy = moveEvt.clientY - startY;
+      const nextW = clamp(Math.round(startWidth + dx), MIN_SIDE_WIDTH, maxW);
+      const nextH = clamp(Math.round(startHeight + dy), MIN_DOCKED_HEIGHT, maxH);
+      setSideWidth(nextW);
+      setDockedHeight(nextH);
+      setActiveInteractionLabel(`${nextW} × ${nextH}`);
     };
 
     const onUp = () => {
@@ -1267,8 +1419,8 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
         <div className="inline-flex items-center border border-th-border-strong rounded-lg bg-th-subtle overflow-hidden">
           <button
             type="button"
-            onClick={() => setFontSizePx((s) => clamp(s - 1, 9, 15))}
-            disabled={fontSizePx <= 9}
+            onClick={() => setFontSizePx((s) => clamp(s - 1, 10, 18))}
+            disabled={fontSizePx <= 10}
             className="px-2 py-1 text-xs font-bold text-th-text hover:bg-th-subtle-hover disabled:opacity-40 cursor-pointer"
             title="Decrease statement text size"
             aria-label="Decrease statement text size"
@@ -1280,8 +1432,8 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
           </span>
           <button
             type="button"
-            onClick={() => setFontSizePx((s) => clamp(s + 1, 9, 15))}
-            disabled={fontSizePx >= 15}
+            onClick={() => setFontSizePx((s) => clamp(s + 1, 10, 18))}
+            disabled={fontSizePx >= 18}
             className="px-2 py-1 text-xs font-bold text-th-text hover:bg-th-subtle-hover disabled:opacity-40 cursor-pointer"
             title="Increase statement text size"
             aria-label="Increase statement text size"
@@ -1447,26 +1599,33 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     );
   }
 
-  // Docked Side Panel Mode (resizable left edge on xl+, resizable height below xl)
+  // Docked Side Panel Mode (resizable left edge for width on xl+, bottom edge for height in all modes)
   const dockedStyle: React.CSSProperties = isDesktopXl
-    ? { width: `${sideWidth}px` }
-    : { height: `${stackedHeight}px` };
+    ? {
+        width: `${sideWidth}px`,
+        height: `${dockedHeight}px`,
+        maxHeight: 'calc(100vh - 6.25rem)',
+      }
+    : {
+        height: `${dockedHeight}px`,
+      };
 
   return (
     <aside
+      ref={dockedAsideRef}
       style={dockedStyle}
-      className="relative w-full xl:shrink-0 bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-xs overflow-hidden flex flex-col xl:sticky xl:top-[calc(4.75rem+4.75rem)] xl:max-h-[calc(100vh-10.5rem)]"
+      className="relative w-full xl:shrink-0 bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-xs overflow-hidden flex flex-col xl:sticky xl:top-[5.25rem]"
     >
       {/* Left-Edge Horizontal Resize Handle (Desktop xl+) */}
       {isDesktopXl && (
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Drag to resize Live FS panel width. Double-click to reset."
+          aria-label="Drag to resize Live Statement Preview width. Double-click to reset."
           onPointerDown={startSideWidthResize}
-          onDoubleClick={() => setSideWidth(DEFAULT_SIDE_WIDTH)}
+          onDoubleClick={resetDockedWidth}
           title="Drag left edge to resize width (double-click to reset)"
-          className="group absolute top-0 bottom-0 left-0 w-3 -ml-0.5 z-20 cursor-col-resize flex items-center justify-center hover:bg-th-accent/15 transition-colors"
+          className="group absolute top-0 bottom-3 left-0 w-3 -ml-0.5 z-20 cursor-col-resize flex items-center justify-center hover:bg-th-accent/15 transition-colors"
         >
           <span className="w-1 h-12 rounded-full bg-th-border-strong group-hover:bg-th-accent transition-colors flex items-center justify-center">
             <GripVertical className="w-3 h-3 text-th-muted opacity-0 group-hover:opacity-100" />
@@ -1475,7 +1634,7 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
       )}
 
       {/* Header Controls */}
-      <div className="p-3.5 pl-4 bg-th-subtle border-b border-th-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="p-3 pl-4 bg-th-subtle border-b border-th-border flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <FileSpreadsheet className="w-4 h-4 text-th-accent-text shrink-0" />
@@ -1484,7 +1643,9 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
             </h4>
             <TipsButton>
               <p>
-                Drag the {isDesktopXl ? 'left border' : 'bottom bar'} to resize this panel (double-click the handle to reset), or click <strong className="text-th-text">Float</strong> to move and resize it freely.
+                {isDesktopXl
+                  ? 'Drag the left border to resize width, the bottom bar to resize height, or the bottom-left corner to resize both (double-click a handle to reset). Click Float to move and resize freely.'
+                  : 'Drag the bottom bar to resize height (double-click to reset), or click Float to move and resize it freely.'}
               </p>
             </TipsButton>
             {pendingCount > 0 && (
@@ -1533,18 +1694,27 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
         fontSizePx={fontSizePx}
       />
 
-      {/* Bottom Height Resize Handle (Stacked mode < xl) */}
-      {!isDesktopXl && (
+      {/* Bottom Height Resize Handle (All modes: Desktop xl+ & Stacked < xl) */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Drag to resize Live Statement Preview height. Double-click to reset."
+        onPointerDown={startDockedHeightResize}
+        onDoubleClick={() => setDockedHeight(DEFAULT_DOCKED_HEIGHT)}
+        title="Drag bottom handle to resize height (double-click to reset)"
+        className="h-3.5 bg-th-subtle border-t border-th-border cursor-row-resize flex items-center justify-center hover:bg-th-accent/15 transition-colors shrink-0 select-none"
+      >
+        <GripHorizontal className="w-4 h-4 text-th-muted" />
+      </div>
+
+      {/* Bottom-Left Corner Resize Handle (Width + Height simultaneously on Desktop xl+) */}
+      {isDesktopXl && (
         <div
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label="Drag to resize Live FS panel height. Double-click to reset."
-          onPointerDown={startStackedHeightResize}
-          onDoubleClick={() => setStackedHeight(DEFAULT_STACKED_HEIGHT)}
-          title="Drag bottom handle to resize height (double-click to reset)"
-          className="h-3.5 bg-th-subtle border-t border-th-border cursor-row-resize flex items-center justify-center hover:bg-th-accent/15 transition-colors shrink-0"
+          onPointerDown={startDockedCornerResize}
+          className="absolute bottom-0 left-0 w-4 h-4 z-30 cursor-nesw-resize flex items-end justify-start p-0.5 text-th-muted hover:text-th-accent"
+          title="Drag corner to resize width and height"
         >
-          <GripHorizontal className="w-4 h-4 text-th-muted" />
+          <span className="w-2.5 h-2.5 border-l-2 border-b-2 border-current rounded-bl-xs" />
         </div>
       )}
     </aside>

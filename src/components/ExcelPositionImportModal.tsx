@@ -154,6 +154,16 @@ function getEncodableItemsForStatement(
   return targetStmt === fallbackStmt ? fallbackEncodableItems : [];
 }
 
+function scoreDetectedYearColumn(yc: SheetInspectionResult['detectedYearColumns'][number]): number {
+  let score = 0;
+  if (!yc.isHidden) score += 1000;
+  const combinedHeader = `${yc.groupLabel || ''} ${yc.headerText || ''}`;
+  if (/\b(?:total|all\s+funds|consolidated|grand)\b/i.test(combinedHeader)) {
+    score += 200;
+  }
+  return score;
+}
+
 function buildInitialSheetParams(
   result: SheetInspectionResult,
   selectedYear: string
@@ -163,20 +173,43 @@ function buildInitialSheetParams(
   openColSettings: boolean;
 } {
   if (result.detectedYearColumns.length > 0) {
-    const seenYears = new Set<string>();
-    const targets: YearImportColumnTarget[] = result.detectedYearColumns.map((yc, idx) => {
+    const bestColByYear = new Map<string, number>();
+    const hasVisibleByYear = new Map<string, boolean>();
+    const resolvedItems = result.detectedYearColumns.map((yc) => {
       const targetYear = resolveTargetFiscalYear(yc.year, selectedYear);
-      const isFirstForYear = !seenYears.has(targetYear);
-      seenYears.add(targetYear);
-      return {
-        id: `col-${yc.colIndex}-${idx}`,
-        colIndex: yc.colIndex,
-        colLetter: yc.colLetter,
-        targetYear,
-        headerText: yc.groupLabel ? `${yc.groupLabel} · ${yc.headerText}` : yc.headerText,
-        enabled: isFirstForYear,
-      };
+      if (!yc.isHidden) {
+        hasVisibleByYear.set(targetYear, true);
+      }
+      return { yc, targetYear, priority: scoreDetectedYearColumn(yc) };
     });
+
+    resolvedItems.forEach(({ yc, targetYear, priority }) => {
+      const prevCol = bestColByYear.get(targetYear);
+      if (prevCol === undefined) {
+        bestColByYear.set(targetYear, yc.colIndex);
+        return;
+      }
+      const prevItem = resolvedItems.find(
+        (item) => item.targetYear === targetYear && item.yc.colIndex === prevCol
+      );
+      if (!prevItem || priority > prevItem.priority) {
+        bestColByYear.set(targetYear, yc.colIndex);
+      }
+    });
+
+    const filteredItems = resolvedItems.filter(
+      ({ yc, targetYear }) => !yc.isHidden || !hasVisibleByYear.get(targetYear)
+    );
+    const itemsToBuild = filteredItems.length > 0 ? filteredItems : resolvedItems;
+
+    const targets: YearImportColumnTarget[] = itemsToBuild.map(({ yc, targetYear }, idx) => ({
+      id: `col-${yc.colIndex}-${idx}`,
+      colIndex: yc.colIndex,
+      colLetter: yc.colLetter,
+      targetYear,
+      headerText: yc.groupLabel ? `${yc.groupLabel} · ${yc.headerText}` : yc.headerText,
+      enabled: bestColByYear.get(targetYear) === yc.colIndex,
+    }));
     return {
       yearTargets: targets,
       startRow1Based: result.headerRowIndex + 2,
@@ -184,6 +217,8 @@ function buildInitialSheetParams(
     };
   }
   const fallbackNumCol =
+    result.candidateColumns.find((c) => !c.isHidden && c.colIndex >= 1 && c.hasNumbers) ||
+    result.candidateColumns.find((c) => !c.isHidden && c.colIndex >= 1) ||
     result.candidateColumns.find((c) => c.colIndex >= 1 && c.hasNumbers) ||
     result.candidateColumns[1] ||
     result.candidateColumns[0];
@@ -2636,8 +2671,10 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   const handleAddExtraColumnTarget = () => {
     if (!inspection) return;
     const usedCols = new Set(yearTargets.map((t) => t.colIndex));
-    const nextCol = inspection.candidateColumns.find((c) => c.colIndex >= 1 && !usedCols.has(c.colIndex) && c.hasNumbers)
-      || inspection.candidateColumns.find((c) => !usedCols.has(c.colIndex));
+    const nextCol =
+      inspection.candidateColumns.find((c) => !c.isHidden && c.colIndex >= 1 && !usedCols.has(c.colIndex) && c.hasNumbers) ||
+      inspection.candidateColumns.find((c) => c.colIndex >= 1 && !usedCols.has(c.colIndex) && c.hasNumbers) ||
+      inspection.candidateColumns.find((c) => !usedCols.has(c.colIndex));
     if (!nextCol) return;
 
     const usedYears = new Set(yearTargets.map((t) => t.targetYear));
@@ -4675,6 +4712,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                         <option key={col.colIndex} value={col.colIndex}>
                           Column {col.colLetter}
                           {col.headerSample ? ` (${col.headerSample})` : ''}
+                          {col.isHidden ? ' [Hidden]' : ''}
                         </option>
                       ))}
                     </select>
@@ -4725,6 +4763,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                             <option key={col.colIndex} value={col.colIndex}>
                               Col {col.colLetter}
                               {col.headerSample ? ` (${col.headerSample})` : ''}
+                              {col.isHidden ? ' [Hidden]' : ''}
                             </option>
                           ))}
                         </select>

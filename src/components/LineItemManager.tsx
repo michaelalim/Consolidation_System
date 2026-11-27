@@ -466,8 +466,8 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
         onSelectStatement={handleSelectStatement}
       />
       <div className="@container w-full space-y-6">
-      <div className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-4">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex-[1_1_17rem] min-w-[min(100%,17rem)]">
           <h2 className="text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
             <span>Line Items Master Catalog</span>
             <TipsButton>
@@ -479,7 +479,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
         </div>
         <button
           onClick={() => setIsResetConfirmOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-th-text bg-th-surface border border-th-border-strong rounded-lg shadow-2xs hover:bg-th-subtle transition-colors self-start shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-th-text bg-th-surface border border-th-border-strong rounded-lg shadow-2xs hover:bg-th-subtle transition-colors shrink-0 cursor-pointer"
         >
           <RotateCcw className="w-4 h-4 text-th-muted shrink-0" />
           <span>Reset to Benchmark Line Items</span>

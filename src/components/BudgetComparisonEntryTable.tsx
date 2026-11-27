@@ -692,8 +692,8 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
         className="bg-th-surface border-2 border-th-border rounded-2xl p-4 sm:p-6 shadow-xs transition-colors space-y-5"
       >
         {/* Header & Primary Controls */}
-        <div className="flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-4 pb-4 border-b border-th-border">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4 border-b border-th-border">
+          <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)]">
             <div className="flex items-center gap-2.5 flex-wrap">
               <Table2 className="w-5 h-5 text-th-muted shrink-0" />
               <h3 className="text-lg sm:text-xl font-bold text-th-text">
@@ -990,8 +990,8 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
         <div className="space-y-4">
           {/* Draft Preview Controls Banner (No-Print) */}
           <div className="no-print bg-th-surface border-2 border-th-border-strong rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
-            <div className="flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-4">
-              <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)] flex items-start sm:items-center gap-3">
                 <div className="p-2.5 rounded-xl bg-th-primary text-th-primary-fg border border-th-border-strong shrink-0">
                   <FileText className="w-5 h-5" />
                 </div>

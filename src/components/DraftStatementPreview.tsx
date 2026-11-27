@@ -698,22 +698,22 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     <div className="space-y-3.5">
       {/* Draft Preview Controls Banner */}
       <div className="bg-th-subtle border border-th-border-strong rounded-xl p-3.5 sm:px-4 space-y-2.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-[1_1_16rem] min-w-[min(100%,16rem)] flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-th-primary text-th-primary-fg border border-th-border-strong shrink-0">
               <FileText className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm sm:text-base font-bold text-th-text truncate">
+              <div className="text-sm sm:text-base font-bold text-th-text leading-snug">
                 {statementDisplayName}
               </div>
-              <p className="text-xs text-th-muted truncate">
+              <p className="text-xs text-th-muted leading-snug">
                 Unsaved preview from uploaded Excel — non-tallying lines are highlighted below.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[180px] flex-1 sm:flex-initial">
               <Search className="w-4 h-4 text-th-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input

@@ -1,0 +1,104 @@
+# DepEd Region VI Financial Statement System
+
+A client-side web application for encoding, importing, auditing, consolidating, exporting, and printing Philippine public sector (COA GAM) financial statements for **DepEd Regional Office No. VI** and its **Schools Division Offices (SDOs)** across fiscal years **2024–2099**.
+
+---
+
+## Supported Financial Statements
+
+1. **Statement of Financial Position** (`Detailed` & `Condensed FS`)
+2. **Statement of Financial Performance** (`Detailed` & `Condensed FS`)
+3. **Statement of Cash Flows** (`Detailed` & `Condensed FS`)
+4. **Statement of Changes in Net Assets/Equity**
+5. **Statement of Comparison of Budget and Actual Amounts** (`BudgetComparisonEntryTable`, multi-column allotment/appropriation/actual/difference breakdown)
+
+---
+
+## Core Capabilities
+
+- **Data Entry & Division Accounting (`DataEntryForm`, `BudgetComparisonEntryTable`)**
+  - Encodes balances per office and fiscal year with contra-account deduction handling (`Accumulated Depreciation`, `Allowance for Impairment`) and staged top-entry drafting.
+  - Automatic comparative chaining:
+    - **Cash Flows**: `Cash and Cash Equivalents, January 1` pulls from prior period's `December 31` (editable for FY 2024 baseline), and `December 31` auto-computes from `January 1 + Increase/(Decrease) in Cash + FX Effects`.
+    - **Net Assets/Equity**: Beginning balance chains from prior year ending equity (`Balance at End of Period`).
+  - Explicit placement selector for dual-section items (`Other Gains` and `Miscellaneous Income`, defaulting to `Other Non-Operating Income` with an option for `Revenue`).
+  - **Live Edit Statement Panel (`src/live_edit/`)**: Real-time docked or floating preview of the active statement synced with staged Data Entry edits before saving (closed by default; resizable width, height, and corner handles with a compact 360px default height, sticky column headers, crisp typography, and automatic side-whitespace expansion on wide screens).
+
+- **Smart Excel / XLSX Import (`ExcelPositionImportModal`, `excelImportPosition`)**
+  - Auto-detects worksheets across all 5 statement types (including Budget vs. Actual) and comparative year columns (`2024–2099`).
+  - Fuzzy & context-aware COA account matching with persistent user aliases, section/group disambiguation (including clipped multi-line PDF-to-Excel labels), and automatic exclusion of hierarchy subtotals/summary rows (`Total ...`, `Net Value`, `Cash Provided by ...`, dated `Cash and Cash Equivalents`).
+  - Dedicated **Duplicates** review workflow with an anti-wobble searchable account selector (`SearchableLineItemSelect`) that keeps rows visible during active reclassification.
+  - **Umbrella Auto-Aggregation**: Detects management recording mismatches and prevents double-counting for:
+    - `Semi-Expendable Furniture, Fixtures and Books Expenses`
+    - `Semi-Expendable Machinery and Equipment Expenses`
+    - `Other Bonuses and Allowances`
+    - `Depreciation` groups (`Buildings and Other Structures`, `Machinery and Equipment`, `Transportation Equipment`, `Furniture, Fixtures and Books`) & `Aggregated Accumulated Depreciation`
+  - Persists aggregation breakdowns with screen-only notices (`print:hidden`) across Data Entry, Draft FS, and Financial Statements without affecting printed reports.
+  - **Draft Financial Statement (`DraftStatementPreview`)**: Displays father-account subtotals and audit flag markers alongside imported values before committing to storage.
+
+- **Reporting, Export, Consolidation & Cross-Statement Audit**
+  - **Financial Statements (`DivisionalFSView`)**: Print-ready per-division comparative statements with `Detailed` / `Condensed` toggle and Excel workbook export (`ExportExcelMenu`, `statementExcelBuilder`).
+  - **Consolidated FS (`ConsolidatedFSView`)**: Aggregates all active divisions into comparative regional financial statements with single-statement or full-workbook Excel/CSV export.
+  - **Division Matrix (`ConsolidatedMatrixView`)**: Side-by-side matrix across Regional Office VI and all SDOs with Excel export (`excelExport`).
+  - **6 Cross-Statement Audit Checks (`auditChecks`, `AccountingAuditDrawer`, `AccountingBalanceCheck`)**:
+    1. `Accumulated Surplus/(Deficit)` (SFP) vs. `Balance at End of Period` (SCNAE)
+    2. `Cash and Cash Equivalents` (SFP) vs. `Cash and Cash Equivalents, December 31` (SCF)
+    3. `Total Net Assets/Equity` (SFP) vs. `Assets less Liabilities` (SFP)
+    4. `Surplus/(Deficit) for the Period` (Performance) vs. SCNAE Surplus/(Deficit)
+    5. Beginning Net Assets/Equity (SCNAE) vs. Prior Year Ending Balance
+    6. `Cash and Cash Equivalents, January 1` (SCF) vs. Prior Year Ending Cash
+  - **Options (`OptionsView`)**: Data Bank (`DataBankView`), Office/Division Management (`DivisionManager` for `Regional Office VI`, `Iloilo`, `Iloilo City`, `Passi City`, `Guimaras`, `Antique`, `Aklan`, `Capiz`, `Roxas`, plus custom offices), Custom COA Line Items (`LineItemManager`), Cross-Division/Year Data Transfer (`TransferDivisionPanel`), Clear All Saved Data reset, and Display/Theme Settings (`civic-ledger`, `midnight-magenta`, `oxford-coral`, Light/Dark/System mode, contrast accent, and text scaling).
+
+---
+
+## Tech Stack & Project Structure
+
+- **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons, Motion (`motion`), SheetJS (`xlsx`)
+- **Storage**: Browser `localStorage` & `sessionStorage` (`deped_ro6_*` versioned keys with automatic schema migrations)
+
+```text
+src/
+├── App.tsx                     # Root state, localStorage persistence & schema migrations
+├── context/ThemeContext.tsx    # Light/dark theme tokens, color palettes, text scale & layout sizing
+├── types/                      # Core financial statement & theme TypeScript types
+├── data/                       # Default divisions, COA line items (all 5 statements), & benchmark data
+├── utils/                      # Statement calculations, audit checks, Excel parser/exporter, formatters
+├── live_edit/                  # Docked/floating real-time statement preview during data entry
+└── components/                 # Data Entry, Excel Import, Draft FS, Divisional/Consolidated/Matrix views, Options
+```
+
+---
+
+## Getting Started (Node.js / npm)
+
+### Prerequisites
+- Node.js 22+ and `npm`
+
+### Setup & Scripts
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Optional environment configuration: see `.env.example` (`GEMINI_API_KEY=` if integrating server-side `@google/genai` features).
+3. Start the development server on `0.0.0.0:3000`:
+   ```bash
+   npm run dev
+   ```
+4. Type-check and build for production:
+   ```bash
+   npm run lint
+   npm run build
+   ```
+
+---
+
+## Changelog / Migration Notes
+
+- Normalized package management from Bun (`bun.lock` removed) to `npm` for Node.js 22 compatibility.
+- Verified Vite dev server configuration on `0.0.0.0:3000` (`allowedHosts: true`, HMR configurable via `DISABLE_HMR`).
+- Added `.env.example` documenting `GEMINI_API_KEY`.
+- Created and updated root `README.md` to reflect all 5 supported financial statements, Live Edit preview, 6 cross-statement audit checks, Excel export/import workflows, display themes, and npm runtime setup.
+- Updated **Live Statement Preview** (`LiveEditStatementPanel`): closed by default, added docked height and bottom-left corner resize handles with a smaller default height (`360px`), improved readability (crisper `Public Sans` + monospace tabular figures, `13px` default font, sticky column headers), and automatically expanded panel width into extra side whitespace when widening the screen.
+- Removed all pre-seeded default financial data (`benchmarkData.ts` set to `{}`), removed the legacy Iloilo 2024 auto-transfer, added a one-time purge for previously cached default balances, and updated the Options reset action to **Clear All Saved Data**.
+- Improved zoom and container-width alignment across Data Entry (`DataEntryForm`, `BudgetComparisonEntryTable`), Report Switcher (`StatementSwitcherBar`), Key Figures (`WorkspaceOverviewStrip`), Statement toolbars (`DivisionalFSView`, `ConsolidatedFSView`, `ConsolidatedMatrixView`, `DraftStatementPreview`), and Options views (`TopContextBar`, `DataBankView`, `LineItemManager`, `OptionsView`) so headers, icons, and grids wrap cleanly without vertical title crushing or uneven 2-column padding.
+- Fixed Statement of Cash Flows Excel upload (`excelImportPosition`, `ExcelPositionImportModal`): prioritized visible worksheet columns over hidden fund-cluster/helper columns during column & label detection, fixed `Cash Inflows` / `Cash Outflows` section context switching in `detectSummaryRowKind`, hardened numeric/continuation-row parsing, and preserved `Other adjustments - Inflow` / `Other adjustments - Outflow` (including when followed by custom breakdown rows).

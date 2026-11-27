@@ -372,9 +372,9 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
       <div className="@container w-full space-y-5">
       {/* Control Toolbar (No-Print) */}
       <div className="civic-card p-4 sm:p-5 space-y-3 no-print transition-colors">
-        <div className="flex flex-col @3xl:flex-row @3xl:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-            <div className="relative min-w-0 w-full sm:min-w-[200px] sm:flex-1 max-w-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 flex-[1_1_28rem] min-w-[min(100%,18rem)]">
+            <div className="relative flex-[1_1_12rem] min-w-[min(100%,11rem)] max-w-xs">
               <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -470,7 +470,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 
         {/* Compact Status & Section Jumps */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-th-border text-sm text-th-text font-bold">
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="hidden sm:flex flex-wrap items-center gap-2">
             <span className="text-th-muted">Jump:</span>
             {selectedStatement === 'position' && (
               <>

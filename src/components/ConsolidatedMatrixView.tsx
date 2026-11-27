@@ -97,11 +97,13 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
     <div className="w-full space-y-5">
       {/* Matrix Header & Controls */}
       <div className="civic-card p-5 sm:p-6 transition-colors">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-th-border">
-          <div className="min-w-0 flex-1 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4 border-b border-th-border">
+          <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)] flex flex-wrap items-center gap-3">
             <h2 className="font-display text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-              <Table className="w-5 h-5 text-th-accent-text shrink-0" />
-              <span>Compare All Offices Side by Side</span>
+              <span className="inline-flex items-center gap-2.5">
+                <Table className="w-5 h-5 text-th-accent-text shrink-0" />
+                <span>Compare All Offices Side by Side</span>
+              </span>
               <TipsButton heading="Compare Offices Table">
                 <p>
                   Side-by-side table showing amounts contributed by each Schools Division Office to the Regional Consolidated Balance Sheet for FY {selectedYear}.
@@ -111,7 +113,7 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
                 </p>
               </TipsButton>
             </h2>
-            <span className="px-2.5 py-1 rounded-lg bg-th-subtle border border-th-border text-xs font-bold text-th-muted">
+            <span className="px-2.5 py-1 rounded-lg bg-th-subtle border border-th-border text-xs font-bold text-th-muted whitespace-nowrap">
               {includedDivisions.length} offices · {filteredRows.length} accounts
             </span>
           </div>
@@ -129,8 +131,8 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
         </div>
 
         {/* Search and Filters */}
-        <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="relative flex-1 w-full">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div className="relative flex-[1_1_16rem] min-w-[min(100%,14rem)]">
             <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"

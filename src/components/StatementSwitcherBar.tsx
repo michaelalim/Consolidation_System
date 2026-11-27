@@ -16,10 +16,10 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
   return (
     <section
       aria-label="Financial Reports selector"
-      className="civic-card p-3.5 sm:p-4 no-print transition-colors"
+      className="@container civic-card p-3.5 sm:p-4 no-print transition-colors"
     >
-      <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-th-border">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-th-border">
+        <div className="flex items-center gap-2 min-w-0">
           <span className="w-7 h-7 rounded-lg bg-th-accent-soft text-th-accent-text flex items-center justify-center shrink-0">
             <FileSpreadsheet className="w-4 h-4" />
           </span>
@@ -39,7 +39,7 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
             </ul>
           </TipsButton>
         </div>
-        <span className="hidden sm:inline text-xs font-semibold text-th-muted">
+        <span className="hidden @lg:inline text-xs font-semibold text-th-muted">
           Click a report to switch
         </span>
       </div>
@@ -47,7 +47,7 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
       <div
         role="tablist"
         aria-label="Financial statements"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"
+        className="grid grid-cols-1 @sm:grid-cols-2 @2xl:grid-cols-3 @5xl:grid-cols-5 gap-2.5"
       >
         {STATEMENT_CARDS.map((stmt) => {
           const isSelected = selectedStatement === stmt.id;

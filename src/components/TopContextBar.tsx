@@ -28,6 +28,7 @@ interface TopContextBarProps {
   failedChecksCount: number;
   passedChecksCount: number;
   totalChecksCount: number;
+  isFullWidth?: boolean;
 }
 
 export const TopContextBar: React.FC<TopContextBarProps> = ({
@@ -45,6 +46,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   failedChecksCount,
   passedChecksCount,
   totalChecksCount,
+  isFullWidth = false,
 }) => {
   const { isDark, toggleDarkMode } = useTheme();
   const currentDivisionIndex = divisions.findIndex((d) => d.id === selectedDivisionId);
@@ -55,7 +57,11 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
   return (
     <header className="sticky top-0 z-30 bg-th-surface/95 backdrop-blur-sm border-b border-th-border no-print transition-colors">
-      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[68px] py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div
+        className={`${
+          isFullWidth ? 'max-w-none' : 'max-w-[1680px]'
+        } mx-auto px-4 sm:px-6 lg:px-8 min-h-[68px] py-2.5 flex flex-wrap items-center justify-between gap-3`}
+      >
         {/* Top-Left (Z-Start): Office & Fiscal Year */}
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <button
@@ -74,7 +80,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
               Office:
             </span>
             {isRegionalScope ? (
-              <span className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-nowrap">
+              <span className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
                 All Region VI Offices (Consolidated)
               </span>
             ) : (
@@ -179,7 +185,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
         </div>
 
         {/* Top-Right: Quick Brightness, Audit Checks, Data/Offices/Display Settings */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
           <button
             type="button"
             onClick={toggleDarkMode}

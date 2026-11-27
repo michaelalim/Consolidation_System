@@ -18,6 +18,7 @@ export interface DetectedYearColumn {
   year: string;
   headerText: string;
   groupLabel?: string;
+  isHidden?: boolean;
 }
 
 export interface SheetInspectionResult {
@@ -26,7 +27,13 @@ export interface SheetInspectionResult {
   totalCols: number;
   headerRowIndex: number; // 0-based; -1 if no year header row was detected
   detectedYearColumns: DetectedYearColumn[];
-  candidateColumns: { colIndex: number; colLetter: string; headerSample: string; hasNumbers: boolean }[];
+  candidateColumns: {
+    colIndex: number;
+    colLetter: string;
+    headerSample: string;
+    hasNumbers: boolean;
+    isHidden?: boolean;
+  }[];
 }
 
 export interface YearImportColumnTarget {
@@ -161,25 +168,37 @@ export function colIndexToLetter(index: number): string {
   return letter;
 }
 
-function getFormattedCellText(sheet: XLSX.WorkSheet, r: number, c: number, rawVal: unknown): string {
-  const addr = XLSX.utils.encode_cell({ r, c });
-  const cell = sheet[addr];
-  if (cell && typeof cell.w === 'string' && cell.w.trim() !== '') {
-    return cell.w.trim();
-  }
-  if (rawVal === null || rawVal === undefined) return '';
-  return String(rawVal).trim();
+function isWorksheetColHidden(sheet: XLSX.WorkSheet, colIndex: number): boolean {
+  return Boolean(sheet['!cols']?.[colIndex]?.hidden);
 }
 
-function getCellLeadingIndentSpaces(sheet: XLSX.WorkSheet, r: number, c: number, rawVal: unknown): number {
+function getFormattedCellText(sheet: XLSX.WorkSheet, r: number, c: number, rawVal: unknown): string {
   const addr = XLSX.utils.encode_cell({ r, c });
   const cell = sheet[addr];
   const rawStr =
     cell && typeof cell.w === 'string' && cell.w.trim() !== ''
       ? cell.w
+      : rawVal === null || rawVal === undefined
+      ? ''
+      : String(rawVal);
+  return rawStr
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .trim();
+}
+
+function getCellLeadingIndentSpaces(sheet: XLSX.WorkSheet, r: number, c: number, rawVal: unknown): number {
+  const addr = XLSX.utils.encode_cell({ r, c });
+  const cell = sheet[addr];
+  const rawStr = (
+    cell && typeof cell.w === 'string' && cell.w.trim() !== ''
+      ? cell.w
       : rawVal !== null && rawVal !== undefined
       ? String(rawVal)
-      : '';
+      : ''
+  )
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .replace(/\u00A0/g, ' ');
   const match = rawStr.match(/^([ \t]+)/);
   if (!match) return 0;
   let spaces = 0;
@@ -455,6 +474,7 @@ export function inspectPositionWorksheet(
           year: yr,
           headerText: fmt || yr,
           groupLabel,
+          isHidden: isWorksheetColHidden(sheet, c),
         });
       }
     }
@@ -466,6 +486,7 @@ export function inspectPositionWorksheet(
       continue;
     }
 
+    const visibleColsWithNumbers = validColsWithNumbers.filter((yc) => !yc.isHidden);
     const distinctYears = new Set(foundInRow.map((yc) => yc.year));
     const exactCompactHeaderCount = foundInRow.filter((yc) =>
       /^(?:(?:cy|fy)\s*)?20\d{2}(?:\s*\([^)]{1,24}\))?$/i.test(yc.headerText.trim())
@@ -473,6 +494,7 @@ export function inspectPositionWorksheet(
     let score = 0;
     score += distinctYears.size * 30;
     score += validColsWithNumbers.length * 40;
+    score += visibleColsWithNumbers.length * 10;
     if (exactCompactHeaderCount > 0) score += 12;
     if (distinctYears.has(preferredCurrentYear)) score += 25;
     if (distinctYears.has(preferredComparativeYear)) score += 20;
@@ -486,7 +508,7 @@ export function inspectPositionWorksheet(
     }
   }
 
-  const candidateColumns: { colIndex: number; colLetter: string; headerSample: string; hasNumbers: boolean }[] = [];
+  const candidateColumns: SheetInspectionResult['candidateColumns'] = [];
   for (let c = 0; c < totalCols; c++) {
     const headerSample =
       bestRowIdx >= 0 && Array.isArray(rows[bestRowIdx])
@@ -501,6 +523,7 @@ export function inspectPositionWorksheet(
         colLetter: colIndexToLetter(c),
         headerSample,
         hasNumbers,
+        isHidden: isWorksheetColHidden(sheet, c),
       });
     }
   }
@@ -1290,10 +1313,14 @@ const ABBREVIATION_MAP: Record<string, string> = {
 const STOP_WORDS = new Set(['and', 'or', 'of', 'the', 'for', 'in', 'to', 'from', 'on', 'at', 'by', 'with']);
 
 export function cleanAccountLabel(raw: string): string {
-  let s = raw.trim();
+  let s = raw
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .trim();
   s = s.replace(/^\d{1,3}(?:[-.]\d{2,4}){2,5}\s*[-–—:]?\s*/, '');
   s = s.replace(/^\d{6,12}\s*[-–—:]?\s*/, '');
   s = s.replace(/\s*[\(\[]?\bnote\s*#?\s*\d+[a-z]?[\)\]]?\s*$/i, '');
+  s = s.replace(/\s+\d+\/\s*$/, '').replace(/\s*[*†‡]+\s*$/, '');
   s = s.replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
   return s;
 }
@@ -2334,19 +2361,43 @@ const CASH_FLOWS_SYNONYM_GROUPS: string[][] = [
     'otheradjustmentsinflow',
     'otheradjustmentinflow',
     'otheradjustmentsinflows',
+    'otheradjustmentinflows',
     'otherinflowadjustments',
+    'otherinflowsadjustments',
     'otheroperatingadjustmentsinflow',
+    'otheradjustmentsoperatinginflow',
+    'otheradjustmentscashinflow',
+    'otheradjustmentscashinflows',
+    'othercashinflowadjustments',
+    'otheradjustmentsadd',
+    'addotheradjustmentsinflow',
+    'otheradjustmentsinflowspecify',
+    'otheradjustmentsinflowothers',
     'adjustmentsinflow',
     'adjustmentinflow',
+    'adjustmentsinflows',
+    'adjustmentsotherinflow',
   ],
   [
     'otheradjustmentsoutflow',
     'otheradjustmentoutflow',
     'otheradjustmentsoutflows',
+    'otheradjustmentoutflows',
     'otheroutflowadjustments',
+    'otheroutflowsadjustments',
     'otheroperatingadjustmentsoutflow',
+    'otheradjustmentsoperatingoutflow',
+    'otheradjustmentscashoutflow',
+    'otheradjustmentscashoutflows',
+    'othercashoutflowadjustments',
+    'otheradjustmentsless',
+    'lessotheradjustmentsoutflow',
+    'otheradjustmentsoutflowspecify',
+    'otheradjustmentsoutflowothers',
     'adjustmentsoutflow',
     'adjustmentoutflow',
+    'adjustmentsoutflows',
+    'adjustmentsotheroutflow',
   ],
   [
     'cashandcashequivalentsjanuary1',
@@ -2430,10 +2481,18 @@ function resolveCashFlowClippedTargetId(
     case 'otheradjustmentsinflow':
     case 'otheradjustmentinflow':
     case 'otheradjustmentsinflows':
+    case 'otheradjustmentinflows':
     case 'otherinflowadjustments':
+    case 'otherinflowsadjustments':
     case 'otheroperatingadjustmentsinflow':
+    case 'otheradjustmentsoperatinginflow':
+    case 'otheradjustmentscashinflow':
+    case 'otheradjustmentscashinflows':
+    case 'othercashinflowadjustments':
     case 'adjustmentsinflow':
     case 'adjustmentinflow':
+    case 'adjustmentsinflows':
+    case 'adjustmentsotherinflow':
     case 'otheradjustmentsadd':
     case 'addotheradjustmentsinflow':
     case 'otheradjustmentsinflowspecify':
@@ -2442,10 +2501,18 @@ function resolveCashFlowClippedTargetId(
     case 'otheradjustmentsoutflow':
     case 'otheradjustmentoutflow':
     case 'otheradjustmentsoutflows':
+    case 'otheradjustmentoutflows':
     case 'otheroutflowadjustments':
+    case 'otheroutflowsadjustments':
     case 'otheroperatingadjustmentsoutflow':
+    case 'otheradjustmentsoperatingoutflow':
+    case 'otheradjustmentscashoutflow':
+    case 'otheradjustmentscashoutflows':
+    case 'othercashoutflowadjustments':
     case 'adjustmentsoutflow':
     case 'adjustmentoutflow':
+    case 'adjustmentsoutflows':
+    case 'adjustmentsotheroutflow':
     case 'otheradjustmentsless':
     case 'lessotheradjustmentsoutflow':
     case 'otheradjustmentsoutflowspecify':
@@ -2465,11 +2532,15 @@ function resolveCashFlowClippedTargetId(
       return undefined;
     case 'inflow':
     case 'inflows':
+    case 'othersinflow':
+    case 'otherinflow':
       return cashGroupCtx === 'Adjustments' && (!cashCtx || cashCtx === 'CASH_OPERATING_IN')
         ? 'cf-op-in-adj-3'
         : undefined;
     case 'outflow':
     case 'outflows':
+    case 'othersoutflow':
+    case 'otheroutflow':
       return cashGroupCtx === 'Adjustments' && cashCtx === 'CASH_OPERATING_OUT'
         ? 'cf-op-out-adj-5'
         : undefined;
@@ -3141,7 +3212,8 @@ export function detectSummaryRowKind(
     }
   } else if (statementType === 'cash_flows') {
     if (
-      /^(?:total\s+)?(?:(?:add|less)\s*:\s*)?cash\s+(?:inflows|outflows)\b/.test(cleaned)
+      /^(?:total|sub-?total|grand\s+total)\s+(?:(?:add|less)\s*:\s*)?cash\s+(?:inflows?|outflows?)\b/.test(cleaned) ||
+      /^(?:(?:add|less)\s*:\s*)?(?:total|sub-?total)\s+cash\s+(?:inflows?|outflows?)\b/.test(cleaned)
     ) {
       return 'cash_inflows_outflows';
     }
@@ -3256,6 +3328,7 @@ function looksLikeNoteOrCodeOnly(text: string): boolean {
   if (/^(?:note\s*#?\s*)?\d+(?:\.\d+)?[a-z]?$/i.test(t)) return true;
   if (isAccountCodeCell(t)) return true;
   if (/^[-–—]+$/.test(t)) return true;
+  if (parseExcelNumericCell(t, t).hasValue) return true;
   return false;
 }
 
@@ -3758,11 +3831,11 @@ function checkIfRollupOfRowsBelow(
       break;
     }
 
-    // In Cash Flows, encountering a sibling strict group header at the same/shallower indent marks the next group
+    // In Cash Flows, stop at section/cash-context changes or sibling strict group headers
     if (
       statementType === 'cash_flows' &&
-      child.matchesStrictHierarchy &&
-      child.indentScore <= parentIndent
+      (child.cashContext !== parent.cashContext ||
+        (child.matchesStrictHierarchy && child.indentScore <= parentIndent))
     ) {
       break;
     }
@@ -3900,20 +3973,22 @@ export function extractPositionRowsFromSheet(
       }
       if (it.group === 'Receipt of Assistance and Subsidy from Other NGAs, LGUs and GOCCs') {
         cashGroupByNorm.set(`${ctx}::receiptofassistancesubsidy`, { group: it.group, cashCtx: ctx });
+        cashGroupByNorm.set(`${ctx}::receiptofassistanceandsubsidy`, { group: it.group, cashCtx: ctx });
       }
       if (it.group === 'Collection of Income/Revenues') {
         cashGroupByNorm.set(`${ctx}::collectionofincomerevenue`, { group: it.group, cashCtx: ctx });
       }
       if (it.group === 'Adjustments') {
         cashGroupByNorm.set(`${ctx}::adjustment`, { group: it.group, cashCtx: ctx });
-        cashGroupByNorm.set(`${ctx}::adjustmentsinflow`, { group: it.group, cashCtx: ctx });
-        cashGroupByNorm.set(`${ctx}::adjustmentsoutflow`, { group: it.group, cashCtx: ctx });
       }
     });
   }
 
   const updateCashContextFromText = (txt: string) => {
-    const cleanedLow = cleanAccountLabel(txt).toLowerCase().trim();
+    const cleanedLow = cleanAccountLabel(txt)
+      .toLowerCase()
+      .replace(/[:;]+$/, '')
+      .trim();
     const ctxLow = cleanedLow.replace(/^(?:[ivx]+|[a-z]|\d{1,2})\s*[.)\-–—]\s+/i, '').trim();
     const norm = normalizeAliasKey(ctxLow || txt);
     if (!ctxLow || !norm) return;
@@ -3924,7 +3999,7 @@ export function extractPositionRowsFromSheet(
 
     if (
       !isTotalLine &&
-      /^(?:cash\s+flows?\s+(?:from|provided\s+by(?:\s*\(used\s+in\))?)\s+)?operating\s+activities\b/.test(
+      /^(?:cash\s+flows?\s+(?:from|used\s+in|generated\s+from|applied\s+to|provided\s+by(?:\s*\(used\s+in\))?)\s+)?operating\s+activities\b/.test(
         ctxLow
       )
     ) {
@@ -3936,7 +4011,7 @@ export function extractPositionRowsFromSheet(
     }
     if (
       !isTotalLine &&
-      /^(?:cash\s+flows?\s+(?:from|provided\s+by(?:\s*\(used\s+in\))?)\s+)?investing\s+activities\b/.test(
+      /^(?:cash\s+flows?\s+(?:from|used\s+in|generated\s+from|applied\s+to|provided\s+by(?:\s*\(used\s+in\))?)\s+)?investing\s+activities\b/.test(
         ctxLow
       )
     ) {
@@ -3948,7 +4023,7 @@ export function extractPositionRowsFromSheet(
     }
     if (
       !isTotalLine &&
-      /^(?:cash\s+flows?\s+(?:from|provided\s+by(?:\s*\(used\s+in\))?)\s+)?financing\s+activities\b/.test(
+      /^(?:cash\s+flows?\s+(?:from|used\s+in|generated\s+from|applied\s+to|provided\s+by(?:\s*\(used\s+in\))?)\s+)?financing\s+activities\b/.test(
         ctxLow
       )
     ) {
@@ -3961,7 +4036,7 @@ export function extractPositionRowsFromSheet(
     if (
       !isTotalLine &&
       (/^(?:(?:add|plus)\s*[:\-–—]?\s*)?cash\s+inflows?\b/.test(ctxLow) ||
-        /^(?:(?:add|plus)\s*[:\-–—]?\s*)?inflows?\s*:?$/.test(ctxLow))
+        /^(?:(?:add|plus)\s*[:\-–—]?\s*)?inflows?\s*$/.test(ctxLow))
     ) {
       if (currentCashContext?.startsWith('CASH_INVESTING')) currentCashContext = 'CASH_INVESTING_IN';
       else if (currentCashContext?.startsWith('CASH_FINANCING')) currentCashContext = 'CASH_FINANCING_IN';
@@ -3972,7 +4047,7 @@ export function extractPositionRowsFromSheet(
     if (
       !isTotalLine &&
       (/^(?:(?:less|deduct)\s*[:\-–—]?\s*)?cash\s+outflows?\b/.test(ctxLow) ||
-        /^(?:(?:less|deduct)\s*[:\-–—]?\s*)?outflows?\s*:?$/.test(ctxLow))
+        /^(?:(?:less|deduct)\s*[:\-–—]?\s*)?outflows?\s*$/.test(ctxLow))
     ) {
       if (currentCashContext?.startsWith('CASH_INVESTING')) currentCashContext = 'CASH_INVESTING_OUT';
       else if (currentCashContext?.startsWith('CASH_FINANCING')) currentCashContext = 'CASH_FINANCING_OUT';
@@ -3993,6 +4068,16 @@ export function extractPositionRowsFromSheet(
       const grpEntry = cashGroupByNorm.get(`${currentCashContext}::${norm}`);
       if (grpEntry) {
         currentCashGroupContext = grpEntry.group;
+      } else if (
+        currentCashContext === 'CASH_OPERATING_IN' &&
+        (norm === 'adjustmentsinflow' || norm === 'adjustmentsinflows')
+      ) {
+        currentCashGroupContext = 'Adjustments';
+      } else if (
+        currentCashContext === 'CASH_OPERATING_OUT' &&
+        (norm === 'adjustmentsoutflow' || norm === 'adjustmentsoutflows')
+      ) {
+        currentCashGroupContext = 'Adjustments';
       }
     }
   };
@@ -4032,7 +4117,7 @@ export function extractPositionRowsFromSheet(
     if (!trimmed) return false;
     if (/[-–—,/]$/.test(trimmed)) return true;
     if (
-      /\b(?:to|for|of|from|in|by|and|or|with|the|on|at|plant|fixtures|other\s+adjustments)$/i.test(
+      /\b(?:to|for|of|from|in|by|and|or|with|the|on|at|than|operating|other|plant|fixtures|other\s+adjustments)$/i.test(
         trimmed
       )
     ) {
@@ -4214,7 +4299,7 @@ export function extractPositionRowsFromSheet(
     }
 
     let accountCode: string | undefined;
-    const candidateCells: { col: number; text: string }[] = [];
+    const rawCandidateCells: { col: number; text: string; isHidden: boolean }[] = [];
     for (let c = 0; c < earliestAmountCol; c++) {
       const cellTxt = getFormattedCellText(sheet, r, c, row[c]);
       if (!cellTxt) continue;
@@ -4223,9 +4308,17 @@ export function extractPositionRowsFromSheet(
         continue;
       }
       if (!looksLikeNoteOrCodeOnly(cellTxt)) {
-        candidateCells.push({ col: c, text: cellTxt });
+        rawCandidateCells.push({
+          col: c,
+          text: cellTxt,
+          isHidden: isWorksheetColHidden(sheet, c),
+        });
       }
     }
+    const hasVisibleCandidate = rawCandidateCells.some((c) => !c.isHidden);
+    const candidateCells = (
+      hasVisibleCandidate ? rawCandidateCells.filter((c) => !c.isHidden) : rawCandidateCells
+    ).map(({ col, text }) => ({ col, text }));
 
     let chosenCol = -1;
     let chosenText = '';
@@ -4390,6 +4483,13 @@ export function extractPositionRowsFromSheet(
             subCtx,
             lastRaw.accountCode
           );
+          const suffixRec = matchLineItemWithRecommendation(
+            chosenText,
+            encodableItems,
+            savedAliases,
+            secCtx,
+            subCtx
+          );
           const nextRec = matchLineItemWithRecommendation(
             combined,
             encodableItems,
@@ -4398,9 +4498,13 @@ export function extractPositionRowsFromSheet(
             subCtx,
             lastRaw.accountCode
           );
+          const prevNeedsDanglingJoin = hasDanglingPrefixEnding(lastRaw.rawName);
+          const suffixIsOwnOfficialAccount =
+            !prevNeedsDanglingJoin && suffixRec.confidence >= 92 && prevRec.confidence >= 90;
           if (
-            hasDanglingPrefixEnding(lastRaw.rawName) ||
-            (nextRec.confidence >= 82 && nextRec.confidence > prevRec.confidence)
+            !suffixIsOwnOfficialAccount &&
+            (prevNeedsDanglingJoin ||
+              (nextRec.confidence >= 82 && nextRec.confidence > prevRec.confidence))
           ) {
             const updatedMeta = buildRowHierarchyMeta(combined);
             lastRaw.rawName = combined;
@@ -4477,32 +4581,38 @@ export function extractPositionRowsFromSheet(
       } else {
         // Pattern 2a: Label prefix on previous row + continuation fragment on numeric row
         const combined = `${pendingWrappedPrefix.text} ${chosenText}`.replace(/\s+/g, ' ').trim();
+        const secCtx = currentPerfContext || currentCashContext || currentNetAssetsContext;
+        const subCtx = currentPerfContext ? currentPerfSubContext : currentCashGroupContext;
+        const singleRec = matchLineItemWithRecommendation(
+          chosenText,
+          encodableItems,
+          savedAliases,
+          secCtx,
+          subCtx,
+          accountCode
+        );
+        const combinedRec = matchLineItemWithRecommendation(
+          combined,
+          encodableItems,
+          savedAliases,
+          secCtx,
+          subCtx,
+          pendingWrappedPrefix.accountCode || accountCode
+        );
+        const combinedIsSummaryOrHierarchy =
+          detectSummaryRowKind(combined, statementType) !== undefined ||
+          isKnownStandaloneGroupOrHeader(combined);
+        const currentIsStandaloneOfficial =
+          singleRec.confidence >= 90 ||
+          detectSummaryRowKind(chosenText, statementType) !== undefined ||
+          isKnownStandaloneGroupOrHeader(chosenText);
+        const prevHasDangling = hasDanglingPrefixEnding(pendingWrappedPrefix.text);
+        const currLooksFragment = isContinuationFragmentText(chosenText);
         const mustStitch =
-          hasDanglingPrefixEnding(pendingWrappedPrefix.text) ||
-          isContinuationFragmentText(chosenText);
+          prevHasDangling ||
+          (currLooksFragment && (!currentIsStandaloneOfficial || combinedRec.confidence > singleRec.confidence));
         let shouldStitch = mustStitch;
         if (!shouldStitch) {
-          const secCtx = currentPerfContext || currentCashContext || currentNetAssetsContext;
-          const subCtx = currentPerfContext ? currentPerfSubContext : currentCashGroupContext;
-          const singleRec = matchLineItemWithRecommendation(
-            chosenText,
-            encodableItems,
-            savedAliases,
-            secCtx,
-            subCtx,
-            accountCode
-          );
-          const combinedRec = matchLineItemWithRecommendation(
-            combined,
-            encodableItems,
-            savedAliases,
-            secCtx,
-            subCtx,
-            pendingWrappedPrefix.accountCode || accountCode
-          );
-          const combinedIsSummaryOrHierarchy =
-            detectSummaryRowKind(combined, statementType) !== undefined ||
-            isKnownStandaloneGroupOrHeader(combined);
           if (
             singleRec.confidence < 78 &&
             detectSummaryRowKind(chosenText, statementType) === undefined &&
@@ -5432,42 +5542,100 @@ export function extractPositionRowsFromSheet(
       const isOfficialScfLeafWithCustomBreakdown = (() => {
         if (
           statementType !== 'cash_flows' ||
-          !hasIndentedChildren ||
           !rawRecForLeafCheck?.bestItem ||
-          rawRecForLeafCheck.confidence < 95
+          rawRecForLeafCheck.confidence < 92
         ) {
           return false;
         }
-        const indentedChildIndices: number[] = [];
-        for (let j = i + 1; j < rawExtracted.length; j++) {
-          const child = rawExtracted[j];
-          if (child.indentScore <= raw.indentScore) break;
-          if (child.strictSummaryKind) break;
-          const childRec = matchLineItemWithRecommendation(
-            child.rawName,
-            encodableItems,
-            savedAliases,
-            child.cashContext,
-            child.cashGroupContext
-          );
-          if (
-            childRec.bestItem &&
-            childRec.bestItem.id !== rawRecForLeafCheck.bestItem!.id &&
-            childRec.confidence >= 88
-          ) {
-            return false;
-          }
-          indentedChildIndices.push(j);
+
+        const isSingleDuplicateSelfLeaf =
+          rollup.isRollup &&
+          rollup.childCount === 1 &&
+          rollup.singleMatchedChildIdx !== undefined &&
+          (normalizeAliasKey(raw.cleanedName) ===
+            normalizeAliasKey(rawExtracted[rollup.singleMatchedChildIdx].cleanedName) ||
+            scoreStringSimilarity(
+              raw.cleanedName,
+              rawExtracted[rollup.singleMatchedChildIdx].cleanedName
+            ) >= 92);
+
+        if (isSingleDuplicateSelfLeaf) {
+          return false;
         }
-        if (indentedChildIndices.length > 0) {
-          indentedChildIndices.forEach((cIdx) => {
-            consumedScfBreakdownIndices.set(
-              cIdx,
-              `Breakdown detail already included in "${rawRecForLeafCheck.bestItem!.name}" above`
+
+        if (hasIndentedChildren) {
+          const indentedChildIndices: number[] = [];
+          for (let j = i + 1; j < rawExtracted.length; j++) {
+            const child = rawExtracted[j];
+            if (child.indentScore <= raw.indentScore) break;
+            if (child.strictSummaryKind || child.cashContext !== raw.cashContext) break;
+            const childRec = matchLineItemWithRecommendation(
+              child.rawName,
+              encodableItems,
+              savedAliases,
+              child.cashContext,
+              child.cashGroupContext
             );
-          });
-          return true;
+            const isDistinctOfficialSameSection =
+              Boolean(childRec.bestItem) &&
+              childRec.bestItem!.id !== rawRecForLeafCheck.bestItem!.id &&
+              child.cashContext !== undefined &&
+              itemMatchesCashFlowContext(childRec.bestItem!, child.cashContext) &&
+              (childRec.confidence >= 94 ||
+                (childRec.confidence >= 88 && childRec.bestItem!.group === rawRecForLeafCheck.bestItem!.group));
+            if (isDistinctOfficialSameSection) {
+              return false;
+            }
+            indentedChildIndices.push(j);
+          }
+          if (indentedChildIndices.length > 0) {
+            indentedChildIndices.forEach((cIdx) => {
+              consumedScfBreakdownIndices.set(
+                cIdx,
+                `Breakdown detail already included in "${rawRecForLeafCheck.bestItem!.name}" above`
+              );
+            });
+            return true;
+          }
         }
+
+        // Unindented breakdown rows below an official SCF leaf when parent equals their rollup sum
+        if (rollup.isRollup && rollup.childCount >= 2) {
+          const childIndices: number[] = [];
+          for (let j = i + 1; j < rawExtracted.length && childIndices.length < rollup.childCount; j++) {
+            const child = rawExtracted[j];
+            if (child.strictSummaryKind || child.matchesStrictHierarchy || child.cashContext !== raw.cashContext) {
+              break;
+            }
+            const childRec = matchLineItemWithRecommendation(
+              child.rawName,
+              encodableItems,
+              savedAliases,
+              child.cashContext,
+              child.cashGroupContext
+            );
+            const isExactOtherLeaf =
+              Boolean(childRec.bestItem) &&
+              childRec.bestItem!.id !== rawRecForLeafCheck.bestItem!.id &&
+              childRec.confidence >= 95 &&
+              child.cashContext !== undefined &&
+              itemMatchesCashFlowContext(childRec.bestItem!, child.cashContext);
+            if (isExactOtherLeaf) {
+              return false;
+            }
+            childIndices.push(j);
+          }
+          if (childIndices.length === rollup.childCount) {
+            childIndices.forEach((cIdx) => {
+              consumedScfBreakdownIndices.set(
+                cIdx,
+                `Breakdown detail already included in "${rawRecForLeafCheck.bestItem!.name}" above`
+              );
+            });
+            return true;
+          }
+        }
+
         return false;
       })();
 

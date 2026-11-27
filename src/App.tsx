@@ -44,7 +44,7 @@ import { X, CheckCircle2 } from 'lucide-react';
 const LOCAL_STORAGE_KEY_DATA = 'deped_ro6_fs_data_v1';
 const LOCAL_STORAGE_KEY_DIVISIONS = 'deped_ro6_divisions_v1';
 const LOCAL_STORAGE_KEY_LINE_ITEMS = 'deped_ro6_line_items_v1';
-const LOCAL_STORAGE_KEY_ILOILO_MIGRATED = 'deped_ro6_transferred_iloilo_2024_v1';
+const LOCAL_STORAGE_KEY_DEFAULT_DATA_CLEARED = 'deped_ro6_default_data_removed_v1';
 const LOCAL_STORAGE_KEY_SEMI_EXP_MIGRATED = 'deped_ro6_semi_exp_inventory_consumption_v1';
 const LOCAL_STORAGE_KEY_PERF_LINE_ITEMS_V2 = 'deped_ro6_perf_line_items_hierarchy_v2';
 const LOCAL_STORAGE_KEY_CASH_FLOWS_LINE_ITEMS_V2 = 'deped_ro6_cash_flows_line_items_v2';
@@ -76,6 +76,7 @@ export default function App() {
   const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isAuditPinned, setIsAuditPinned] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isLiveEditExpandedLayout, setIsLiveEditExpandedLayout] = useState(false);
   const [optionsSubTab, setOptionsSubTab] = useState<OptionsSubTab>('databank');
 
   const handleNavigateToOptions = (subTab: OptionsSubTab = 'lineItems') => {
@@ -269,48 +270,32 @@ export default function App() {
     ];
   });
 
-  // Financial Data Store with automatic migration of Iloilo Division 2024 -> Iloilo City Division 2024
+  // Financial Data Store: starts empty by default; one-time purge removes legacy pre-seeded sample data
   const [dataStore, setDataStore] = useState<FinancialDataStore>(() => {
-    let currentStore: FinancialDataStore = BENCHMARK_FINANCIAL_DATA;
     try {
+      if (localStorage.getItem(LOCAL_STORAGE_KEY_DEFAULT_DATA_CLEARED) !== 'true') {
+        localStorage.removeItem(LOCAL_STORAGE_KEY_DATA);
+        localStorage.removeItem(LOCAL_STORAGE_KEY_AGGREGATION_METADATA);
+        localStorage.setItem(LOCAL_STORAGE_KEY_DEFAULT_DATA_CLEARED, 'true');
+        return {};
+      }
       const saved = localStorage.getItem(LOCAL_STORAGE_KEY_DATA);
       if (saved) {
-        currentStore = JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        return typeof parsed === 'object' && parsed !== null ? parsed : {};
       }
     } catch {
       // fallback
     }
-
-    // Auto-transfer 2024 details from Iloilo Division ('iloilo-div') to Iloilo City Division ('iloilo-city-div')
-    const iloilo2024Data = currentStore['2024']?.['iloilo-div'];
-    if (iloilo2024Data && Object.keys(iloilo2024Data).length > 0) {
-      const year2024 = { ...(currentStore['2024'] || {}) };
-      const currentCity2024 = { ...(year2024['iloilo-city-div'] || {}) };
-      // Transfer / merge accounts into Iloilo City Division 2024
-      year2024['iloilo-city-div'] = {
-        ...currentCity2024,
-        ...iloilo2024Data,
-      };
-      // Clear source iloilo-div to complete the transfer
-      delete year2024['iloilo-div'];
-      currentStore = {
-        ...currentStore,
-        '2024': year2024,
-      };
-      try {
-        localStorage.setItem(LOCAL_STORAGE_KEY_DATA, JSON.stringify(currentStore));
-        localStorage.setItem(LOCAL_STORAGE_KEY_ILOILO_MIGRATED, 'true');
-      } catch (e) {
-        console.error(e);
-      }
-    }
-
-    return currentStore;
+    return BENCHMARK_FINANCIAL_DATA;
   });
 
   // Persisted Aggregation Metadata Store (for aggregated umbrella accounts per division & fiscal year)
   const [aggregationStore, setAggregationStore] = useState<AggregationMetadataStore>(() => {
     try {
+      if (localStorage.getItem(LOCAL_STORAGE_KEY_DEFAULT_DATA_CLEARED) !== 'true') {
+        return {};
+      }
       const saved = localStorage.getItem(LOCAL_STORAGE_KEY_AGGREGATION_METADATA);
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -694,9 +679,10 @@ export default function App() {
     );
   };
 
-  // Reset benchmark data
+  // Clear all stored financial data
   const handleResetBenchmark = () => {
-    setDataStore(BENCHMARK_FINANCIAL_DATA);
+    setDataStore({});
+    setAggregationStore({});
     setIsResetBenchmarkModalOpen(false);
   };
 
@@ -744,6 +730,7 @@ export default function App() {
           failedChecksCount={auditReport.failedChecksCount}
           passedChecksCount={auditReport.passedEvaluations}
           totalChecksCount={auditReport.totalApplicableEvaluations}
+          isFullWidth={activeTab === 'entry' && isLiveEditExpandedLayout}
         />
 
         {/* Transfer Notification Banner */}
@@ -767,7 +754,13 @@ export default function App() {
         )}
 
         {/* Main Workspace Container */}
-        <div className="flex-1 max-w-[1680px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 print:max-w-none print:p-0 print:m-0">
+        <div
+          className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 print:max-w-none print:p-0 print:m-0 ${
+            activeTab === 'entry' && isLiveEditExpandedLayout
+              ? 'max-w-none'
+              : 'max-w-[1680px]'
+          }`}
+        >
           <div className="flex gap-6 items-start print:block">
             <main className="flex-1 min-w-0 w-full space-y-5 print:space-y-0">
               {(activeTab === 'entry' ||
@@ -810,6 +803,7 @@ export default function App() {
                 onTopDraftsChange={setTopDraftsByKey}
                 budgetDraftsByKey={budgetDraftsByKey}
                 onBudgetDraftChange={handleBudgetDraftChange}
+                onLiveEditLayoutChange={setIsLiveEditExpandedLayout}
               />
             )}
 
@@ -903,14 +897,14 @@ export default function App() {
         </footer>
       </div>
 
-      {/* Global Confirmation Prompt for Reloading Benchmark */}
+      {/* Global Confirmation Prompt for Clearing All Data */}
       <ConfirmModal
         isOpen={isResetBenchmarkModalOpen}
-        title="Reload Benchmark Data?"
-        message="Are you sure you want to restore the official benchmark figures from the attached Final Statement of Financial Position PDF? This will reset the baseline figures for 2025 and 2024."
-        confirmLabel="Yes, Reload Benchmark"
+        title="Clear All Financial Data?"
+        message="Are you sure you want to remove all saved financial balances across all divisions and fiscal years? Every division will start at zero."
+        confirmLabel="Yes, Clear All Data"
         cancelLabel="Cancel"
-        variant="warning"
+        variant="danger"
         onConfirm={handleResetBenchmark}
         onCancel={() => setIsResetBenchmarkModalOpen(false)}
       />

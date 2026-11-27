@@ -88,8 +88,8 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
     <div className="w-full space-y-6">
       {/* Options Header & Sub-Tab Bar */}
       <div className="civic-card p-5 sm:p-6 transition-colors">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-th-border">
-          <div className="flex items-center gap-3.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4 border-b border-th-border">
+          <div className="flex-[1_1_17rem] min-w-[min(100%,17rem)] flex items-center gap-3.5">
             <div className="p-3 bg-th-primary text-th-primary-fg rounded-xl shrink-0">
               <Settings className="w-5 h-5" />
             </div>
@@ -105,14 +105,14 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap">
             <button
               type="button"
               onClick={() => setIsResetBenchmarkModalOpen(true)}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover rounded-xl transition-colors whitespace-nowrap border border-th-border-strong cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-xl transition-colors whitespace-nowrap border border-red-200 dark:border-red-800 cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4 text-th-muted" />
-              <span>Restore Official Baseline Data</span>
+              <RotateCcw className="w-4 h-4 shrink-0" />
+              <span>Clear All Saved Data</span>
             </button>
           </div>
         </div>
@@ -578,14 +578,14 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
         )}
       </div>
 
-      {/* Confirmation Modal for Benchmark Reset */}
+      {/* Confirmation Modal for Clearing All Saved Data */}
       <ConfirmModal
         isOpen={isResetBenchmarkModalOpen}
-        title="Reload PDF Benchmark Baseline?"
-        message="Are you sure you want to restore the official benchmark balances from the attached Department of Education Regional Office VI Balance Sheet PDF? This will reset the baseline figures for 2025 and 2024."
-        confirmLabel="Yes, Reload Benchmark"
+        title="Clear All Financial Data?"
+        message="Are you sure you want to remove all saved financial balances across all divisions and fiscal years? Every division will be reset to zero."
+        confirmLabel="Yes, Clear All Data"
         cancelLabel="Cancel"
-        variant="warning"
+        variant="danger"
         onConfirm={() => {
           onResetBenchmark();
           setIsResetBenchmarkModalOpen(false);

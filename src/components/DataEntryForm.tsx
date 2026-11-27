@@ -125,6 +125,7 @@ interface DataEntryFormProps {
   onTopDraftsChange?: React.Dispatch<React.SetStateAction<Record<string, TopEntryDraft>>>;
   budgetDraftsByKey?: Record<string, BudgetComparisonDraft>;
   onBudgetDraftChange?: (draftKey: string, draft: BudgetComparisonDraft | null) => void;
+  onLiveEditLayoutChange?: (isExpandedDocked: boolean) => void;
 }
 
 const EMPTY_TOP_DRAFT: TopEntryDraft = {
@@ -154,6 +155,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   onTopDraftsChange,
   budgetDraftsByKey,
   onBudgetDraftChange,
+  onLiveEditLayoutChange,
 }) => {
   // Financial Statement selection (synced across views when controlled)
   const [internalStatement, setInternalStatement] = useState<FinancialStatementType>('position');
@@ -906,13 +908,13 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
     return encodableStatementLineItems.find((i) => i.id === topSelectedItemId);
   }, [encodableStatementLineItems, topSelectedItemId]);
 
-  // [live_edit] Side-by-side / floating Live FS preview state & virtual store overlay
+  // [live_edit] Side-by-side / floating Live FS preview state & virtual store overlay (closed by default)
   const [isLiveEditOpen, setIsLiveEditOpen] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem('deped_ro6_live_edit_enabled_v1');
-      return saved === null ? true : saved === 'true';
+      const saved = localStorage.getItem('deped_ro6_live_edit_enabled_v2');
+      return saved === 'true';
     } catch {
-      return true;
+      return false;
     }
   });
 
@@ -927,7 +929,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem('deped_ro6_live_edit_enabled_v1', String(isLiveEditOpen));
+      localStorage.setItem('deped_ro6_live_edit_enabled_v2', String(isLiveEditOpen));
     } catch {
       // ignore storage errors
     }
@@ -940,6 +942,15 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
       // ignore storage errors
     }
   }, [liveEditWindowMode]);
+
+  useEffect(() => {
+    const isExpandedDocked =
+      selectedStatement !== 'budget_comparison' &&
+      isLiveEditOpen &&
+      liveEditWindowMode === 'docked';
+    onLiveEditLayoutChange?.(isExpandedDocked);
+    return () => onLiveEditLayoutChange?.(false);
+  }, [selectedStatement, isLiveEditOpen, liveEditWindowMode, onLiveEditLayoutChange]);
 
   const liveEditOverlay = useMemo(
     () =>
@@ -1026,11 +1037,13 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
       {/* Batch & Quick Data Entry Card */}
       <div className="civic-card p-5 sm:p-6 transition-colors">
         {/* Header with Plain-English Title and Actions */}
-        <div className="flex flex-col @3xl:flex-row @3xl:items-center justify-between pb-4 border-b border-th-border gap-4 mb-5">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between pb-4 border-b border-th-border gap-x-4 gap-y-3 mb-5">
+          <div className="flex-[1_1_17rem] min-w-[min(100%,17rem)]">
             <h3 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-              <Layers className="w-5 h-5 text-th-accent-text shrink-0" />
-              <span>1. Quick Add &amp; Batch Entry</span>
+              <span className="inline-flex items-center gap-2.5">
+                <Layers className="w-5 h-5 text-th-accent-text shrink-0" />
+                <span>1. Quick Add &amp; Batch Entry</span>
+              </span>
               {validStagedCount > 0 && (
                 <span className="text-xs font-bold text-th-accent-text bg-th-accent-soft px-2.5 py-0.5 rounded-lg whitespace-nowrap">
                   {validStagedCount} ready to save
@@ -1130,8 +1143,8 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
         {/* PRIMARY DATA ENTRY & ENCODING STATION */}
         <div className="mb-5 p-4 sm:p-5 bg-th-subtle/65 border border-th-border rounded-2xl transition-all">
-          <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-2 mb-3.5 pb-3 border-b border-th-border">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-3 border-b border-th-border">
+            <div className="flex items-center gap-2.5 min-w-[min(100%,14rem)]">
               <PenTool className="w-5 h-5 text-th-accent-text shrink-0" />
               <h4 className="text-base sm:text-lg font-bold text-th-text">
                 Quick Add an Account
@@ -1144,9 +1157,9 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           </div>
 
           <form onSubmit={handleAddTopItemToBatch} className="space-y-3">
-            <div className="flex flex-col @xl:flex-row @xl:items-end gap-3">
+            <div className="flex flex-wrap items-end gap-3">
               {/* Step 1: Searchable Combobox */}
-              <div className="flex-1 min-w-0">
+              <div className="flex-[1_1_17rem] min-w-[min(100%,17rem)]">
                 <label className="block text-sm font-bold text-th-text mb-1.5 flex items-center gap-2 whitespace-nowrap">
                   <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-th-primary text-th-primary-fg text-xs font-bold shrink-0">1</span>
                   <span>Line Item Account</span>
@@ -1172,7 +1185,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               </div>
 
               {/* Step 2: Amount Input */}
-              <div className="w-full @xl:w-44 @2xl:w-52 shrink-0">
+              <div className="flex-[1_1_11rem] @2xl:flex-none @2xl:w-52">
                 <label className="block text-sm font-bold text-th-text mb-1.5 flex items-center gap-2 whitespace-nowrap">
                   <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-th-primary text-th-primary-fg text-xs font-bold shrink-0">2</span>
                   <span>Amount (₱)</span>
@@ -1615,7 +1628,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           </div>
 
           {/* Form Actions */}
-          <div className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-4 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
             <div className="flex items-center gap-3 flex-wrap">
               <button
                 type="button"
@@ -1635,7 +1648,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               </button>
             </div>
 
-            <div className="flex flex-col @sm:flex-row items-stretch @sm:items-center gap-3 w-full @2xl:w-auto">
+            <div className="flex flex-wrap items-center gap-3 w-full @2xl:w-auto justify-end">
               {invalidStagedCount > 0 && (
                 <span className="text-sm sm:text-base text-red-800 dark:text-red-300 font-bold flex items-center gap-2 bg-red-50 dark:bg-red-950/60 px-4 py-2.5 rounded-xl border border-red-300 dark:border-red-800">
                   <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
@@ -1671,11 +1684,13 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
       <div className="civic-card overflow-hidden transition-colors">
         <div className="px-5 sm:px-6 py-5 border-b border-th-border bg-th-subtle/50 space-y-4">
           {/* Row 1: Title on Left, Primary Report Navigation CTA on Right */}
-          <div className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-3">
-            <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)]">
               <h4 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-                <FileText className="w-5 h-5 text-th-accent-text shrink-0" />
-                <span>2. Saved Balances: {currentDivision?.name} (FY {selectedYear})</span>
+                <span className="inline-flex items-center gap-2.5">
+                  <FileText className="w-5 h-5 text-th-accent-text shrink-0" />
+                  <span>2. Saved Balances: {currentDivision?.name} (FY {selectedYear})</span>
+                </span>
                 <TipsButton heading="Saved Balances Ledger">
                   <p>
                     {showZeroBalancesInLedger
@@ -1689,7 +1704,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <button
               type="button"
               onClick={onNavigateToViewFS}
-              className="self-start @2xl:self-auto inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-xl transition-colors text-left cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-xl transition-colors text-left cursor-pointer shadow-xs shrink-0"
             >
               <span>
                 {selectedStatement === 'performance'
@@ -1774,18 +1789,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             </button>
           </div>
         </div>
-
-        {/* Informative transferred dataset banner for Iloilo City Division 2024 */}
-        {selectedDivisionId === 'iloilo-city-div' && selectedYear === '2024' && (
-          <div className="mx-6 mt-4 p-3.5 bg-th-subtle border-2 border-th-border-strong rounded-xl flex items-center justify-between gap-3 text-sm text-th-text">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-th-text shrink-0" />
-              <span>
-                <strong>Transferred Dataset:</strong> FY 2024 details from <strong>Iloilo Division</strong> were transferred to <strong>Iloilo City Division</strong>.
-              </span>
-            </div>
-          </div>
-        )}
 
         {/* Aggregated Accounts Notice Banner for Saved Division Data */}
         {ledgerAggRecords.length > 0 && (
