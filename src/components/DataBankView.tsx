@@ -257,66 +257,61 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
 
       {/* Highlighted Account Inquiry Card */}
       {highlightedItem && (
-        <div className="civic-card p-6 transition-colors">
+        <div className="civic-card p-5 transition-colors">
           <div className="flex flex-wrap items-start sm:items-center justify-between gap-4 pb-4 border-b border-th-border">
             <div>
-              <div className="text-xs uppercase tracking-wider text-th-muted font-bold mb-1">
-                Account Inquiry &amp; Subgroup Bank Details
+              <div className="text-[11px] uppercase tracking-wider text-th-muted font-bold mb-1">
+                Account Inquiry
               </div>
-              <h3 className="text-lg font-bold text-th-text flex items-center gap-2 flex-wrap">
+              <h3 className="text-lg font-bold text-th-text flex items-baseline gap-2.5 flex-wrap">
                 <span>{highlightedItem.name}</span>
                 {highlightedItem.uacs && (
-                  <span className="text-xs font-mono font-bold text-th-accent-text bg-th-subtle px-2 py-0.5 rounded border border-th-border-strong">
+                  <span className="text-xs font-mono font-semibold text-th-accent-text">
                     UACS {highlightedItem.uacs}
                   </span>
                 )}
                 {highlightedItem.isContra && (
-                  <span className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded font-semibold border border-amber-200 dark:border-amber-800">
-                    Contra Account
+                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    · Contra
                   </span>
                 )}
               </h3>
-              <p className="text-sm text-th-muted mt-1 leading-relaxed">
-                Classification: <span className="font-semibold text-th-text">{highlightedItem.subsection}</span> · Group:{' '}
-                <span className="font-semibold text-th-text">{highlightedItem.group}</span>{' '}
-                {highlightedItem.subgroup ? `· Subgroup: ${highlightedItem.subgroup}` : ''}
+              <p className="text-xs text-th-muted mt-1">
+                {highlightedItem.subsection} · {highlightedItem.group}
+                {highlightedItem.subgroup ? ` · ${highlightedItem.subgroup}` : ''}
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => handleStartEdit(highlightedItem)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg transition-colors cursor-pointer"
-              >
-                <Edit3 className="w-4 h-4" />
-                <span>Update Balance</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleStartEdit(highlightedItem)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg transition-colors cursor-pointer"
+            >
+              <Edit3 className="w-4 h-4" />
+              <span>Update Balance</span>
+            </button>
           </div>
 
-          {/* Balance Cards: Specific Item Balance + Subgroup Subtotal */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
-            {/* 1. Specific Line Item Balance */}
-            <div className="p-4 bg-th-subtle border border-th-border-strong rounded-lg">
-              <div className="text-xs text-th-muted font-bold uppercase tracking-wider">
+          {/* Flat Single-Elevation Summary Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-th-border rounded-xl bg-th-subtle/40 divide-y sm:divide-y-0 sm:divide-x divide-th-border mt-4">
+            <div className="p-4">
+              <div className="text-[11px] text-th-muted font-bold uppercase tracking-wider truncate">
                 {highlightedItem.name} ({selectedYear})
               </div>
-              <div className="text-xl font-bold font-mono tabular-nums text-th-text mt-1">
+              <div className="text-lg font-bold font-mono tabular-nums text-th-text mt-1">
                 ₱ {formatAccounting(reportCurrent.values[highlightedItem.id])}
               </div>
-              <div className="text-xs font-medium text-th-muted mt-1">
-                Prior Year ({priorYear}): ₱ {formatAccounting(reportPrior.values[highlightedItem.id])}
+              <div className="text-xs text-th-muted mt-0.5 tabular-nums">
+                {priorYear}: ₱ {formatAccounting(reportPrior.values[highlightedItem.id])}
               </div>
             </div>
 
-            {/* 2. Subgroup Subtotal */}
             {highlightedItem.subgroup && (
-              <div className="p-4 bg-th-subtle border-2 border-th-border-strong rounded-lg">
-                <div className="text-xs text-th-text font-bold uppercase tracking-wider">
-                  Subgroup: {highlightedItem.subgroup} ({selectedYear})
+              <div className="p-4">
+                <div className="text-[11px] text-th-muted font-bold uppercase tracking-wider truncate">
+                  Subgroup · {highlightedItem.subgroup}
                 </div>
-                <div className="text-xl font-bold font-mono tabular-nums text-th-text mt-1">
+                <div className="text-lg font-bold font-mono tabular-nums text-th-text mt-1">
                   ₱{' '}
                   {formatAccounting(
                     reportCurrent.subgroupTotals[
@@ -324,8 +319,8 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
                     ]
                   )}
                 </div>
-                <div className="text-xs font-medium text-th-muted mt-1">
-                  Prior ({priorYear}): ₱{' '}
+                <div className="text-xs text-th-muted mt-0.5 tabular-nums">
+                  {priorYear}: ₱{' '}
                   {formatAccounting(
                     reportPrior.subgroupTotals[
                       `${highlightedItem.subsection}__${highlightedItem.group}__${highlightedItem.subgroup}`
@@ -335,29 +330,27 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
               </div>
             )}
 
-            {/* 3. Group Subtotal */}
-            <div className="p-4 bg-th-subtle border border-th-border-strong rounded-lg">
-              <div className="text-xs text-th-muted font-bold uppercase tracking-wider">
-                Group: {highlightedItem.group} ({selectedYear})
+            <div className="p-4">
+              <div className="text-[11px] text-th-muted font-bold uppercase tracking-wider truncate">
+                Group · {highlightedItem.group}
               </div>
-              <div className="text-xl font-bold font-mono tabular-nums text-th-text mt-1">
+              <div className="text-lg font-bold font-mono tabular-nums text-th-text mt-1">
                 ₱{' '}
                 {formatAccounting(
                   reportCurrent.groupTotals[`${highlightedItem.subsection}__${highlightedItem.group}`]
                 )}
               </div>
-              <div className="text-xs font-medium text-th-muted mt-1">
-                Prior ({priorYear}): ₱{' '}
+              <div className="text-xs text-th-muted mt-0.5 tabular-nums">
+                {priorYear}: ₱{' '}
                 {formatAccounting(
                   reportPrior.groupTotals[`${highlightedItem.subsection}__${highlightedItem.group}`]
                 )}
               </div>
             </div>
 
-            {/* 4. Variance / Net Change */}
-            <div className="p-4 bg-th-subtle border border-th-border-strong rounded-lg">
-              <div className="text-xs text-th-muted font-bold uppercase tracking-wider">
-                Year-Over-Year Variance
+            <div className="p-4">
+              <div className="text-[11px] text-th-muted font-bold uppercase tracking-wider">
+                YoY Variance
               </div>
               {(() => {
                 const curr = reportCurrent.values[highlightedItem.id] || 0;
@@ -366,13 +359,13 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
                 return (
                   <>
                     <div
-                      className={`text-xl font-bold font-mono tabular-nums mt-1 ${
+                      className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                         diff >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                       }`}
                     >
                       {diff >= 0 ? '+' : ''}₱ {formatAccounting(diff)}
                     </div>
-                    <div className="text-xs font-medium text-th-muted mt-1">
+                    <div className="text-xs text-th-muted mt-0.5">
                       {prev !== 0 ? `${((diff / Math.abs(prev)) * 100).toFixed(2)}% change` : 'New entry'}
                     </div>
                   </>
@@ -383,10 +376,10 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
 
           {/* Division Breakdown for Highlighted Item */}
           <div className="mt-4 pt-4 border-t border-th-border">
-            <h4 className="text-sm font-bold uppercase tracking-wider text-th-text mb-2.5">
-              Breakdown Across Divisions for FY {selectedYear}
+            <h4 className="text-xs font-bold uppercase tracking-wider text-th-muted mb-2.5">
+              Division Breakdown · FY {selectedYear}
             </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-sm">
               {divisions.map((div) => {
                 const divAmt =
                   (dataStore[selectedYear] &&
@@ -396,12 +389,12 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
                 return (
                   <div
                     key={div.id}
-                    className="p-3 bg-th-subtle border border-th-border-strong rounded-lg flex flex-col justify-between"
+                    className="px-3 py-2 bg-th-subtle/50 border border-th-border rounded-lg flex flex-col justify-between"
                   >
-                    <span className="text-xs text-th-muted font-semibold truncate" title={div.name}>
+                    <span className="text-xs text-th-muted font-medium truncate" title={div.name}>
                       {div.name}
                     </span>
-                    <span className="font-mono tabular-nums font-bold text-th-text mt-1">
+                    <span className="font-mono tabular-nums font-bold text-th-text mt-0.5">
                       {formatAccounting(divAmt)}
                     </span>
                   </div>
@@ -458,22 +451,22 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
                     }`}
                   >
                     <td className="py-3 px-4 font-medium text-th-text">
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-baseline gap-2 flex-wrap">
                         <span className="text-sm font-semibold">{item.name}</span>
                         {item.uacs && (
-                          <span className="text-xs font-mono font-bold text-th-accent-text bg-th-subtle px-1.5 py-0.5 rounded border border-th-border-strong">
+                          <span className="text-xs font-mono text-th-muted">
                             {item.uacs}
                           </span>
                         )}
                         {item.isContra && (
-                          <span className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded font-semibold">
-                            Contra
+                          <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                            · Contra
                           </span>
                         )}
                       </div>
                       {item.subgroup && (
                         <div className="text-xs text-th-muted mt-0.5">
-                          Subgroup: {item.subgroup}
+                          {item.subgroup}
                         </div>
                       )}
                     </td>
@@ -521,7 +514,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
       {/* Edit Amount Modal for Data Bank */}
       {editingItemId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-th-surface rounded-xl shadow-2xl border-2 border-th-border-strong p-6 animate-in fade-in zoom-in-95">
+          <div className="w-full max-w-md bg-th-surface rounded-xl shadow-2xl border border-th-border-strong p-6 animate-in fade-in zoom-in-95">
             <h3 className="text-lg font-bold text-th-text mb-1">
               Update Banked Balance
             </h3>

@@ -118,70 +118,70 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
         </div>
 
         {/* Options Sub-Tabs */}
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setSubTab('databank')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'databank'
                 ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <Database className="w-4 h-4" />
-            <span>1. Data Bank &amp; Lookup</span>
+            <span>Data Bank</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSubTab('divisions')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'divisions'
                 ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <Building2 className="w-4 h-4" />
-            <span>2. Offices ({divisions.length})</span>
+            <span>Offices ({divisions.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSubTab('lineItems')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'lineItems'
                 ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <Sliders className="w-4 h-4" />
-            <span>3. Accounts List ({lineItems.length})</span>
+            <span>Accounts List ({lineItems.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSubTab('transfer')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'transfer'
                 ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <ArrowLeftRight className="w-4 h-4" />
-            <span>4. Move or Copy Office Data</span>
+            <span>Move or Copy Data</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSubTab('theme')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               subTab === 'theme'
                 ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
             <Palette className="w-4 h-4" />
-            <span>5. Display, Theme &amp; Text Size</span>
+            <span>Display &amp; Theme</span>
           </button>
         </div>
       </div>
@@ -248,11 +248,11 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               </h3>
             </div>
 
-            {/* Light / Dark / System Mode Selection (Top for Immediate Discovery) */}
-            <div className="p-5 bg-th-subtle/60 border border-th-border rounded-2xl space-y-3.5">
+            {/* Light / Dark / System Mode Selection */}
+            <div className="p-4 bg-th-subtle/50 border border-th-border rounded-xl space-y-3">
               <div className="flex items-center gap-2">
-                <h4 className="text-base sm:text-lg font-bold text-th-text">
-                  1. Screen Brightness (Light or Dark Mode)
+                <h4 className="text-sm font-bold uppercase tracking-wide text-th-text">
+                  Screen Brightness
                 </h4>
                 <TipsButton heading="Screen Brightness">
                   <p>
@@ -312,12 +312,12 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             </div>
 
             {/* Text Size & Readability Comfort */}
-            <div className="p-5 bg-th-subtle/60 border border-th-border rounded-2xl space-y-3.5">
+            <div className="p-4 bg-th-subtle/50 border border-th-border rounded-xl space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h4 className="text-base sm:text-lg font-bold text-th-text flex items-center gap-2 flex-wrap">
-                    <Type className="w-5 h-5 text-th-accent-text shrink-0" />
-                    <span>2. Screen Text Size &amp; Readability</span>
+                  <h4 className="text-sm font-bold uppercase tracking-wide text-th-text flex items-center gap-2 flex-wrap">
+                    <Type className="w-4 h-4 text-th-accent-text shrink-0" />
+                    <span>Text Size</span>
                     <TipsButton heading="Text Size">
                       <p>
                         Choose a larger size to make labels, amounts, and buttons easier to read on your monitor.
@@ -454,18 +454,13 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               return (
                 <div className="space-y-5">
                   {/* Recommended Themes */}
-                  <div className="p-5 bg-th-subtle/60 border border-th-border rounded-2xl space-y-4">
+                  <div className="p-4 bg-th-subtle/50 border border-th-border rounded-xl space-y-3.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2.5">
-                        <h4 className="text-base font-bold text-th-text">
-                          Recommended Themes
-                        </h4>
-                        <span className="px-2.5 py-0.5 rounded-md bg-th-primary text-th-primary-fg text-xs font-bold">
-                          {recommendedThemes.length} Presets
-                        </span>
-                      </div>
-                      <span className="text-sm font-semibold text-th-muted">
-                        Applies across both Light &amp; Dark modes
+                      <h4 className="text-sm font-bold uppercase tracking-wide text-th-text">
+                        Recommended Themes
+                      </h4>
+                      <span className="text-xs font-medium text-th-muted">
+                        {recommendedThemes.length} presets · Light &amp; Dark ready
                       </span>
                     </div>
 

@@ -98,11 +98,11 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
       {/* Matrix Header & Controls */}
       <div className="civic-card p-5 sm:p-6 transition-colors">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4 border-b border-th-border">
-          <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)] flex flex-wrap items-center gap-3">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-              <span className="inline-flex items-center gap-2.5">
+          <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)] flex flex-wrap items-baseline gap-3">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-2">
                 <Table className="w-5 h-5 text-th-accent-text shrink-0" />
-                <span>Compare All Offices Side by Side</span>
+                <span>Compare Offices</span>
               </span>
               <TipsButton heading="Compare Offices Table">
                 <p>
@@ -113,16 +113,16 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
                 </p>
               </TipsButton>
             </h2>
-            <span className="px-2.5 py-1 rounded-lg bg-th-subtle border border-th-border text-xs font-bold text-th-muted whitespace-nowrap">
+            <span className="text-xs font-medium text-th-muted whitespace-nowrap tabular-nums">
               {includedDivisions.length} offices · {filteredRows.length} accounts
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={handleExportMatrixCSV}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-xl shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-lg shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>Export Matrix CSV</span>
@@ -131,7 +131,7 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
         </div>
 
         {/* Search and Filters */}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
           <div className="relative flex-[1_1_16rem] min-w-[min(100%,14rem)]">
             <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -139,18 +139,18 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search accounts by name or category..."
-              className="w-full min-h-[42px] pl-10 pr-4 py-2 text-sm text-th-text bg-th-input border border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent"
+              className="w-full min-h-[38px] pl-9 pr-4 py-1.5 text-sm text-th-text bg-th-input border border-th-border-strong rounded-lg focus:outline-hidden focus:border-th-accent"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-none">
               <SlidersHorizontal className="w-4 h-4 text-th-muted shrink-0" />
               <select
                 value={selectedSubsection}
                 onChange={(e) => setSelectedSubsection(e.target.value)}
                 aria-label="Filter by section"
-                className="min-w-0 w-full sm:w-auto min-h-[42px] px-3.5 py-2 text-sm font-semibold bg-th-input border border-th-border-strong rounded-xl text-th-text focus:outline-hidden focus:border-th-accent cursor-pointer"
+                className="min-w-0 w-full sm:w-auto min-h-[38px] px-3 py-1.5 text-sm font-semibold bg-th-input border border-th-border-strong rounded-lg text-th-text focus:outline-hidden focus:border-th-accent cursor-pointer"
               >
                 <option value="all">All Sections</option>
                 <option value="Current Assets">Current Assets</option>
@@ -160,7 +160,7 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
               </select>
             </div>
 
-            <label className="flex items-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl bg-th-subtle border border-th-border-strong text-sm font-bold text-th-text cursor-pointer whitespace-nowrap">
+            <label className="flex items-center gap-2 min-h-[38px] px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-sm font-semibold text-th-text cursor-pointer whitespace-nowrap">
               <input
                 type="checkbox"
                 checked={hideZeroRows}

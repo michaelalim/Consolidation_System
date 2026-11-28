@@ -697,20 +697,13 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   return (
     <div className="space-y-3.5">
       {/* Draft Preview Controls Banner */}
-      <div className="bg-th-subtle border border-th-border-strong rounded-xl p-3.5 sm:px-4 space-y-2.5">
+      <div className="bg-th-subtle border border-th-border rounded-xl p-3 sm:px-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex-[1_1_16rem] min-w-[min(100%,16rem)] flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-th-primary text-th-primary-fg border border-th-border-strong shrink-0">
-              <FileText className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm sm:text-base font-bold text-th-text leading-snug">
-                {statementDisplayName}
-              </div>
-              <p className="text-xs text-th-muted leading-snug">
-                Unsaved preview from uploaded Excel — non-tallying lines are highlighted below.
-              </p>
-            </div>
+          <div className="flex-[1_1_16rem] min-w-[min(100%,16rem)] flex items-center gap-2 min-w-0">
+            <FileText className="w-4 h-4 text-th-accent-text shrink-0" />
+            <span className="text-sm sm:text-base font-bold text-th-text truncate">
+              {statementDisplayName}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -770,8 +763,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
 
         {/* Compact Jump Links + Audit Check Status */}
         <div className="pt-2 border-t border-th-border flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm">
-          <div className="flex flex-wrap items-center gap-2.5 font-semibold text-th-text">
-            <span className="text-th-muted">Jump:</span>
+          <div className="flex flex-wrap items-center gap-2 font-semibold text-th-text">
             {statementType === 'position' && (
               <>
                 <a href="#draft-assets-section" className="hover:text-th-accent-text underline">
@@ -981,7 +973,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
       </div>
 
       {/* Official Financial Statement Draft Document Sheet */}
-      <div className="bg-white text-black p-6 sm:p-12 rounded-2xl border-2 border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
+      <div className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
         {/* Document Header */}
         <div className="text-center mb-8">
           <div className="text-base font-bold">Department of Education</div>

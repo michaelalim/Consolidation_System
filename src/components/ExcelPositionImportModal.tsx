@@ -422,17 +422,17 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
   return (
     <div
       id={`import-row-${row.rowId}`}
-      className={`px-4 py-3.5 grid gap-4 items-start transition-colors scroll-mt-24 ${
+      className={`px-4 py-3 grid gap-4 items-start transition-colors scroll-mt-24 ${
         !isDropdownOpen ? '[content-visibility:auto] [contain-intrinsic-size:auto_116px]' : ''
       } ${
         !row.included
           ? 'opacity-60 bg-th-subtle/50'
           : isDup
-          ? 'bg-amber-500/12 dark:bg-amber-500/15 border-l-4 border-l-amber-500 hover:bg-amber-500/18 dark:hover:bg-amber-500/20'
+          ? 'bg-amber-500/12 dark:bg-amber-500/15 hover:bg-amber-500/18 dark:hover:bg-amber-500/20'
           : isAcceptedDup
           ? 'bg-emerald-500/8 dark:bg-emerald-500/10 hover:bg-emerald-500/12 dark:hover:bg-emerald-500/15'
           : isManualRow
-          ? 'bg-sky-500/5 border-l-4 border-l-sky-500/70 hover:bg-sky-500/10'
+          ? 'bg-sky-500/5 hover:bg-sky-500/10'
           : 'hover:bg-th-subtle/40'
       } ${isPulsed ? 'ring-2 ring-inset ring-amber-400 bg-amber-500/25' : ''} ${
         isDropdownOpen ? 'relative z-40' : 'relative z-auto'
@@ -442,7 +442,7 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
       {/* Large Senior-Friendly Include / Skip Toggle Button */}
       <div className="flex flex-col items-stretch gap-1.5 pt-0.5">
         <label
-          className={`inline-flex items-center justify-center gap-2 px-3 py-2 min-h-[42px] w-full rounded-xl border-2 text-sm font-bold cursor-pointer select-none transition-colors ${
+          className={`inline-flex items-center justify-center gap-2 px-3 py-1.5 min-h-[38px] w-full rounded-lg border text-sm font-bold cursor-pointer select-none transition-colors ${
             !row.included
               ? 'bg-th-surface border-th-border text-th-muted hover:border-th-border-strong'
               : isDup
@@ -504,15 +504,15 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
                 </span>
               )}
             </div>
-            <div className="text-xs sm:text-sm text-sky-800 dark:text-sky-300 font-semibold">
-              Added manually on review form
+            <div className="text-xs text-sky-800 dark:text-sky-300 font-semibold">
+              Manual entry
             </div>
           </div>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`text-base sm:text-lg font-bold break-words leading-snug ${
+                className={`text-sm sm:text-base font-bold break-words leading-snug ${
                   row.included &&
                   (row.isLumpedDepreciation ||
                     row.selectedLineItemId === AGGREGATED_ACCUMULATED_DEPRECIATION_ID)
@@ -534,12 +534,12 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
               )}
               {isAcceptedDup && (
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
-                  Accepted Duplicate · Aggregated
+                  Aggregated duplicate
                 </span>
               )}
             </div>
-            <div className="text-sm text-th-muted font-medium flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span>Excel Row {row.excelRowNumber}</span>
+            <div className="text-xs text-th-muted font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span>Row {row.excelRowNumber}</span>
               {row.sourceColLetter && row.sourceColLetter !== '?' && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -550,7 +550,7 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono font-semibold text-th-text">
-                    Code {row.accountCode}
+                    {row.accountCode}
                   </span>
                 </>
               )}
@@ -559,25 +559,25 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
         )}
 
         {!row.included && row.isSummaryRow && row.summaryReason && (
-          <div className="text-sm font-semibold text-th-muted">
-            Skipped automatically: {row.summaryReason}
+          <div className="text-xs font-medium text-th-muted">
+            Auto-skipped: {row.summaryReason}
           </div>
         )}
 
         {/* Clear plain-language match status (no pill sandwiches) */}
         {row.included && !row.selectedLineItemId && (
-          <div className="inline-flex items-center gap-1.5 text-sm font-bold text-rose-700 dark:text-rose-300">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>Needs an official account — choose on the right</span>
+          <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-300">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>Select official account</span>
           </div>
         )}
         {row.included &&
           (row.isLumpedDepreciation ||
             row.selectedLineItemId === AGGREGATED_ACCUMULATED_DEPRECIATION_ID) && (
-            <div className="inline-flex items-center gap-1.5 text-sm font-bold text-red-700 dark:text-red-400">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+            <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-red-700 dark:text-red-400">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               <span>
-                Temporary Aggregated Notice (red/bold in FS after PPE) — excludes division from Consolidated FS
+                Aggregated depreciation — excluded from Consolidated FS
               </span>
             </div>
           )}
@@ -588,9 +588,9 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
           ) &&
           row.selectedLineItemId &&
           matchType === 'suggested' && (
-          <div className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
-            <Sparkles className="w-4 h-4 shrink-0" />
-            <span>Best guess ({row.recommendation.confidence}%) — please verify</span>
+          <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300">
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span>Suggested ({row.recommendation.confidence}%) — verify</span>
           </div>
         )}
         {row.included &&
@@ -600,9 +600,9 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
           ) &&
           row.selectedLineItemId &&
           matchType === 'alias' && (
-          <div className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-            <BookmarkCheck className="w-4 h-4 shrink-0" />
-            <span>Matched using your saved wording</span>
+          <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+            <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+            <span>Saved match</span>
           </div>
         )}
         {row.included &&
@@ -613,9 +613,9 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
           ) &&
           row.selectedLineItemId &&
           (matchType === 'exact' || matchType === 'normalized') && (
-            <div className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>Matched automatically</span>
+            <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>Matched</span>
             </div>
           )}
         {row.included && isManualRow && row.selectedLineItemId && (
@@ -4125,7 +4125,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   </div>
 
                   {/* Official Read-Only Draft Financial Statement Document for SCBAA */}
-                  <div className="bg-white text-black p-6 sm:p-12 rounded-2xl border-2 border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
+                  <div className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
                     <div className="text-center mb-8">
                       <div className="text-base font-bold">Department of Education</div>
                       <div className="text-base font-bold">Regional Office No. VI</div>
@@ -4699,7 +4699,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 text-th-muted shrink-0" />
-                  <span>{isColumnSettingsOpen ? 'Hide Row & Year Mapping' : 'Adjust Excel Rows & Year Columns'}</span>
+                  <span>{isColumnSettingsOpen ? 'Hide Setup' : 'Rows & Columns'}</span>
                   {isColumnSettingsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
               </div>
@@ -6265,11 +6265,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-3 min-h-[48px] text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border-2 border-th-border-strong rounded-xl cursor-pointer transition-colors"
+              className="px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-xl cursor-pointer transition-colors"
             >
               Cancel
             </button>
@@ -6289,18 +6289,18 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                           !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                       }
                       onClick={() => handleStageTargetToBatch(activeYearTarget)}
-                      className="px-5 py-3 min-h-[48px] text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border-2 border-th-border-strong rounded-xl cursor-pointer transition-colors"
+                      className="px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border border-th-border-strong rounded-xl cursor-pointer transition-colors"
                     >
-                      Load Current Sheet (FY {activeYearTarget.targetYear}) to Form
+                      Load FY {activeYearTarget.targetYear} to Form
                     </button>
                   )}
                 <button
                   type="button"
                   disabled={hasTypoGateBlock || includedPlans.length === 0}
                   onClick={handleSaveAllIncludedSheets}
-                  className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-sm cursor-pointer transition-colors"
+                  className="px-5 py-2.5 min-h-[42px] text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
                 >
-                  Save All {includedPlans.length} Included Statements
+                  Save All {includedPlans.length} Statements
                 </button>
               </>
             ) : activeSheetStatement === 'budget_comparison' ? (
@@ -6318,7 +6318,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   ).length === 0
                 }
                 onClick={handleSaveAllIncludedSheets}
-                className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-sm cursor-pointer transition-colors"
+                className="px-5 py-2.5 min-h-[42px] text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
               >
                 Save Budget Comparison (FY {budgetYear})
               </button>
@@ -6334,7 +6334,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                   }
                   onClick={handleSaveAllIncludedSheets}
-                  className="px-5 py-3 min-h-[48px] text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border-2 border-th-border-strong rounded-xl cursor-pointer transition-colors"
+                  className="px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border border-th-border-strong rounded-xl cursor-pointer transition-colors"
                 >
                   Save Directly (FY {selectedYear})
                 </button>
@@ -6348,9 +6348,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                   }
                   onClick={() => handleStageTargetToBatch(activeYearTarget)}
-                  className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-sm cursor-pointer transition-colors"
+                  className="px-5 py-2.5 min-h-[42px] text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
                 >
-                  Load {stats.includedCount} Rows into Form Table
+                  Load {stats.includedCount} Rows to Form
                 </button>
               </>
             ) : (
@@ -6366,9 +6366,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                         !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                     }
                     onClick={() => handleStageTargetToBatch(activeYearTarget)}
-                    className="px-5 py-3 min-h-[48px] text-base font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border-2 border-th-border-strong rounded-xl cursor-pointer transition-colors"
+                    className="px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border border-th-border-strong rounded-xl cursor-pointer transition-colors"
                   >
-                    Load FY {activeYearTarget.targetYear} into Form Table
+                    Load FY {activeYearTarget.targetYear} to Form
                   </button>
                 )}
                 <button
@@ -6382,10 +6382,10 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                   }
                   onClick={handleSaveAllIncludedSheets}
-                  className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-sm cursor-pointer transition-colors"
+                  className="px-5 py-2.5 min-h-[42px] text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
                 >
                   {targetsToSave.length > 0
-                    ? `Save Matched Rows (${targetsToSave.map((t) => `FY ${t.targetYear}`).join(' & ')})`
+                    ? `Save Matched (${targetsToSave.map((t) => `FY ${t.targetYear}`).join(' & ')})`
                     : 'Verify Only Mode'}
                 </button>
               </>

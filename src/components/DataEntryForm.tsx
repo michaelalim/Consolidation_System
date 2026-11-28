@@ -17,7 +17,6 @@ import * as XLSX from 'xlsx';
 import { 
   Plus, 
   Trash2, 
-  Calendar, 
   Check, 
   FileText, 
   ChevronRight, 
@@ -32,7 +31,6 @@ import {
   Zap,
   ArrowDown,
   AlertCircle,
-  PenTool,
   Calculator,
   Upload,
   Info,
@@ -1037,16 +1035,16 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
       {/* Batch & Quick Data Entry Card */}
       <div className="civic-card overflow-visible transition-colors">
         {/* Header with Plain-English Title and Actions */}
-        <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between border-b border-th-border gap-x-4 gap-y-3">
+        <div className="px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between border-b border-th-border gap-x-4 gap-y-3">
           <div className="flex-[1_1_17rem] min-w-[min(100%,17rem)]">
             <h3 className="font-display text-base sm:text-lg font-bold text-th-text flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-2">
                 <Layers className="w-4 h-4 text-th-accent-text shrink-0" />
-                <span>1. Quick Add &amp; Batch Entry</span>
+                <span>Quick Add &amp; Batch Entry</span>
               </span>
               {validStagedCount > 0 && (
                 <span className="text-xs font-semibold text-th-accent-text whitespace-nowrap">
-                  · {validStagedCount} ready to save
+                  · {validStagedCount} ready
                 </span>
               )}
               <TipsButton heading="Quick Add & Batch Tips">
@@ -1085,33 +1083,33 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[40px] text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover px-4 py-1.5 rounded-lg border border-th-excel-border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+              className="min-h-[38px] text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover px-3.5 py-1.5 rounded-lg border border-th-excel-border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
               title="Upload any financial statement Excel (.xlsx, .xls) file with Year headers (e.g. 2025, 2024) and line items before amounts"
             >
               <Upload className="w-4 h-4 shrink-0" />
-              <span>Upload Excel File</span>
+              <span>Upload Excel</span>
             </button>
             <button
               type="button"
               onClick={handleAddStagedRow}
-              className="min-h-[40px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle border border-th-border-strong px-3.5 py-1.5 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[38px] text-sm font-semibold text-th-text bg-th-surface hover:bg-th-subtle border border-th-border-strong px-3 py-1.5 rounded-lg transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4 text-th-muted shrink-0" />
-              <span>Add 1 Row</span>
+              <span>Row</span>
             </button>
             <button
               type="button"
               onClick={handleAdd5StagedRows}
-              className="min-h-[40px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle border border-th-border-strong px-3.5 py-1.5 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[38px] text-sm font-semibold text-th-text bg-th-surface hover:bg-th-subtle border border-th-border-strong px-3 py-1.5 rounded-lg transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4 text-th-muted shrink-0" />
-              <span>Add 5 Rows</span>
+              <span>5 Rows</span>
             </button>
             {/* [live_edit] Toggle button for Live Financial Statement side preview */}
             <button
               type="button"
               onClick={() => setIsLiveEditOpen((prev) => !prev)}
-              className={`min-h-[40px] text-sm font-bold px-3.5 py-1.5 rounded-lg border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[38px] text-sm font-semibold px-3 py-1.5 rounded-lg border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 isLiveEditOpen
                   ? 'bg-th-accent text-th-accent-fg border-th-accent'
                   : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
@@ -1119,7 +1117,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               title="Open or hide a live report preview beside your entries"
             >
               <PanelRight className="w-4 h-4 shrink-0" />
-              <span>Live Statement Preview</span>
+              <span>Live Preview</span>
             </button>
           </div>
         </div>
@@ -1143,18 +1141,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
         {/* PRIMARY DATA ENTRY & ENCODING STATION (Flat Surface Band, No Nested Card) */}
         <div className="px-5 sm:px-6 py-4 bg-th-subtle/35 border-b border-th-border">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2 min-w-[min(100%,14rem)]">
-              <PenTool className="w-4 h-4 text-th-accent-text shrink-0" />
-              <h4 className="text-sm sm:text-base font-bold text-th-text">
-                Quick Add an Account
-              </h4>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-th-muted shrink-0">
-              <Calendar className="w-3.5 h-3.5 shrink-0" />
-              <span className="whitespace-nowrap">FY {selectedYear}</span>
-            </div>
-          </div>
 
           <form onSubmit={handleAddTopItemToBatch} className="space-y-3">
             <div className="flex flex-wrap items-end gap-3">
@@ -1338,24 +1324,13 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           }}
         >
           {stagedEntries.length === 0 ? (
-            <div className="py-2 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-sm font-medium text-th-muted min-w-0">
-                <Layers className="w-4 h-4 text-th-accent-text shrink-0" />
-                <span>No pending entries in batch yet — add above or upload an Excel file.</span>
-                <TipsButton heading="About the Pending Batch List">
-                  <p>
-                    Accounts added via <strong className="text-th-text">Quick Add</strong> or <strong className="text-th-text">Upload Excel File</strong> appear here for final review before saving to the official ledger.
-                  </p>
-                </TipsButton>
-              </div>
-              <button
-                type="button"
-                onClick={handleAddStagedRow}
-                className="min-h-[38px] px-3.5 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle border border-th-border-strong rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Blank Row</span>
-              </button>
+            <div className="py-1 flex items-center gap-2 text-sm text-th-muted">
+              <span>No pending entries — quick-add above, click + Row, or upload Excel.</span>
+              <TipsButton heading="About the Pending Batch List">
+                <p>
+                  Accounts added via <strong className="text-th-text">Quick Add</strong> or <strong className="text-th-text">Upload Excel</strong> appear here for final review before saving to the official ledger.
+                </p>
+              </TipsButton>
             </div>
           ) : (
             <>
@@ -1674,22 +1649,20 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         </div>
       </div>
 
-      {/* 2. Saved Balances for this Office & Fiscal Year */}
+      {/* Saved Balances for this Office & Fiscal Year */}
       <div className="civic-card overflow-hidden transition-colors">
-        <div className="px-5 sm:px-6 py-5 border-b border-th-border bg-th-subtle/50 space-y-4">
+        <div className="px-5 sm:px-6 py-4 border-b border-th-border bg-th-subtle/40 space-y-3.5">
           {/* Row 1: Title on Left, Primary Report Navigation CTA on Right */}
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
             <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)]">
-              <h4 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-                <span className="inline-flex items-center gap-2.5">
-                  <FileText className="w-5 h-5 text-th-accent-text shrink-0" />
-                  <span>2. Saved Balances: {currentDivision?.name} (FY {selectedYear})</span>
-                </span>
+              <h4 className="font-display text-base sm:text-lg font-bold text-th-text flex items-center gap-2 flex-wrap">
+                <FileText className="w-4 h-4 text-th-accent-text shrink-0" />
+                <span>Saved Balances</span>
                 <TipsButton heading="Saved Balances Ledger">
                   <p>
                     {showZeroBalancesInLedger
-                      ? 'Currently showing all accounts including zero balances. Click "Hide Zero Balances" to hide empty lines.'
-                      : 'Zero-balance accounts are hidden automatically so this list stays clean and easy to read. Click "Show All Accounts" to inspect every account.'}
+                      ? 'Currently showing all accounts including zero balances. Click "Hide Zeroes" to hide empty lines.'
+                      : 'Zero-balance accounts are hidden automatically so this list stays clean. Click "Show All" to inspect every account.'}
                   </p>
                 </TipsButton>
               </h4>
@@ -1698,35 +1671,27 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <button
               type="button"
               onClick={onNavigateToViewFS}
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-xl transition-colors text-left cursor-pointer shadow-xs shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-sm font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-lg transition-colors cursor-pointer shadow-2xs shrink-0"
             >
-              <span>
-                {selectedStatement === 'performance'
-                  ? 'View Statement of Financial Performance'
-                  : selectedStatement === 'cash_flows'
-                  ? 'View Statement of Cash Flows'
-                  : selectedStatement === 'net_assets'
-                  ? 'View Statement of Changes in Net Assets/Equity'
-                  : 'View Statement of Financial Position'}
-              </span>
+              <span>View Report</span>
               <ChevronRight className="w-4 h-4 shrink-0" />
             </button>
           </div>
 
-          {/* Row 2: Tidy Action Toolbar — View/Select Controls Left, Destructive Reset Right */}
-          <div className="pt-3.5 border-t border-th-border flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2.5">
+          {/* Row 2: Tidy Action Toolbar */}
+          <div className="pt-3 border-t border-th-border flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowZeroBalancesInLedger(!showZeroBalancesInLedger)}
-                className="px-4 py-2 min-h-[40px] text-sm font-bold text-th-text bg-th-surface border border-th-border-strong rounded-xl hover:bg-th-subtle-hover transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-semibold text-th-text bg-th-surface border border-th-border-strong rounded-lg hover:bg-th-subtle-hover transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {showZeroBalancesInLedger ? (
-                  <EyeOff className="w-4 h-4 text-th-muted shrink-0" />
+                  <EyeOff className="w-3.5 h-3.5 text-th-muted shrink-0" />
                 ) : (
-                  <Eye className="w-4 h-4 text-th-muted shrink-0" />
+                  <Eye className="w-3.5 h-3.5 text-th-muted shrink-0" />
                 )}
-                <span>{showZeroBalancesInLedger ? 'Hide Zero Balances' : 'Show All Accounts'}</span>
+                <span>{showZeroBalancesInLedger ? 'Hide Zeroes' : 'Show All'}</span>
               </button>
 
               <button
@@ -1735,23 +1700,23 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                   setIsSelectMultipleMode((prev) => !prev);
                   setSelectedRecordedIds([]);
                 }}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-bold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isSelectMultipleMode
                     ? 'bg-th-primary text-th-primary-fg border-th-primary'
                     : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
                 }`}
               >
-                <span>{isSelectMultipleMode ? 'Cancel Select' : 'Select Multiples'}</span>
+                <span>{isSelectMultipleMode ? 'Cancel Select' : 'Select'}</span>
               </button>
 
               {selectedRecordedIds.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setPendingDeleteSelectedRecorded(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
                 >
-                  <Trash2 className="w-4 h-4 shrink-0" />
-                  <span>Delete Selected ({selectedRecordedIds.length})</span>
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Delete ({selectedRecordedIds.length})</span>
                 </button>
               )}
 
@@ -1764,10 +1729,10 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                   setDeletedHistory((prev) => prev.slice(0, -1));
                 }}
                 disabled={deletedHistory.length === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-sm font-bold rounded-xl border border-th-border-strong bg-th-surface text-th-text hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-semibold rounded-lg border border-th-border-strong bg-th-surface text-th-text hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title={deletedHistory.length > 0 ? 'Undo last delete' : 'Nothing to undo'}
               >
-                <RotateCcw className="w-4 h-4 shrink-0" />
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <span>Undo</span>
               </button>
             </div>
@@ -1775,11 +1740,11 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <button
               type="button"
               onClick={() => setIsDeleteAllConfirmOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] text-sm font-bold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Delete all records and reset all balances to zero for this division and year"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-semibold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Reset all balances to zero for this division and year"
             >
-              <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
-              <span>Reset All to Zero</span>
+              <Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
+              <span>Reset to Zero</span>
             </button>
           </div>
         </div>
@@ -1857,61 +1822,53 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
         {/* Cash Reconciliation Summary for Statement of Cash Flows */}
         {selectedStatement === 'cash_flows' && (
-          <div className="mx-6 mt-5 p-4 rounded-xl border-2 border-th-border bg-th-subtle">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <span className="text-sm font-bold uppercase tracking-wider text-th-text flex items-center gap-1.5">
-                <Calculator className="w-4 h-4 text-th-muted" />
-                Cash Flows Reconciliation (FY {selectedYear})
-              </span>
-              <span className="text-sm text-th-muted font-semibold">
-                Comparative Prior: FY {comparativeYear}
+          <div className="mx-5 sm:mx-6 mt-4 border border-th-border rounded-xl bg-th-subtle/40 overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-th-border flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-th-muted">
+              <span className="flex items-center gap-1.5">
+                <Calculator className="w-3.5 h-3.5 shrink-0" />
+                Cash Flows Summary
               </span>
             </div>
-            <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 gap-3 text-sm">
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border">
-                <div className="text-sm text-th-muted font-semibold">Net Operating Activities</div>
-                <div className={`text-lg font-bold font-mono mt-1 ${cashFlowsSummary.netOperating < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
+            <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-3 divide-y @md:divide-y-0 @md:divide-x divide-th-border text-sm">
+              <div className="p-3.5">
+                <div className="text-xs text-th-muted font-semibold">Net Operating</div>
+                <div className={`text-base font-bold font-mono tabular-nums mt-0.5 ${cashFlowsSummary.netOperating < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
                   {formatAccounting(cashFlowsSummary.netOperating)}
                 </div>
               </div>
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border">
-                <div className="text-sm text-th-muted font-semibold">Net Investing Activities</div>
-                <div className={`text-lg font-bold font-mono mt-1 ${cashFlowsSummary.netInvesting < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
+              <div className="p-3.5">
+                <div className="text-xs text-th-muted font-semibold">Net Investing</div>
+                <div className={`text-base font-bold font-mono tabular-nums mt-0.5 ${cashFlowsSummary.netInvesting < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
                   {formatAccounting(cashFlowsSummary.netInvesting)}
                 </div>
               </div>
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border">
-                <div className="text-sm text-th-muted font-semibold">Net Financing Activities</div>
-                <div className={`text-lg font-bold font-mono mt-1 ${cashFlowsSummary.netFinancing < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
+              <div className="p-3.5">
+                <div className="text-xs text-th-muted font-semibold">Net Financing</div>
+                <div className={`text-base font-bold font-mono tabular-nums mt-0.5 ${cashFlowsSummary.netFinancing < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
                   {formatAccounting(cashFlowsSummary.netFinancing)}
                 </div>
               </div>
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border-strong">
-                <div className="text-sm text-th-text font-bold">Increase(Decrease) in Cash</div>
-                <div className={`text-lg font-extrabold font-mono mt-1 ${cashFlowsSummary.netIncreaseDecrease < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
+              <div className="p-3.5 border-t border-th-border">
+                <div className="text-xs text-th-muted font-semibold">Increase / (Decrease)</div>
+                <div className={`text-base font-bold font-mono tabular-nums mt-0.5 ${cashFlowsSummary.netIncreaseDecrease < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
                   {formatAccounting(cashFlowsSummary.netIncreaseDecrease)}
                 </div>
               </div>
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border-strong">
-                <div className="text-sm text-th-text font-bold flex items-center justify-between gap-2">
-                  <span>Cash &amp; Eq., January 1</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-th-muted font-semibold">
-                      {selectedYear === '2024' ? '(No 2023 Data)' : '(Prior Dec 31)'}
-                    </span>
-                    {selectedYear === '2024' && !isEditingJan1_2024 && (
-                      <button
-                        type="button"
-                        onClick={handleStartEditJan1_2024}
-                        className="text-xs font-bold text-th-accent-text hover:underline cursor-pointer"
-                      >
-                        Adjust
-                      </button>
-                    )}
-                  </div>
+              <div className="p-3.5 border-t border-th-border">
+                <div className="text-xs text-th-muted font-semibold flex items-center justify-between gap-2">
+                  <span>Cash, Jan 1</span>
+                  {selectedYear === '2024' && !isEditingJan1_2024 && (
+                    <button
+                      type="button"
+                      onClick={handleStartEditJan1_2024}
+                      className="text-xs font-bold text-th-accent-text hover:underline cursor-pointer"
+                    >
+                      Adjust
+                    </button>
+                  )}
                 </div>
                 {selectedYear === '2024' && isEditingJan1_2024 ? (
-                  <div className="mt-1.5 flex items-center gap-1.5">
+                  <div className="mt-1 flex items-center gap-1.5">
                     <input
                       type="text"
                       value={jan1_2024Input}
@@ -1946,7 +1903,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="text-lg font-extrabold font-mono mt-1 text-th-text">
+                  <div className="text-base font-bold font-mono tabular-nums mt-0.5 text-th-text">
                     {formatAccounting(
                       currentDbEntries['cf-sum-beg-cash'] !== undefined
                         ? currentDbEntries['cf-sum-beg-cash']
@@ -1955,14 +1912,11 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                   </div>
                 )}
               </div>
-              <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/40 rounded-lg border-2 border-emerald-300 dark:border-emerald-700">
-                <div className="text-sm text-emerald-800 dark:text-emerald-300 font-bold flex items-center justify-between gap-2">
-                  <span>Cash &amp; Eq., December 31</span>
-                  <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold">
-                    {Math.abs(cashFlowsSummary.fxEffects) >= 0.005 ? 'Jan 1 + Net Change + FX' : 'Jan 1 + Net Change'}
-                  </span>
+              <div className="p-3.5 border-t border-th-border bg-emerald-50/60 dark:bg-emerald-950/30">
+                <div className="text-xs text-emerald-800 dark:text-emerald-300 font-bold">
+                  Cash, Dec 31
                 </div>
-                <div className="text-lg font-extrabold font-mono mt-1 text-emerald-900 dark:text-emerald-200">
+                <div className="text-base font-extrabold font-mono tabular-nums mt-0.5 text-emerald-900 dark:text-emerald-200">
                   {formatAccounting(currentDbEntries['cf-sum-end-cash'] !== undefined ? currentDbEntries['cf-sum-end-cash'] : cashFlowsSummary.december31Cash)}
                 </div>
               </div>
@@ -1972,37 +1926,29 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
         {/* Reconciliation Summary for Statement of Changes in Net Assets/Equity */}
         {selectedStatement === 'net_assets' && (
-          <div className="mx-6 mt-5 p-4 rounded-xl border-2 border-th-border bg-th-subtle">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <span className="text-sm font-bold uppercase tracking-wider text-th-text flex items-center gap-1.5">
-                <Calculator className="w-4 h-4 text-th-muted" />
-                Net Assets / Equity Reconciliation (FY {selectedYear})
-              </span>
-              <span className="text-sm text-th-muted font-semibold">
-                Comparative Prior: FY {comparativeYear}
+          <div className="mx-5 sm:mx-6 mt-4 border border-th-border rounded-xl bg-th-subtle/40 overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-th-border flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-th-muted">
+              <span className="flex items-center gap-1.5">
+                <Calculator className="w-3.5 h-3.5 shrink-0" />
+                Net Assets Summary
               </span>
             </div>
-            <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-5 gap-3 text-sm">
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border-strong">
-                <div className="text-sm text-th-text font-bold flex items-center justify-between gap-2">
-                  <span>Balance at Jan 1</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-th-muted font-semibold">
-                      {selectedYear === '2024' ? '(No 2023 Data)' : '(Prior Dec 31)'}
-                    </span>
-                    {selectedYear === '2024' && !isEditingJan1_2024 && (
-                      <button
-                        type="button"
-                        onClick={handleStartEditJan1_2024}
-                        className="text-xs font-bold text-th-accent-text hover:underline cursor-pointer"
-                      >
-                        Adjust
-                      </button>
-                    )}
-                  </div>
+            <div className="grid grid-cols-1 @md:grid-cols-2 @2xl:grid-cols-5 divide-y @2xl:divide-y-0 @2xl:divide-x divide-th-border text-sm">
+              <div className="p-3.5">
+                <div className="text-xs text-th-muted font-semibold flex items-center justify-between gap-2">
+                  <span>Jan 1 Balance</span>
+                  {selectedYear === '2024' && !isEditingJan1_2024 && (
+                    <button
+                      type="button"
+                      onClick={handleStartEditJan1_2024}
+                      className="text-xs font-bold text-th-accent-text hover:underline cursor-pointer"
+                    >
+                      Adjust
+                    </button>
+                  )}
                 </div>
                 {selectedYear === '2024' && isEditingJan1_2024 ? (
-                  <div className="mt-1.5 flex items-center gap-1.5">
+                  <div className="mt-1 flex items-center gap-1.5">
                     <input
                       type="text"
                       value={jan1_2024Input}
@@ -2037,7 +1983,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="text-lg font-extrabold font-mono mt-1 text-th-text">
+                  <div className="text-base font-bold font-mono tabular-nums mt-0.5 text-th-text">
                     {formatAccounting(
                       currentDbEntries['na-beg-balance'] !== undefined
                         ? currentDbEntries['na-beg-balance']
@@ -2047,36 +1993,32 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                 )}
               </div>
 
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border">
-                <div className="text-sm text-th-muted font-semibold">Beg. Adjustments</div>
-                <div className={`text-lg font-bold font-mono mt-1 ${netAssetsSummary.totalBeginningAdjustments < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
+              <div className="p-3.5">
+                <div className="text-xs text-th-muted font-semibold">Beg. Adjustments</div>
+                <div className={`text-base font-bold font-mono tabular-nums mt-0.5 ${netAssetsSummary.totalBeginningAdjustments < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
                   {formatAccounting(netAssetsSummary.totalBeginningAdjustments)}
                 </div>
               </div>
 
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border-strong">
-                <div className="text-sm text-th-text font-bold flex items-center justify-between">
-                  <span>Restated Balance</span>
-                  <span className="text-xs text-th-muted font-bold">Auto</span>
-                </div>
-                <div className={`text-lg font-extrabold font-mono mt-1 ${netAssetsSummary.restatedBalance < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
+              <div className="p-3.5">
+                <div className="text-xs text-th-muted font-semibold">Restated Balance</div>
+                <div className={`text-base font-bold font-mono tabular-nums mt-0.5 ${netAssetsSummary.restatedBalance < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
                   {formatAccounting(netAssetsSummary.restatedBalance)}
                 </div>
               </div>
 
-              <div className="p-3.5 bg-th-surface rounded-lg border border-th-border">
-                <div className="text-sm text-th-muted font-semibold">Calendar Year Changes</div>
-                <div className={`text-lg font-bold font-mono mt-1 ${netAssetsSummary.totalCalendarYearChanges < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
+              <div className="p-3.5">
+                <div className="text-xs text-th-muted font-semibold">CY Changes</div>
+                <div className={`text-base font-bold font-mono tabular-nums mt-0.5 ${netAssetsSummary.totalCalendarYearChanges < 0 ? 'text-red-600 dark:text-red-400' : 'text-th-text'}`}>
                   {formatAccounting(netAssetsSummary.totalCalendarYearChanges)}
                 </div>
               </div>
 
-              <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/40 rounded-lg border-2 border-emerald-300 dark:border-emerald-700">
-                <div className="text-sm text-emerald-800 dark:text-emerald-300 font-bold flex items-center justify-between gap-2">
-                  <span>Balance at Dec 31</span>
-                  <span className="text-xs text-emerald-700 dark:text-emerald-300 font-bold">Restated + CY</span>
+              <div className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/30">
+                <div className="text-xs text-emerald-800 dark:text-emerald-300 font-bold">
+                  Balance at Dec 31
                 </div>
-                <div className={`text-lg font-extrabold font-mono mt-1 ${netAssetsSummary.december31Balance < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-900 dark:text-emerald-200'}`}>
+                <div className={`text-base font-extrabold font-mono tabular-nums mt-0.5 ${netAssetsSummary.december31Balance < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-900 dark:text-emerald-200'}`}>
                   {formatAccounting(netAssetsSummary.december31Balance)}
                 </div>
               </div>
@@ -2085,16 +2027,16 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         )}
 
         {/* Ledger Search Filter */}
-        <div className="px-4 sm:px-6 py-3.5 bg-th-subtle/50 border-b border-th-border flex flex-col @lg:flex-row items-stretch @lg:items-center gap-3">
+        <div className="px-4 sm:px-6 py-3 bg-th-subtle/40 border-b border-th-border flex flex-col @lg:flex-row items-stretch @lg:items-center gap-3">
           <input
             type="text"
             value={ledgerSearch}
             onChange={(e) => setLedgerSearch(e.target.value)}
-            placeholder="Search within recorded accounts..."
-            className="flex-1 min-w-0 px-4 py-2.5 text-base bg-th-input border border-th-border-strong rounded-xl text-th-text font-medium placeholder:text-th-muted focus:outline-hidden focus:border-th-accent focus:ring-2 focus:ring-th-accent/20"
+            placeholder="Search recorded accounts..."
+            className="flex-1 min-w-0 px-3.5 py-2 text-sm bg-th-input border border-th-border-strong rounded-lg text-th-text font-medium placeholder:text-th-muted focus:outline-hidden focus:border-th-accent"
           />
-          <span className="self-start @lg:self-auto text-sm font-bold text-th-text whitespace-nowrap bg-th-surface px-3.5 py-2 rounded-xl border border-th-border">
-            {ledgerAccountsList.length} {showZeroBalancesInLedger ? 'accounts listed' : 'recorded items'}
+          <span className="self-start @lg:self-auto text-xs font-semibold text-th-muted whitespace-nowrap tabular-nums">
+            {ledgerAccountsList.length} {showZeroBalancesInLedger ? 'accounts' : 'items'}
           </span>
         </div>
 
@@ -2259,49 +2201,32 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                             </>
                           )}
                           {item.id === 'cf-sum-beg-cash' && (
-                            <span className="text-xs text-th-text bg-th-subtle px-2.5 py-0.5 rounded-md font-bold border border-th-border-strong">
-                              {selectedYear === '2024' ? 'Adjustable (No 2023 Data)' : 'Default: Prior Dec 31'}
+                            <span className="text-xs text-th-muted font-medium">
+                              · {selectedYear === '2024' ? 'Editable 2024' : 'Prior Dec 31'}
                             </span>
                           )}
-                          {item.id === 'cf-sum-end-cash' && (
-                            <span className="text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-md font-bold border border-emerald-300 dark:border-emerald-700">
-                              Auto: Jan 1 + Net Change
-                            </span>
-                          )}
-                          {item.id === 'cf-sum-net-inc-dec' && (
-                            <span className="text-xs text-th-text bg-th-subtle px-2.5 py-0.5 rounded-md font-bold border border-th-border-strong">
-                              Auto: Net Inflows - Outflows
+                          {(item.id === 'cf-sum-end-cash' ||
+                            item.id === 'cf-sum-net-inc-dec' ||
+                            item.id === 'na-restated-balance' ||
+                            item.id === 'na-end-balance') && (
+                            <span className="text-xs text-th-muted font-medium">
+                              · Auto
                             </span>
                           )}
                           {item.id === 'na-beg-balance' && (
-                            <span className="text-xs text-th-text bg-th-subtle px-2.5 py-0.5 rounded-md font-bold border border-th-border-strong">
-                              {selectedYear === '2024' ? 'Adjustable (No 2023 Data)' : 'Auto: Prior Dec 31'}
-                            </span>
-                          )}
-                          {item.id === 'na-restated-balance' && (
-                            <span className="text-xs text-th-text bg-th-subtle px-2.5 py-0.5 rounded-md font-bold border border-th-border-strong">
-                              Auto: Jan 1 + Adjustments
-                            </span>
-                          )}
-                          {item.id === 'na-end-balance' && (
-                            <span className="text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-md font-bold border border-emerald-300 dark:border-emerald-700">
-                              Auto: Restated + CY Changes
+                            <span className="text-xs text-th-muted font-medium">
+                              · {selectedYear === '2024' ? 'Editable 2024' : 'Auto'}
                             </span>
                           )}
                           {item.isContra && (
-                            <span className="text-xs text-th-muted bg-th-subtle px-2.5 py-0.5 rounded-md font-bold border border-th-border">
-                              Contra
-                            </span>
-                          )}
-                          {!hasValue && (
-                            <span className="text-xs text-th-muted font-mono font-semibold">
-                              (Zero)
+                            <span className="text-xs text-amber-700 dark:text-amber-300 font-medium">
+                              · Contra
                             </span>
                           )}
                         </div>
                         {item.subgroup && (
-                          <div className="text-sm text-th-muted font-medium mt-0.5">
-                            Subgroup: {item.subgroup}
+                          <div className="text-xs text-th-muted mt-0.5">
+                            {item.subgroup}
                           </div>
                         )}
                         {showAggBadge && aggRec && isAggExpanded && (
@@ -2381,10 +2306,10 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                         )}
                       </td>
 
-                      <td className="py-3.5 px-6 text-right">
+                      <td className="py-3 px-6 text-right">
                         {isAutoComputedCashFlow ? (
-                          <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold bg-th-subtle text-th-muted border border-th-border-strong">
-                            Auto-Computed
+                          <span className="text-xs font-medium text-th-muted">
+                            Auto
                           </span>
                         ) : isEditable2024Jan1 ? (
                           isEditingJan1_2024 ? (
@@ -2392,42 +2317,42 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                               <button
                                 type="button"
                                 onClick={handleSaveJan1_2024}
-                                className="inline-flex items-center gap-1 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                               >
-                                <Check className="w-4 h-4" />
+                                <Check className="w-3.5 h-3.5" />
                                 <span>Save</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setIsEditingJan1_2024(false)}
-                                className="inline-flex items-center gap-1 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover px-3 py-2 rounded-xl border border-th-border-strong transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-th-text bg-th-subtle hover:bg-th-subtle-hover px-3 py-1.5 rounded-lg border border-th-border-strong transition-colors cursor-pointer"
                               >
                                 Cancel
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center justify-end gap-2.5">
+                            <div className="flex items-center justify-end gap-2">
                               <button
                                 type="button"
                                 onClick={handleStartEditJan1_2024}
-                                className="text-sm font-bold text-th-text hover:text-th-primary-fg hover:bg-th-primary px-3.5 py-2 rounded-xl bg-th-subtle border border-th-border-strong transition-colors cursor-pointer"
+                                className="text-xs sm:text-sm font-semibold text-th-text hover:text-th-primary-fg hover:bg-th-primary px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border-strong transition-colors cursor-pointer"
                               >
-                                {hasValue ? 'Adjust Amount' : 'Set Jan 1 Balance'}
+                                {hasValue ? 'Adjust' : 'Set Jan 1'}
                               </button>
                               {hasValue && (
                                 <button
                                   type="button"
                                   onClick={() => setPendingDeleteRecordedItem(item)}
-                                  className="text-th-muted hover:text-red-700 dark:hover:text-red-400 p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
+                                  className="text-th-muted hover:text-red-700 dark:hover:text-red-400 p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
                                   title="Reset to zero"
                                 >
-                                  <Trash2 className="w-5 h-5" />
+                                  <Trash2 className="w-4 h-4" />
                                 </button>
                               )}
                             </div>
                           )
                         ) : (
-                          <div className="flex items-center justify-end gap-2.5">
+                          <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => {
@@ -2437,19 +2362,19 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                                 ]);
                                 window.scrollTo({ top: 220, behavior: 'smooth' });
                               }}
-                              className="min-h-[42px] text-sm sm:text-base font-bold text-th-text hover:text-th-primary-fg hover:bg-th-primary px-4 py-2 rounded-xl bg-th-subtle border-2 border-th-border-strong transition-colors cursor-pointer"
+                              className="min-h-[36px] text-xs sm:text-sm font-semibold text-th-text hover:text-th-primary-fg hover:bg-th-primary px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border-strong transition-colors cursor-pointer"
                             >
-                              {hasValue ? 'Edit Amount' : 'Add Amount'}
+                              {hasValue ? 'Edit' : 'Add'}
                             </button>
                             {hasValue && (
                               <button
                                 type="button"
                                 onClick={() => setPendingDeleteRecordedItem(item)}
-                                className="min-w-[42px] min-h-[42px] flex items-center justify-center text-th-muted hover:text-red-700 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/50 border border-transparent hover:border-red-200 dark:hover:border-red-800 transition-colors cursor-pointer"
+                                className="min-w-[36px] min-h-[36px] flex items-center justify-center text-th-muted hover:text-red-700 dark:hover:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 border border-transparent hover:border-red-200 dark:hover:border-red-800 transition-colors cursor-pointer"
                                 title="Reset to zero"
                                 aria-label={`Reset ${item.name} to zero`}
                               >
-                                <Trash2 className="w-5 h-5" />
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             )}
                           </div>

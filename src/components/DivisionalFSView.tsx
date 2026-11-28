@@ -619,83 +619,75 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         </div>
 
         {/* Compact Section Jumps */}
-        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-th-border text-xs font-semibold text-th-muted">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>Jump:</span>
-            {selectedStatement === 'position' && (
-              <>
-                <a href="#assets-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Assets</a>
-                <span aria-hidden="true">·</span>
-                <a href="#liabilities-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Liabilities</a>
-                <span aria-hidden="true">·</span>
-                <a href="#equity-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Equity</a>
-              </>
-            )}
-            {selectedStatement === 'performance' && (
-              <>
-                <a href="#div-revenue-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Revenue</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-expenses-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Operating Expenses</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-surplus-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Surplus/(Deficit)</a>
-              </>
-            )}
-            {selectedStatement === 'cash_flows' && (
-              <>
-                <a href="#div-cf-operating" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Operating</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-cf-investing" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Investing</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-cf-financing" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Financing</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-cf-reconciliation" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Cash Reconciliation</a>
-              </>
-            )}
-            {selectedStatement === 'net_assets' && (
-              <>
-                <a href="#div-na-beginning" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Restated Balance</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-na-changes" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Calendar Year Changes</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-na-ending" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Ending Balance</a>
-              </>
-            )}
-            {selectedStatement === 'budget_comparison' && (
-              <>
-                <a href="#div-bc-receipts" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Receipts</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-bc-payments" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Payments</a>
-                <span aria-hidden="true">·</span>
-                <a href="#div-bc-net" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Net Receipts/Payment</a>
-              </>
-            )}
-          </div>
-          <span className="font-mono font-medium whitespace-nowrap tabular-nums">
-            {currentDivision?.name} · FY {selectedYear} vs {priorYear}
-          </span>
+        <div className="hidden sm:flex flex-wrap items-center gap-2 pt-2.5 border-t border-th-border text-xs font-semibold text-th-muted">
+          {selectedStatement === 'position' && (
+            <>
+              <a href="#assets-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Assets</a>
+              <span aria-hidden="true">·</span>
+              <a href="#liabilities-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Liabilities</a>
+              <span aria-hidden="true">·</span>
+              <a href="#equity-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Equity</a>
+            </>
+          )}
+          {selectedStatement === 'performance' && (
+            <>
+              <a href="#div-revenue-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Revenue</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-expenses-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Operating Expenses</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-surplus-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Surplus/(Deficit)</a>
+            </>
+          )}
+          {selectedStatement === 'cash_flows' && (
+            <>
+              <a href="#div-cf-operating" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Operating</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-cf-investing" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Investing</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-cf-financing" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Financing</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-cf-reconciliation" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Cash Reconciliation</a>
+            </>
+          )}
+          {selectedStatement === 'net_assets' && (
+            <>
+              <a href="#div-na-beginning" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Restated Balance</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-na-changes" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Calendar Year Changes</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-na-ending" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Ending Balance</a>
+            </>
+          )}
+          {selectedStatement === 'budget_comparison' && (
+            <>
+              <a href="#div-bc-receipts" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Receipts</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-bc-payments" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Payments</a>
+              <span aria-hidden="true">·</span>
+              <a href="#div-bc-net" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Net Receipts/Payment</a>
+            </>
+          )}
         </div>
       </div>
 
       {/* Persistent App-Only Notice for Aggregated Accounts (No-Print) */}
       {savedAggItemsForStatement.length > 0 && (
-        <div className="no-print p-4 rounded-2xl border border-sky-300 dark:border-sky-800 bg-sky-50/90 dark:bg-sky-950/40 text-sky-950 dark:text-sky-100 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <Info className="w-5 h-5 text-sky-700 dark:text-sky-300 shrink-0 mt-0.5" />
-              <div className="text-sm sm:text-base leading-relaxed">
-                <strong className="font-bold">
-                  Notice — Aggregated Accounts Saved ({savedAggItemsForStatement.length}):
-                </strong>{' '}
-                The highlighted accounts in {currentDivision?.name} were consolidated from sub-items. This notice is visible in the app only and will not appear on ready-to-print statements.
-              </div>
+        <div className="no-print p-3.5 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50/80 dark:bg-sky-950/35 text-sky-950 dark:text-sky-100 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 text-sm">
+              <Info className="w-4 h-4 text-sky-700 dark:text-sky-300 shrink-0" />
+              <span>
+                <strong>{savedAggItemsForStatement.length} aggregated account{savedAggItemsForStatement.length === 1 ? '' : 's'}</strong>{' '}
+                consolidated from sub-items (screen-only notice).
+              </span>
             </div>
             <button
               type="button"
               onClick={() => setIsAggNoticeExpanded((prev) => !prev)}
-              className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-sky-300 dark:border-sky-700 text-xs font-bold text-sky-900 dark:text-sky-200 hover:bg-white dark:hover:bg-slate-900 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-sky-300 dark:border-sky-700 text-xs font-bold text-sky-900 dark:text-sky-200 hover:bg-white dark:hover:bg-slate-900 cursor-pointer whitespace-nowrap shrink-0"
             >
               {isAggNoticeExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              <span>{isAggNoticeExpanded ? 'Hide Breakdowns' : 'View Component Amounts'}</span>
+              <span>{isAggNoticeExpanded ? 'Hide Breakdown' : 'Breakdown'}</span>
             </button>
           </div>
 
@@ -704,14 +696,14 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               {savedAggItemsForStatement.map(({ item, currRec, priorRec }) => (
                 <div
                   key={`fs-banner-${item.id}`}
-                  className="p-3 rounded-xl bg-white/90 dark:bg-slate-900/60 border border-sky-200 dark:border-sky-800 text-xs space-y-2"
+                  className="p-3 rounded-lg bg-white/90 dark:bg-slate-900/60 border border-sky-200 dark:border-sky-800 text-xs space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2 font-bold text-sky-950 dark:text-sky-100">
                     <span>{item.name}</span>
-                    <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 text-[11px]">
+                    <span className="text-[11px] font-medium text-sky-800 dark:text-sky-300">
                       {(currRec?.wasAggregated || priorRec?.wasAggregated)
-                        ? 'This account has been aggregated'
-                        : 'Parent matched sub-items'}
+                        ? 'Aggregated'
+                        : 'Sub-items'}
                     </span>
                   </div>
                   {[
@@ -721,7 +713,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     <div key={`fs-banner-${item.id}-${year}`} className="space-y-0.5 pt-1 border-t border-sky-100 dark:border-sky-900/60">
                       <div className="flex items-center justify-between gap-2 font-bold text-sky-900 dark:text-sky-200">
                         <span>FY {year} Total</span>
-                        <span className="font-mono">₱ {formatAccounting(rec.totalAmount)}</span>
+                        <span className="font-mono tabular-nums">₱ {formatAccounting(rec.totalAmount)}</span>
                       </div>
                       {rec.components.map((comp, idx) => (
                         <div
@@ -734,7 +726,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                             {comp.label}
                             {comp.excelRowNumber ? ` (Row ${comp.excelRowNumber})` : ''}
                           </span>
-                          <span className="font-mono font-semibold text-th-text shrink-0">₱ {formatAccounting(comp.amount)}</span>
+                          <span className="font-mono tabular-nums font-semibold text-th-text shrink-0">₱ {formatAccounting(comp.amount)}</span>
                         </div>
                       ))}
                     </div>
@@ -748,13 +740,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
 
       {/* Temporary Aggregated Accumulated Depreciation Notice (No-Print) */}
       {selectedStatement === 'position' && hasAggregatedDep && (
-        <div className="no-print p-4 rounded-2xl border-2 border-red-400 dark:border-red-700 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-100 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
-          <div className="text-sm sm:text-base leading-relaxed">
-            <strong className="font-bold">Notice — Aggregated Accumulated Depreciation Active:</strong>{' '}
-            {currentDivision?.name} currently uses a temporary combined{' '}
-            <strong>Aggregated Accumulated Depreciation</strong> balance. Until a per-PPE breakdown is provided, this division is automatically{' '}
-            <strong>excluded from Consolidated Financial Statements</strong>.
+        <div className="no-print p-3.5 rounded-xl border border-red-300 dark:border-red-800 bg-red-50/90 dark:bg-red-950/40 text-red-900 dark:text-red-100 flex items-start gap-2.5 text-sm">
+          <AlertTriangle className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
+          <div>
+            <strong>Excluded from Consolidated Reports:</strong>{' '}
+            {currentDivision?.name} uses a combined <strong>Aggregated Accumulated Depreciation</strong> balance until a per-PPE breakdown is provided.
           </div>
         </div>
       )}

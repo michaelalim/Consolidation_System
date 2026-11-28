@@ -22,24 +22,24 @@ export const AccountingBalanceCheck: React.FC<AccountingBalanceCheckProps> = ({
   if (compact) {
     return (
       <div
-        className={`px-4 py-2.5 rounded-xl text-base font-bold flex items-center gap-2.5 border-2 transition-colors ${
+        className={`px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 border transition-colors ${
           isBalanced
-            ? 'bg-th-surface text-th-text border-th-border-strong'
-            : 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+            ? 'bg-th-surface text-th-text border-th-border'
+            : 'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800'
         }`}
       >
         {isBalanced ? (
           <>
-            <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>
-              <strong>Assets = Liabilities + Equity</strong> (Balanced · Diff: ₱0.00)
+              Assets = Liabilities + Equity · <span className="font-mono tabular-nums">Diff ₱0.00</span>
             </span>
           </>
         ) : (
           <>
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
-              <strong>Out of Balance:</strong> Diff ₱{formatAccounting(difference)} (Assets ≠ Liabilities + Equity)
+              Out of Balance · <span className="font-mono tabular-nums">Diff ₱{formatAccounting(difference)}</span>
             </span>
           </>
         )}
@@ -49,58 +49,56 @@ export const AccountingBalanceCheck: React.FC<AccountingBalanceCheckProps> = ({
 
   return (
     <div
-      className={`border-2 rounded-2xl p-6 transition-all shadow-sm ${
+      className={`border rounded-xl p-4 transition-colors ${
         isBalanced
-          ? 'bg-th-surface border-th-border-strong text-th-text'
-          : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+          ? 'bg-th-surface border-th-border text-th-text'
+          : 'bg-amber-50/70 dark:bg-amber-950/35 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
       }`}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-th-border">
-        <div className="flex items-center gap-3">
-          <Scale className="w-5 h-5 text-th-muted shrink-0" />
-          <h4 className="text-base font-bold uppercase tracking-wider text-th-text">
-            Accounting Balance Check (Assets = Liabilities + Equity)
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-th-border">
+        <div className="flex items-center gap-2">
+          <Scale className="w-4 h-4 text-th-muted shrink-0" />
+          <h4 className="text-xs font-bold uppercase tracking-wider text-th-muted">
+            Balance Check · Assets = Liabilities + Equity
           </h4>
         </div>
-        <div className="flex items-center gap-2 text-sm sm:text-base font-bold">
-          {isBalanced ? (
-            <span className="inline-flex items-center gap-2 text-th-text bg-th-subtle px-3.5 py-1.5 rounded-xl border border-th-border-strong">
-              <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400" /> Statement Balanced
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-2 text-amber-800 dark:text-amber-300 bg-white/90 dark:bg-amber-950 px-3.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800">
-              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" /> Out of Balance (Diff: ₱{formatAccounting(difference)})
-            </span>
-          )}
-        </div>
+        {isBalanced ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 className="w-4 h-4" /> Balanced
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="w-4 h-4" /> Out of Balance (₱{formatAccounting(difference)})
+          </span>
+        )}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 mt-5 text-base">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3">
         <div>
-          <div className="text-th-muted font-bold text-xs uppercase tracking-wider">Total Assets (A)</div>
-          <div className="text-xl font-bold font-mono tabular-nums text-th-text mt-1">
+          <div className="text-th-muted font-semibold text-[11px] uppercase tracking-wide">Assets</div>
+          <div className="text-base font-bold font-mono tabular-nums text-th-text mt-0.5">
             ₱ {formatAccounting(totalAssets)}
           </div>
         </div>
 
         <div>
-          <div className="text-th-muted font-bold text-xs uppercase tracking-wider">Total Liabilities (L)</div>
-          <div className="text-xl font-bold font-mono tabular-nums text-th-text mt-1">
+          <div className="text-th-muted font-semibold text-[11px] uppercase tracking-wide">Liabilities</div>
+          <div className="text-base font-bold font-mono tabular-nums text-th-text mt-0.5">
             ₱ {formatAccounting(totalLiabilities)}
           </div>
         </div>
 
         <div>
-          <div className="text-th-muted font-bold text-xs uppercase tracking-wider">Total Equity (E)</div>
-          <div className="text-xl font-bold font-mono tabular-nums text-th-text mt-1">
+          <div className="text-th-muted font-semibold text-[11px] uppercase tracking-wide">Equity</div>
+          <div className="text-base font-bold font-mono tabular-nums text-th-text mt-0.5">
             ₱ {formatAccounting(totalEquity)}
           </div>
         </div>
 
         <div>
-          <div className="text-th-muted font-bold text-xs uppercase tracking-wider">Difference (A - (L+E))</div>
+          <div className="text-th-muted font-semibold text-[11px] uppercase tracking-wide">Difference</div>
           <div
-            className={`text-xl font-bold font-mono tabular-nums mt-1 ${
+            className={`text-base font-bold font-mono tabular-nums mt-0.5 ${
               isBalanced ? 'text-th-text' : 'text-amber-700 dark:text-amber-400'
             }`}
           >

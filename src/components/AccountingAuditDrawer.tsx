@@ -680,29 +680,29 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
       }`}
     >
       {/* Drawer Header */}
-      <div className="px-4 py-3.5 border-b border-th-border flex items-center justify-between bg-th-subtle/60 shrink-0">
+      <div className="px-4 py-3 border-b border-th-border flex items-center justify-between bg-th-subtle/60 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <ClipboardCheck className="w-5 h-5 text-th-accent-text shrink-0" />
+          <ClipboardCheck className="w-4 h-4 text-th-accent-text shrink-0" />
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-th-text truncate">
               Audit Checks
             </h3>
-            <p className="text-xs font-medium text-th-muted truncate" title={divisionName}>
+            <p className="text-xs text-th-muted truncate" title={divisionName}>
               {divisionName} · {auditReport.currentYear} &amp; {auditReport.priorYear}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={onTogglePin}
-            className={`p-2 rounded-xl text-xs font-bold transition-colors hidden lg:flex items-center gap-1 cursor-pointer border ${
+            className={`p-1.5 rounded-lg text-xs font-bold transition-colors hidden lg:flex items-center gap-1 cursor-pointer border ${
               isPinned
                 ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
                 : 'text-th-muted border-transparent hover:text-th-text hover:bg-th-surface'
             }`}
-            title={isPinned ? 'Unpin to slide-over drawer' : 'Pin to side of workspace'}
+            title={isPinned ? 'Unpin drawer' : 'Pin drawer'}
             aria-label={isPinned ? 'Unpin drawer' : 'Pin drawer'}
           >
             {isPinned ? (
@@ -714,11 +714,11 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
           <button
             type="button"
             onClick={onToggle}
-            className="p-2 text-th-muted hover:text-th-text hover:bg-th-surface rounded-xl transition-colors cursor-pointer"
-            title="Close Audit Checks Drawer"
-            aria-label="Close Audit Checks Drawer"
+            className="p-1.5 text-th-muted hover:text-th-text hover:bg-th-surface rounded-lg transition-colors cursor-pointer"
+            title="Close Audit Checks"
+            aria-label="Close Audit Checks"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -726,32 +726,27 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
       {/* Scrollable Checklist */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
         <div
-          className={`px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-xs font-bold border ${
+          className={`px-3 py-2 rounded-lg flex items-center gap-2 text-xs font-bold border ${
             auditReport.allPassed
               ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800'
               : 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800'
           }`}
         >
-          <span className="inline-flex items-center gap-1.5">
-            {auditReport.allPassed ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            )}
-            <span>
-              {auditReport.allPassed
-                ? 'All statements tally across both years'
-                : `${auditReport.failedChecksCount} check${
-                    auditReport.failedChecksCount === 1 ? '' : 's'
-                  } need attention`}
-            </span>
-          </span>
-          <span className="text-[11px] font-medium opacity-80 shrink-0">
-            Click to preview FS
+          {auditReport.allPassed ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+          )}
+          <span>
+            {auditReport.allPassed
+              ? 'All 6 checks pass across both years'
+              : `${auditReport.failedChecksCount} check${
+                  auditReport.failedChecksCount === 1 ? '' : 's'
+                } need attention`}
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {auditReport.checks.map(renderCheckRow)}
         </div>
       </div>

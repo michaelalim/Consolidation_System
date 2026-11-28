@@ -17,11 +17,8 @@ import {
   RotateCcw,
   Trash2,
   ChevronRight,
-  Calculator,
-  Calendar,
   Table2,
   CheckCircle2,
-  Lock,
   FileText,
   ArrowLeft,
   Printer,
@@ -689,50 +686,40 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
       {!isDraftPreviewOpen && (
       <form
         onSubmit={handleSaveTable}
-        className="bg-th-surface border-2 border-th-border rounded-2xl p-4 sm:p-6 shadow-xs transition-colors space-y-5"
+        className="bg-th-surface border border-th-border rounded-2xl p-4 sm:p-5 shadow-xs transition-colors space-y-4"
       >
         {/* Header & Primary Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4 border-b border-th-border">
-          <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)]">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <Table2 className="w-5 h-5 text-th-muted shrink-0" />
-              <h3 className="text-lg sm:text-xl font-bold text-th-text">
-                Statement of Comparison of Budget and Actual Amounts
-              </h3>
-              <TipsButton>
-                <p>
-                  Enter amounts directly or copy cells from Excel and paste (<strong className="text-th-text">Ctrl+V</strong>) into any starting cell of Receipts or Payments. Differences and totals calculate automatically.
-                </p>
-                <p className="pt-2 border-t border-th-border">
-                  Press <strong className="text-th-text">Enter</strong> to advance to the next cell, or <strong className="text-th-text">Shift + Enter</strong> to save the table.
-                </p>
-              </TipsButton>
-              {isDirty && (
-                <span className="text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 rounded-lg whitespace-nowrap">
-                  Unsaved changes
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-th-muted mt-1 leading-relaxed flex items-center gap-1.5 flex-wrap">
-              <strong className="text-th-text">{divisionName}</strong>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-th-text">
-                <Calendar className="w-3.5 h-3.5 text-th-muted" />
-                FY {selectedYear}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-3.5 border-b border-th-border">
+          <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)] flex items-center gap-2.5 flex-wrap">
+            <Table2 className="w-4 h-4 text-th-accent-text shrink-0" />
+            <h3 className="text-base sm:text-lg font-bold text-th-text">
+              Budget vs. Actual (SCBAA)
+            </h3>
+            <TipsButton>
+              <p>
+                Enter amounts directly or copy cells from Excel and paste (<strong className="text-th-text">Ctrl+V</strong>) into any starting cell of Receipts or Payments. Differences and totals calculate automatically.
+              </p>
+              <p className="pt-2 border-t border-th-border">
+                Press <strong className="text-th-text">Enter</strong> to advance to the next cell, or <strong className="text-th-text">Shift + Enter</strong> to save the table.
+              </p>
+            </TipsButton>
+            {isDirty && (
+              <span className="text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap">
+                · Unsaved changes
               </span>
-            </p>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {onUploadExcelClick && (
               <button
                 type="button"
                 onClick={onUploadExcelClick}
-                className="min-h-[42px] px-4 py-2 text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover rounded-xl border border-th-excel-border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                className="min-h-[38px] px-3.5 py-1.5 text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover rounded-lg border border-th-excel-border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
                 title="Upload a single-sheet or multi-sheet Excel workbook (.xlsx, .xls, .csv)"
               >
                 <Upload className="w-4 h-4 shrink-0" />
-                <span>Upload Excel File</span>
+                <span>Upload Excel</span>
               </button>
             )}
 
@@ -740,63 +727,63 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
               <button
                 type="button"
                 onClick={handleDiscardEdits}
-                className="min-h-[42px] px-4 py-2 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border-2 border-th-border-strong rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 text-sm font-semibold text-th-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4 text-th-muted shrink-0" />
-                <span>Discard Edits</span>
+                <RotateCcw className="w-3.5 h-3.5 text-th-muted shrink-0" />
+                <span>Discard</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setIsResetConfirmOpen(true)}
-              className="min-h-[42px] px-4 py-2 text-sm font-bold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 border-2 border-red-200 dark:border-red-800 rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 text-sm font-semibold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
-              <span>Reset All to Zero</span>
+              <Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
+              <span>Reset</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsDraftPreviewOpen(true)}
-              className="min-h-[42px] px-4 py-2 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover rounded-xl transition-colors border-2 border-th-border-strong inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              title="Preview formatted statement using your current table figures without saving yet"
+              className="min-h-[38px] px-3.5 py-1.5 text-sm font-semibold text-th-text bg-th-subtle hover:bg-th-subtle-hover rounded-lg transition-colors border border-th-border-strong inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              title="Preview formatted statement without saving yet"
             >
-              <FileText className="w-4 h-4 text-th-muted shrink-0" />
-              <span>View Statement Draft</span>
+              <FileText className="w-3.5 h-3.5 text-th-muted shrink-0" />
+              <span>Draft Preview</span>
             </button>
 
             <button
               type="button"
               onClick={onNavigateToViewFS}
-              className="min-h-[42px] px-4 py-2 text-sm font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-xl transition-colors border-2 border-th-primary dark:border-th-border-strong inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
-              title="Open saved Statement of Comparison of Budget and Actual Amounts in Financial Statements"
+              className="min-h-[38px] px-3.5 py-1.5 text-sm font-bold text-th-primary-fg bg-th-primary hover:opacity-90 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+              title="Open saved SCBAA report"
             >
-              <span>View Saved FS</span>
+              <span>View Report</span>
               <ChevronRight className="w-4 h-4 shrink-0" />
             </button>
 
             <button
               type="submit"
-              className="min-h-[42px] px-5 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-xl shadow-sm transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[38px] px-4 py-1.5 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-lg shadow-2xs transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
-              <span>Save Table</span>
+              <span>Save</span>
             </button>
           </div>
         </div>
 
         {saveMessage && (
-          <div className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-sm font-bold flex items-center gap-2.5">
+          <div className="px-4 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-sm font-bold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>{saveMessage}</span>
           </div>
         )}
 
         {/* Quick Summary Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-sm">
-          <div className="p-3.5 bg-th-subtle/70 rounded-xl border border-th-border">
-            <div className="text-xs font-semibold text-th-muted">Total Receipts (Final / Actual)</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border border-th-border rounded-xl bg-th-subtle/40 divide-y sm:divide-y-0 sm:divide-x divide-th-border text-sm">
+          <div className="p-3.5">
+            <div className="text-xs font-semibold text-th-muted">Receipts (Final / Actual)</div>
             <div className="mt-1 flex items-baseline justify-between gap-2 font-mono font-bold tabular-nums text-th-text">
               <span>{formatBudgetComparisonNumber(liveSummary.totalReceipts.final)}</span>
               <span className="text-xs text-th-muted">/</span>
@@ -804,8 +791,8 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
             </div>
           </div>
 
-          <div className="p-3.5 bg-th-subtle/70 rounded-xl border border-th-border">
-            <div className="text-xs font-semibold text-th-muted">Total Payments (Final / Actual)</div>
+          <div className="p-3.5">
+            <div className="text-xs font-semibold text-th-muted">Payments (Final / Actual)</div>
             <div className="mt-1 flex items-baseline justify-between gap-2 font-mono font-bold tabular-nums text-th-text">
               <span>{formatBudgetComparisonNumber(liveSummary.totalPayments.final)}</span>
               <span className="text-xs text-th-muted">/</span>
@@ -813,13 +800,10 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
             </div>
           </div>
 
-          <div className="p-3.5 bg-th-subtle/70 rounded-xl border border-th-border-strong">
-            <div className="text-xs font-bold text-th-text flex items-center gap-1.5">
-              <Calculator className="w-3.5 h-3.5 text-th-muted shrink-0" />
-              <span>Net Receipts/Payment (Actual)</span>
-            </div>
+          <div className="p-3.5">
+            <div className="text-xs font-semibold text-th-muted">Net Receipts/Payment (Actual)</div>
             <div
-              className={`mt-1 text-base font-extrabold font-mono tabular-nums ${
+              className={`mt-1 text-base font-bold font-mono tabular-nums ${
                 liveSummary.netReceiptsPayments.actual < -0.004
                   ? 'text-red-700 dark:text-red-400'
                   : 'text-th-text'
@@ -829,13 +813,10 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
             </div>
           </div>
 
-          <div className="p-3.5 bg-th-subtle/70 rounded-xl border border-th-border-strong">
-            <div className="text-xs font-bold text-th-text flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-th-muted shrink-0" />
-              <span>Net Difference (Final − Actual)</span>
-            </div>
+          <div className="p-3.5">
+            <div className="text-xs font-semibold text-th-muted">Net Difference (Final − Actual)</div>
             <div
-              className={`mt-1 text-base font-extrabold font-mono tabular-nums ${
+              className={`mt-1 text-base font-bold font-mono tabular-nums ${
                 liveSummary.netReceiptsPayments.difference < -0.004
                   ? 'text-red-700 dark:text-red-400'
                   : 'text-th-text'
@@ -847,7 +828,7 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
         </div>
 
         {/* Interactive Table Form */}
-        <div className="overflow-x-auto border-2 border-th-border rounded-xl">
+        <div className="overflow-x-auto border border-th-border rounded-xl">
           <table className="w-full min-w-[920px] border-collapse text-left">
             <thead>
               <tr className="bg-th-table-head text-th-table-head-fg text-xs sm:text-sm font-bold border-b border-th-border">

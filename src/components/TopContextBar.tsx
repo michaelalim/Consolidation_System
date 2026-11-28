@@ -5,13 +5,10 @@ import {
   ChevronRight,
   Settings,
   Scale,
-  Sun,
-  Moon,
 } from 'lucide-react';
 import { Division } from '../types/fs';
 import { ActiveTab } from './Navbar';
-import { YEAR_RANGE, getComparativeYear } from '../utils/yearUtils';
-import { useTheme } from '../context/ThemeContext';
+import { YEAR_RANGE } from '../utils/yearUtils';
 
 interface TopContextBarProps {
   activeTab: ActiveTab;
@@ -48,7 +45,6 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   totalChecksCount,
   isFullWidth = false,
 }) => {
-  const { isDark, toggleDarkMode } = useTheme();
   const currentDivisionIndex = divisions.findIndex((d) => d.id === selectedDivisionId);
   const hasPrevDivision = currentDivisionIndex > 0;
   const hasNextDivision =
@@ -75,13 +71,10 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           </button>
 
           {/* Office Picker */}
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs font-semibold text-th-muted whitespace-nowrap">
-              Office
-            </span>
+          <div className="flex items-center min-w-0">
             {isRegionalScope ? (
               <span className="min-h-[38px] px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
-                All Region VI Offices (Consolidated)
+                All Region VI Offices
               </span>
             ) : (
               <div className="inline-flex items-stretch h-[38px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs min-w-0">
@@ -134,10 +127,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           </span>
 
           {/* Fiscal Year Picker */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-th-muted whitespace-nowrap">
-              Year
-            </span>
+          <div className="flex items-center">
             <div className="inline-flex items-stretch h-[38px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs">
               <button
                 type="button"
@@ -178,24 +168,11 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-            <span className="hidden md:inline text-xs font-mono font-medium text-th-muted whitespace-nowrap tabular-nums">
-              vs FY {getComparativeYear(selectedYear)}
-            </span>
           </div>
         </div>
 
-        {/* Top-Right: Quick Brightness, Audit Checks, Data/Offices/Display Settings */}
+        {/* Top-Right: Audit Checks & Settings */}
         <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
-          <button
-            type="button"
-            onClick={toggleDarkMode}
-            className="min-w-[38px] min-h-[38px] px-3 py-1.5 rounded-lg bg-th-surface hover:bg-th-subtle border border-th-border text-th-text transition-colors inline-flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label="Toggle Light or Dark Mode"
-          >
-            {isDark ? <Sun className="w-4 h-4 shrink-0" /> : <Moon className="w-4 h-4 shrink-0" />}
-            <span className="hidden xl:inline">{isDark ? 'Light' : 'Dark'}</span>
-          </button>
 
           <button
             type="button"

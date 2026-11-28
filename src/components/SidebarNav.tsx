@@ -61,33 +61,12 @@ interface SidebarNavProps {
 const NAV_ITEMS: {
   id: ActiveTab;
   label: string;
-  hint: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  {
-    id: 'entry',
-    label: 'Encode & Upload Data',
-    hint: 'Enter balances or import Excel',
-    icon: PenSquare,
-  },
-  {
-    id: 'divisional',
-    label: 'Single Office Report',
-    hint: 'Inspect & print one division',
-    icon: FileText,
-  },
-  {
-    id: 'consolidated',
-    label: 'Region VI Consolidated',
-    hint: 'All divisions combined total',
-    icon: Building2,
-  },
-  {
-    id: 'matrix',
-    label: 'Compare Offices Table',
-    hint: 'Side-by-side matrix by office',
-    icon: Table2,
-  },
+  { id: 'entry', label: 'Encode & Upload Data', icon: PenSquare },
+  { id: 'divisional', label: 'Single Office Report', icon: FileText },
+  { id: 'consolidated', label: 'Region VI Consolidated', icon: Building2 },
+  { id: 'matrix', label: 'Compare Offices Table', icon: Table2 },
 ];
 
 const TEXT_SCALE_OPTIONS: { id: TextScaleMode; label: string; title: string }[] = [
@@ -121,14 +100,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             src="/deped-logo.svg"
             alt="Department of Education Seal"
             referrerPolicy="no-referrer"
-            className="w-10 h-10 rounded-full bg-white p-0.5 object-contain shrink-0 shadow-xs"
+            className="w-9 h-9 rounded-full bg-white p-0.5 object-contain shrink-0 shadow-xs"
           />
           <div className="min-w-0">
-            <div className="font-display text-base font-bold text-th-primary-fg leading-tight truncate">
+            <div className="font-display text-sm font-bold text-th-primary-fg leading-tight truncate">
               DepEd Region VI
             </div>
-            <div className="text-[11px] font-medium text-th-primary-fg/70 truncate">
-              Financial Statement System
+            <div className="text-[11px] text-th-primary-fg/70 truncate">
+              Financial Statements
             </div>
           </div>
         </button>
@@ -144,51 +123,37 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       </div>
 
       {/* Scrollable Workspace Navigation */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        <div>
-          <div className="px-2.5 pb-2 text-[11px] font-semibold tracking-wide text-th-primary-fg/55">
-            Workspace
-          </div>
-          <nav className="space-y-1" aria-label="Main workspace tasks">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onTabChange(item.id);
-                    onCloseMobile();
-                  }}
-                  className={`w-full min-h-[46px] px-3 py-2 rounded-lg text-left flex items-center gap-3 transition-colors duration-150 cursor-pointer ${
-                    isActive
-                      ? 'bg-th-accent text-th-accent-fg shadow-xs'
-                      : 'text-th-primary-fg/85 hover:bg-white/10 hover:text-th-primary-fg'
+      <div className="flex-1 overflow-y-auto px-3 py-4">
+        <nav className="space-y-1" aria-label="Main workspace tasks">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onTabChange(item.id);
+                  onCloseMobile();
+                }}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-lg text-left flex items-center gap-3 transition-colors duration-150 cursor-pointer ${
+                  isActive
+                    ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                    : 'text-th-primary-fg/85 hover:bg-white/10 hover:text-th-primary-fg'
+                }`}
+              >
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    isActive ? 'text-th-accent-fg' : 'text-th-primary-fg/70'
                   }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-th-accent-fg' : 'text-th-primary-fg/70'
-                    }`}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-bold leading-snug truncate">
-                      {item.label}
-                    </span>
-                    <span
-                      className={`block text-[11px] leading-tight truncate ${
-                        isActive ? 'text-th-accent-fg/85' : 'text-th-primary-fg/60'
-                      }`}
-                    >
-                      {item.hint}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+                />
+                <span className="text-[13px] font-semibold leading-snug truncate">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {/* Bottom Readability & Theme Comfort Footer */}

@@ -471,7 +471,6 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
         {/* Compact Status & Section Jumps */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-th-border text-xs font-semibold text-th-muted">
           <div className="hidden sm:flex flex-wrap items-center gap-2">
-            <span>Jump:</span>
             {selectedStatement === 'position' && (
               <>
                 <a href="#assets-section-c" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Assets</a>
@@ -532,7 +531,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 
           <div className="inline-flex items-center gap-1.5 font-mono font-medium whitespace-nowrap tabular-nums">
             <Building2 className="w-3.5 h-3.5 text-th-accent-text shrink-0" />
-            <span>Combining {divisionsReportingCount} of {divisions.length} Offices · FY {selectedYear} vs {priorYear}</span>
+            <span>{divisionsReportingCount}/{divisions.length} offices reporting</span>
           </div>
         </div>
       </div>
