@@ -30,7 +30,6 @@ import { ActiveTab } from './components/Navbar';
 import { SidebarNav } from './components/SidebarNav';
 import { TopContextBar } from './components/TopContextBar';
 import { StatementSwitcherBar } from './components/StatementSwitcherBar';
-import { WorkspaceOverviewStrip } from './components/WorkspaceOverviewStrip';
 import { AccountingAuditDrawer } from './components/AccountingAuditDrawer';
 import { FinancialStatementType } from './components/FinancialStatementSidebar';
 import { DataEntryForm } from './components/DataEntryForm';
@@ -771,16 +770,6 @@ export default function App() {
                   onSelectStatement={setSelectedStatement}
                 />
               )}
-
-              <WorkspaceOverviewStrip
-                activeTab={activeTab}
-                selectedStatement={selectedStatement}
-                divisions={divisions}
-                selectedDivisionId={selectedDivisionId}
-                selectedYear={selectedYear}
-                lineItems={lineItems}
-                dataStore={dataStore}
-              />
             {activeTab === 'entry' && (
               <DataEntryForm
                 divisions={divisions}
@@ -886,7 +875,7 @@ export default function App() {
         <footer className="bg-th-surface border-t border-th-border py-5 text-sm text-th-muted no-print mt-auto transition-colors">
           <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="font-medium">
-              Department of Education · Region VI Western Visayas · Financial Statement System
+              Commission on Audit (COA) · Region VI Western Visayas · Financial Statement System
             </div>
             <div className="flex items-center gap-3 font-medium">
               <span>All Funds</span>

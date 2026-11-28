@@ -673,20 +673,18 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
 
   return (
     <aside
-      className={`bg-th-surface border-l border-th-border shadow-2xl transition-colors flex flex-col z-40 no-print ${
+      className={`bg-th-surface border-l border-th-border shadow-xl transition-colors flex flex-col z-40 no-print ${
         isPinned
-          ? 'w-full lg:w-[27rem] shrink-0 sticky top-[68px] h-[calc(100vh-68px)]'
-          : 'fixed top-[68px] right-0 w-[27rem] max-w-[95vw] h-[calc(100vh-68px)] border-l border-th-border-strong'
+          ? 'w-full lg:w-[26rem] shrink-0 sticky top-[60px] h-[calc(100vh-60px)]'
+          : 'fixed top-[60px] right-0 w-[26rem] max-w-[95vw] h-[calc(100vh-60px)] border-l border-th-border-strong'
       }`}
     >
       {/* Drawer Header */}
-      <div className="p-4 border-b border-th-border flex items-center justify-between bg-th-subtle shrink-0">
+      <div className="px-4 py-3.5 border-b border-th-border flex items-center justify-between bg-th-subtle/60 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2 bg-th-primary text-th-primary-fg border border-th-border-strong rounded-xl shadow-xs shrink-0">
-            <ClipboardCheck className="w-5 h-5" />
-          </div>
+          <ClipboardCheck className="w-5 h-5 text-th-accent-text shrink-0" />
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-th-text truncate">
+            <h3 className="text-sm font-bold text-th-text truncate">
               Audit Checks
             </h3>
             <p className="text-xs font-medium text-th-muted truncate" title={divisionName}>

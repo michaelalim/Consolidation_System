@@ -530,7 +530,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Find account in sheet..."
-                className="w-full min-h-[42px] pl-9 pr-8 py-2 text-sm font-semibold text-th-text bg-th-input border border-th-border-strong rounded-xl focus:outline-hidden focus:border-th-accent"
+                className="w-full min-h-[40px] pl-9 pr-8 py-1.5 text-sm font-medium text-th-text bg-th-input border border-th-border-strong rounded-lg focus:outline-hidden focus:border-th-accent"
               />
               {searchQuery && (
                 <button
@@ -547,11 +547,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
             {(selectedStatement === 'position' ||
               selectedStatement === 'performance' ||
               selectedStatement === 'cash_flows') && (
-              <div className="inline-flex p-1 bg-th-subtle border border-th-border rounded-xl shrink-0">
+              <div className="inline-flex p-1 bg-th-subtle border border-th-border rounded-lg shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsCondensed(false)}
-                  className={`min-h-[34px] px-3.5 py-1 text-sm font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[32px] px-3 py-1 text-sm font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     !isCondensed
                       ? 'bg-th-primary text-th-primary-fg shadow-2xs'
                       : 'text-th-muted hover:text-th-text'
@@ -562,7 +562,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsCondensed(true)}
-                  className={`min-h-[34px] px-3.5 py-1 text-sm font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[32px] px-3 py-1 text-sm font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     isCondensed
                       ? 'bg-th-primary text-th-primary-fg shadow-2xs'
                       : 'text-th-muted hover:text-th-text'
@@ -577,9 +577,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               <button
                 type="button"
                 onClick={() => setHideZeroRows(!hideZeroRows)}
-                className={`min-h-[42px] px-4 py-2 text-sm font-bold rounded-xl border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[40px] px-3.5 py-1.5 text-sm font-bold rounded-lg border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
                   hideZeroRows
-                    ? 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
+                    ? 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
                     : 'bg-th-primary text-th-primary-fg border-th-primary'
                 }`}
               >
@@ -598,7 +598,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
             </TipsButton>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <ExportExcelMenu
               selectedStatement={selectedStatement}
               isCondensed={isCondensed}
@@ -610,7 +610,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-xl shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-lg shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="w-4 h-4 shrink-0" />
               <span>Print Official Copy</span>
@@ -619,58 +619,58 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         </div>
 
         {/* Compact Section Jumps */}
-        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-th-border text-sm text-th-text font-bold">
+        <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-th-border text-xs font-semibold text-th-muted">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-th-muted">Jump:</span>
+            <span>Jump:</span>
             {selectedStatement === 'position' && (
               <>
-                <a href="#assets-section" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Assets</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#liabilities-section" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Liabilities</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#equity-section" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Equity</a>
+                <a href="#assets-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Assets</a>
+                <span aria-hidden="true">·</span>
+                <a href="#liabilities-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Liabilities</a>
+                <span aria-hidden="true">·</span>
+                <a href="#equity-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Equity</a>
               </>
             )}
             {selectedStatement === 'performance' && (
               <>
-                <a href="#div-revenue-section" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Revenue</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-expenses-section" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Operating Expenses</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-surplus-section" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Surplus/(Deficit)</a>
+                <a href="#div-revenue-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Revenue</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-expenses-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Operating Expenses</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-surplus-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Surplus/(Deficit)</a>
               </>
             )}
             {selectedStatement === 'cash_flows' && (
               <>
-                <a href="#div-cf-operating" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Operating</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-cf-investing" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Investing</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-cf-financing" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Financing</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-cf-reconciliation" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Cash Reconciliation</a>
+                <a href="#div-cf-operating" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Operating</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-cf-investing" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Investing</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-cf-financing" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Financing</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-cf-reconciliation" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Cash Reconciliation</a>
               </>
             )}
             {selectedStatement === 'net_assets' && (
               <>
-                <a href="#div-na-beginning" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Restated Balance</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-na-changes" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Calendar Year Changes</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-na-ending" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Ending Balance</a>
+                <a href="#div-na-beginning" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Restated Balance</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-na-changes" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Calendar Year Changes</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-na-ending" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Ending Balance</a>
               </>
             )}
             {selectedStatement === 'budget_comparison' && (
               <>
-                <a href="#div-bc-receipts" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Receipts</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-bc-payments" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Payments</a>
-                <span className="text-th-muted" aria-hidden="true">·</span>
-                <a href="#div-bc-net" className="hover:text-th-accent-text underline px-1 whitespace-nowrap">Net Receipts/Payment</a>
+                <a href="#div-bc-receipts" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Receipts</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-bc-payments" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Payments</a>
+                <span aria-hidden="true">·</span>
+                <a href="#div-bc-net" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Net Receipts/Payment</a>
               </>
             )}
           </div>
-          <span className="text-xs font-mono font-semibold text-th-muted whitespace-nowrap">
+          <span className="font-mono font-medium whitespace-nowrap tabular-nums">
             {currentDivision?.name} · FY {selectedYear} vs {priorYear}
           </span>
         </div>

@@ -108,7 +108,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const sidebarBody = (
     <div className="flex flex-col h-full bg-th-primary text-th-primary-fg border-r border-white/10 select-none">
       {/* Institutional Brand Header */}
-      <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between gap-3">
+      <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={() => {
@@ -117,14 +117,17 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           }}
           className="flex items-center gap-3 text-left cursor-pointer group min-w-0"
         >
-          <div className="w-11 h-11 rounded-xl bg-th-accent text-th-accent-fg flex items-center justify-center font-display font-bold text-base tracking-wide shrink-0 shadow-sm">
-            RO6
-          </div>
+          <img
+            src="/deped-logo.svg"
+            alt="Department of Education Seal"
+            referrerPolicy="no-referrer"
+            className="w-10 h-10 rounded-full bg-white p-0.5 object-contain shrink-0 shadow-xs"
+          />
           <div className="min-w-0">
-            <div className="font-display text-lg font-bold text-th-primary-fg leading-tight truncate">
+            <div className="font-display text-base font-bold text-th-primary-fg leading-tight truncate">
               DepEd Region VI
             </div>
-            <div className="text-xs font-medium text-th-primary-fg/70 truncate">
+            <div className="text-[11px] font-medium text-th-primary-fg/70 truncate">
               Financial Statement System
             </div>
           </div>
@@ -133,20 +136,20 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         <button
           type="button"
           onClick={onCloseMobile}
-          className="lg:hidden p-2.5 rounded-xl text-th-primary-fg/75 hover:text-th-primary-fg hover:bg-white/10 cursor-pointer"
+          className="lg:hidden p-2 rounded-lg text-th-primary-fg/75 hover:text-th-primary-fg hover:bg-white/10 cursor-pointer"
           aria-label="Close navigation menu"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Scrollable Workspace Actions */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
+      {/* Scrollable Workspace Navigation */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         <div>
-          <div className="px-3 pb-2.5 text-[11px] font-bold uppercase tracking-widest text-th-primary-fg/60">
-            Workspace Tasks
+          <div className="px-2.5 pb-2 text-[11px] font-semibold tracking-wide text-th-primary-fg/55">
+            Workspace
           </div>
-          <nav className="space-y-1.5" aria-label="Main workspace tasks">
+          <nav className="space-y-1" aria-label="Main workspace tasks">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -158,28 +161,24 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                     onTabChange(item.id);
                     onCloseMobile();
                   }}
-                  className={`w-full min-h-[54px] px-3 py-2.5 rounded-xl text-left flex items-center gap-3 transition-all cursor-pointer ${
+                  className={`w-full min-h-[46px] px-3 py-2 rounded-lg text-left flex items-center gap-3 transition-colors duration-150 cursor-pointer ${
                     isActive
-                      ? 'bg-th-accent text-th-accent-fg shadow-md'
-                      : 'text-th-primary-fg/90 hover:bg-white/10'
+                      ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                      : 'text-th-primary-fg/85 hover:bg-white/10 hover:text-th-primary-fg'
                   }`}
                 >
-                  <span
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                      isActive
-                        ? 'bg-white/20 text-th-accent-fg'
-                        : 'bg-white/10 text-th-primary-fg/80'
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-th-accent-fg' : 'text-th-primary-fg/70'
                     }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </span>
+                  />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold leading-snug truncate">
+                    <span className="block text-[13px] font-bold leading-snug truncate">
                       {item.label}
                     </span>
                     <span
-                      className={`block text-xs truncate ${
-                        isActive ? 'text-th-accent-fg/85' : 'text-th-primary-fg/65'
+                      className={`block text-[11px] leading-tight truncate ${
+                        isActive ? 'text-th-accent-fg/85' : 'text-th-primary-fg/60'
                       }`}
                     >
                       {item.hint}
@@ -190,50 +189,47 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             })}
           </nav>
         </div>
-
       </div>
 
       {/* Bottom Readability & Theme Comfort Footer */}
-      <div className="p-4 border-t border-white/10 bg-black/15 space-y-3">
-        {/* Light / Dark Toggle */}
+      <div className="p-3.5 border-t border-white/10 bg-black/15 space-y-3">
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-th-primary-fg/65 mb-1.5">
-            Screen Brightness
+          <div className="text-[11px] font-semibold text-th-primary-fg/65 mb-1.5">
+            Appearance
           </div>
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-black/25 border border-white/10 rounded-xl">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-black/25 border border-white/10 rounded-lg">
             <button
               type="button"
               onClick={() => setMode('light')}
-              className={`min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[34px] px-2 py-1 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 !isDark
-                  ? 'bg-white text-slate-900 shadow-xs'
+                  ? 'bg-white text-slate-900 shadow-2xs'
                   : 'text-th-primary-fg/75 hover:text-th-primary-fg'
               }`}
             >
-              <Sun className="w-4 h-4 shrink-0" />
+              <Sun className="w-3.5 h-3.5 shrink-0" />
               <span>Light</span>
             </button>
             <button
               type="button"
               onClick={() => setMode('dark')}
-              className={`min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[34px] px-2 py-1 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 isDark
-                  ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                  ? 'bg-th-accent text-th-accent-fg shadow-2xs'
                   : 'text-th-primary-fg/75 hover:text-th-primary-fg'
               }`}
             >
-              <Moon className="w-4 h-4 shrink-0" />
+              <Moon className="w-3.5 h-3.5 shrink-0" />
               <span>Dark</span>
             </button>
           </div>
         </div>
 
-        {/* Text Size Stepper */}
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-th-primary-fg/65 mb-1.5">
+          <div className="text-[11px] font-semibold text-th-primary-fg/65 mb-1.5">
             Text Size
           </div>
-          <div className="grid grid-cols-4 gap-1.5 p-1 bg-black/25 border border-white/10 rounded-xl">
+          <div className="grid grid-cols-4 gap-1 p-1 bg-black/25 border border-white/10 rounded-lg">
             {TEXT_SCALE_OPTIONS.map((opt) => {
               const active = textScale === opt.id;
               return (
@@ -242,9 +238,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   type="button"
                   onClick={() => setTextScale(opt.id)}
                   title={opt.title}
-                  className={`min-h-[36px] rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  className={`min-h-[32px] rounded-md text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                      ? 'bg-th-accent text-th-accent-fg shadow-2xs'
                       : 'text-th-primary-fg/75 hover:text-th-primary-fg hover:bg-white/10'
                   }`}
                 >
@@ -261,7 +257,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   return (
     <>
       {/* Desktop Persistent Command Rail */}
-      <aside className="hidden lg:block w-72 shrink-0 sticky top-0 h-screen no-print z-30">
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen no-print z-30">
         {sidebarBody}
       </aside>
 
@@ -273,7 +269,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative w-80 max-w-[85vw] h-full z-10 shadow-2xl">
+          <div className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">
             {sidebarBody}
           </div>
         </div>

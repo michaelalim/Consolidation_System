@@ -156,12 +156,33 @@ function getEncodableItemsForStatement(
 
 function scoreDetectedYearColumn(yc: SheetInspectionResult['detectedYearColumns'][number]): number {
   let score = 0;
-  if (!yc.isHidden) score += 1000;
+  if (!yc.isHidden) score += 10000;
   const combinedHeader = `${yc.groupLabel || ''} ${yc.headerText || ''}`;
   if (/\b(?:total|all\s+funds|consolidated|grand)\b/i.test(combinedHeader)) {
-    score += 200;
+    score += 500;
+  }
+  if (/\b(?:checking|variance|diff(?:erence)?|remarks|notes?)\b/i.test(combinedHeader)) {
+    score -= 500;
+  }
+  if (typeof yc.nonZeroCount === 'number') {
+    score += Math.min(yc.nonZeroCount, 200);
   }
   return score;
+}
+
+function formatCandidateColumnLabel(
+  col: SheetInspectionResult['candidateColumns'][number]
+): string {
+  const parts: string[] = [`Col ${col.colLetter}`];
+  if (col.headerSample && col.groupLabel && col.groupLabel !== col.headerSample) {
+    parts.push(`${col.headerSample} (${col.groupLabel})`);
+  } else if (col.headerSample) {
+    parts.push(col.headerSample);
+  } else if (col.groupLabel) {
+    parts.push(col.groupLabel);
+  }
+  const base = parts.join(' · ');
+  return col.isHidden ? `${base} [Hidden]` : base;
 }
 
 function buildInitialSheetParams(
@@ -173,42 +194,41 @@ function buildInitialSheetParams(
   openColSettings: boolean;
 } {
   if (result.detectedYearColumns.length > 0) {
-    const bestColByYear = new Map<string, number>();
-    const hasVisibleByYear = new Map<string, boolean>();
-    const resolvedItems = result.detectedYearColumns.map((yc) => {
+    const comparativeYr = getComparativeYear(selectedYear);
+    const bestByYear = new Map<
+      string,
+      {
+        yc: SheetInspectionResult['detectedYearColumns'][number];
+        targetYear: string;
+        priority: number;
+      }
+    >();
+
+    result.detectedYearColumns.forEach((yc) => {
       const targetYear = resolveTargetFiscalYear(yc.year, selectedYear);
-      if (!yc.isHidden) {
-        hasVisibleByYear.set(targetYear, true);
-      }
-      return { yc, targetYear, priority: scoreDetectedYearColumn(yc) };
-    });
-
-    resolvedItems.forEach(({ yc, targetYear, priority }) => {
-      const prevCol = bestColByYear.get(targetYear);
-      if (prevCol === undefined) {
-        bestColByYear.set(targetYear, yc.colIndex);
-        return;
-      }
-      const prevItem = resolvedItems.find(
-        (item) => item.targetYear === targetYear && item.yc.colIndex === prevCol
-      );
-      if (!prevItem || priority > prevItem.priority) {
-        bestColByYear.set(targetYear, yc.colIndex);
+      const priority = scoreDetectedYearColumn(yc);
+      const existing = bestByYear.get(targetYear);
+      if (!existing || priority > existing.priority) {
+        bestByYear.set(targetYear, { yc, targetYear, priority });
       }
     });
 
-    const filteredItems = resolvedItems.filter(
-      ({ yc, targetYear }) => !yc.isHidden || !hasVisibleByYear.get(targetYear)
-    );
-    const itemsToBuild = filteredItems.length > 0 ? filteredItems : resolvedItems;
+    const selectedPrimary = Array.from(bestByYear.values())
+      .sort((a, b) => {
+        const rankA = a.targetYear === selectedYear ? 2 : a.targetYear === comparativeYr ? 1 : 0;
+        const rankB = b.targetYear === selectedYear ? 2 : b.targetYear === comparativeYr ? 1 : 0;
+        if (rankA !== rankB) return rankB - rankA;
+        return Number(b.targetYear) - Number(a.targetYear);
+      })
+      .slice(0, 2);
 
-    const targets: YearImportColumnTarget[] = itemsToBuild.map(({ yc, targetYear }, idx) => ({
+    const targets: YearImportColumnTarget[] = selectedPrimary.map(({ yc, targetYear }, idx) => ({
       id: `col-${yc.colIndex}-${idx}`,
       colIndex: yc.colIndex,
       colLetter: yc.colLetter,
       targetYear,
       headerText: yc.groupLabel ? `${yc.groupLabel} · ${yc.headerText}` : yc.headerText,
-      enabled: bestColByYear.get(targetYear) === yc.colIndex,
+      enabled: true,
     }));
     return {
       yearTargets: targets,
@@ -2661,11 +2681,17 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               ...t,
               colIndex,
               colLetter: colMeta?.colLetter || t.colLetter,
-              headerText: colMeta?.headerSample || `Column ${colMeta?.colLetter || ''}`,
+              headerText: colMeta?.groupLabel
+                ? `${colMeta.groupLabel} · ${colMeta.headerSample || `Column ${colMeta.colLetter}`}`
+                : colMeta?.headerSample || `Column ${colMeta?.colLetter || ''}`,
             }
           : t
       )
     );
+  };
+
+  const handleRemoveColumnTarget = (targetId: string) => {
+    setYearTargets((prev) => (prev.length > 1 ? prev.filter((t) => t.id !== targetId) : prev));
   };
 
   const handleAddExtraColumnTarget = () => {
@@ -2691,7 +2717,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         colIndex: nextCol.colIndex,
         colLetter: nextCol.colLetter,
         targetYear: suggestedYr,
-        headerText: nextCol.headerSample || `Column ${nextCol.colLetter}`,
+        headerText: nextCol.groupLabel
+          ? `${nextCol.groupLabel} · ${nextCol.headerSample || `Column ${nextCol.colLetter}`}`
+          : nextCol.headerSample || `Column ${nextCol.colLetter}`,
         enabled: true,
       },
     ]);
@@ -4663,6 +4691,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 <button
                   type="button"
                   onClick={() => setIsColumnSettingsOpen((prev) => !prev)}
+                  title="Map Excel columns to fiscal years and adjust which row the line items start on"
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     inspection && inspection.headerRowIndex < 0
                       ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-400 dark:border-amber-700'
@@ -4670,14 +4699,14 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 text-th-muted shrink-0" />
-                  <span>{isColumnSettingsOpen ? 'Hide Columns' : 'Columns & Row'}</span>
+                  <span>{isColumnSettingsOpen ? 'Hide Row & Year Mapping' : 'Adjust Excel Rows & Year Columns'}</span>
                   {isColumnSettingsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
               </div>
             </div>
 
             {isColumnSettingsOpen && (
-              <div className="pt-3 border-t border-th-border space-y-3">
+              <div className="pt-3 border-t border-th-border space-y-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {workbook.SheetNames.length > 1 && (
                     <label className="block space-y-1">
@@ -4697,7 +4726,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   )}
 
                   <label className="block space-y-1">
-                    <span className="block text-xs font-bold text-th-text">Account Name Column</span>
+                    <span className="block text-xs font-bold text-th-text">Account Labels Column (Excel)</span>
                     <select
                       value={lineItemColOverride === 'auto' ? 'auto' : String(lineItemColOverride)}
                       onChange={(e) =>
@@ -4710,16 +4739,14 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       <option value="auto">Auto-detect (before amount columns)</option>
                       {inspection?.candidateColumns.map((col) => (
                         <option key={col.colIndex} value={col.colIndex}>
-                          Column {col.colLetter}
-                          {col.headerSample ? ` (${col.headerSample})` : ''}
-                          {col.isHidden ? ' [Hidden]' : ''}
+                          {formatCandidateColumnLabel(col)}
                         </option>
                       ))}
                     </select>
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="block text-xs font-bold text-th-text">First Data Row (Starts at {startRow1Based})</span>
+                    <span className="block text-xs font-bold text-th-text">Starting Excel Row for Line Items (Row {startRow1Based})</span>
                     <input
                       type="number"
                       min={1}
@@ -4731,70 +4758,101 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   </label>
                 </div>
 
-                {/* Detected Year Columns Mapping */}
-                <div className="space-y-1.5">
-                  <div className="text-xs font-bold text-th-muted">
-                    Year Columns Imported ({inspection && inspection.headerRowIndex >= 0 ? `Detected Row ${inspection.headerRowIndex + 1}` : 'Confirm below'}):
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {yearTargets.map((target) => (
-                      <div
-                        key={target.id}
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[38px] rounded-lg border text-sm transition-colors ${
-                          target.enabled
-                            ? 'bg-th-surface border-th-border-strong text-th-text'
-                            : 'bg-th-surface/60 border-th-border text-th-muted opacity-75'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={target.enabled}
-                          onChange={() => handleToggleTargetEnabled(target.id)}
-                          className="w-4 h-4 accent-th-accent cursor-pointer"
-                          aria-label={`Include column ${target.colLetter}`}
-                        />
-                        <select
-                          value={target.colIndex}
-                          onChange={(e) => handleChangeTargetCol(target.id, Number(e.target.value))}
-                          className="bg-th-input border border-th-border-strong rounded-md px-2 py-1 text-xs sm:text-sm font-bold text-th-text cursor-pointer"
-                          title={`Header: ${target.headerText}`}
-                        >
-                          {inspection?.candidateColumns.map((col) => (
-                            <option key={col.colIndex} value={col.colIndex}>
-                              Col {col.colLetter}
-                              {col.headerSample ? ` (${col.headerSample})` : ''}
-                              {col.isHidden ? ' [Hidden]' : ''}
-                            </option>
-                          ))}
-                        </select>
-                        <span className="text-xs font-bold text-th-muted">→</span>
-                        <select
-                          value={target.targetYear}
-                          onChange={(e) => handleChangeTargetYear(target.id, e.target.value)}
-                          className="bg-th-input border border-th-border-strong rounded-md px-2 py-1 text-xs sm:text-sm font-bold text-th-text cursor-pointer"
-                        >
-                          {!YEAR_RANGE.includes(target.targetYear) && (
-                            <option value={target.targetYear}>FY {target.targetYear}</option>
-                          )}
-                          {YEAR_RANGE.map((yr) => (
-                            <option key={yr} value={yr}>
-                              FY {yr}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ))}
-
+                {/* Fiscal Year to Excel Column Mapping (1 card per year, 2 clear dropdowns each) */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-th-muted">
+                      Map Fiscal Year to Uploaded Excel Column ({inspection && inspection.headerRowIndex >= 0 ? `Headers detected on Row ${inspection.headerRowIndex + 1}` : 'Confirm columns below'})
+                    </div>
                     {inspection && yearTargets.length < inspection.candidateColumns.length && (
                       <button
                         type="button"
                         onClick={handleAddExtraColumnTarget}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg text-xs sm:text-sm font-bold bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-th-text cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-th-text cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Add Year Column</span>
                       </button>
                     )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {yearTargets.map((target, idx) => (
+                      <div
+                        key={target.id}
+                        className={`p-3 rounded-xl border transition-colors space-y-2.5 ${
+                          target.enabled
+                            ? 'bg-th-surface border-th-border-strong text-th-text'
+                            : 'bg-th-surface/60 border-th-border text-th-muted opacity-75'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={target.enabled}
+                              onChange={() => handleToggleTargetEnabled(target.id)}
+                              className="w-4 h-4 accent-th-accent cursor-pointer"
+                              aria-label={`Include ${target.targetYear} mapping`}
+                            />
+                            <span>
+                              {idx === 0 ? 'Current Year Column' : idx === 1 ? 'Comparative Year Column' : `Additional Year Column ${idx + 1}`}
+                            </span>
+                          </label>
+                          {yearTargets.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveColumnTarget(target.id)}
+                              className="p-1 rounded text-th-muted hover:text-rose-500 hover:bg-th-subtle-hover cursor-pointer"
+                              title="Remove this year column mapping"
+                              aria-label={`Remove ${target.targetYear} mapping`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <label className="block space-y-1">
+                            <span className="block text-[11px] font-bold uppercase tracking-wide text-th-muted">
+                              Target Fiscal Year
+                            </span>
+                            <select
+                              value={target.targetYear}
+                              onChange={(e) => handleChangeTargetYear(target.id, e.target.value)}
+                              className="w-full min-h-[36px] bg-th-input border border-th-border-strong rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold text-th-text cursor-pointer"
+                            >
+                              {!YEAR_RANGE.includes(target.targetYear) && (
+                                <option value={target.targetYear}>FY {target.targetYear}</option>
+                              )}
+                              {YEAR_RANGE.map((yr) => (
+                                <option key={yr} value={yr}>
+                                  FY {yr}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <label className="block space-y-1">
+                            <span className="block text-[11px] font-bold uppercase tracking-wide text-th-muted">
+                              Excel Sheet Column
+                            </span>
+                            <select
+                              value={target.colIndex}
+                              onChange={(e) => handleChangeTargetCol(target.id, Number(e.target.value))}
+                              className="w-full min-h-[36px] bg-th-input border border-th-border-strong rounded-lg px-2.5 py-1 text-xs sm:text-sm font-bold text-th-text cursor-pointer"
+                              title={`Header: ${target.headerText}`}
+                            >
+                              {inspection?.candidateColumns.map((col) => (
+                                <option key={col.colIndex} value={col.colIndex}>
+                                  {formatCandidateColumnLabel(col)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -6012,13 +6070,13 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               />
             ) : enabledTargets.length === 0 ? (
               <div className="py-12 px-6 text-center text-base sm:text-lg text-th-muted font-medium border-2 border-dashed border-th-border-strong rounded-2xl">
-                Please open &quot;Columns &amp; Row&quot; above and select at least one year column to import.
+                Please open &quot;Adjust Excel Rows &amp; Year Columns&quot; above and select at least one year column to import.
               </div>
             ) : visibleRows.length === 0 ? (
               <div className="py-12 px-6 text-center text-base sm:text-lg text-th-muted font-medium border-2 border-th-border rounded-2xl space-y-3">
                 <div>
                   {stats.total === 0
-                    ? 'No account rows with balances were found under the selected year columns. Try opening "Columns & Row" above to check the First Data Row or Year Columns.'
+                    ? 'No account rows with balances were found under the selected year columns. Try opening "Adjust Excel Rows & Year Columns" above to check the Starting Excel Row or mapped Excel columns.'
                     : filterMode === 'duplicates' && duplicateRowCount === 0
                     ? 'All duplicate account conflicts are now resolved!'
                     : 'No rows match your current filter or search.'}

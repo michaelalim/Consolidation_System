@@ -19,6 +19,7 @@ export interface DetectedYearColumn {
   headerText: string;
   groupLabel?: string;
   isHidden?: boolean;
+  nonZeroCount?: number;
 }
 
 export interface SheetInspectionResult {
@@ -31,6 +32,7 @@ export interface SheetInspectionResult {
     colIndex: number;
     colLetter: string;
     headerSample: string;
+    groupLabel?: string;
     hasNumbers: boolean;
     isHidden?: boolean;
   }[];
@@ -169,7 +171,9 @@ export function colIndexToLetter(index: number): string {
 }
 
 function isWorksheetColHidden(sheet: XLSX.WorkSheet, colIndex: number): boolean {
-  return Boolean(sheet['!cols']?.[colIndex]?.hidden);
+  const col = sheet['!cols']?.[colIndex];
+  if (!col) return false;
+  return Boolean(col.hidden || col.wch === 0 || col.wpx === 0 || col.width === 0);
 }
 
 function getFormattedCellText(sheet: XLSX.WorkSheet, r: number, c: number, rawVal: unknown): string {
@@ -444,6 +448,38 @@ export function inspectPositionWorksheet(
     return count;
   };
 
+  const merges = Array.isArray(sheet['!merges']) ? sheet['!merges'] : [];
+  const getHeaderGroupLabelAbove = (rowIdx: number, colIdx: number): string | undefined => {
+    for (let up = 1; up <= 3; up++) {
+      const targetRow = rowIdx - up;
+      if (targetRow < 0) break;
+      const directRow = rows[targetRow];
+      let candidate =
+        Array.isArray(directRow)
+          ? getFormattedCellText(sheet, targetRow, colIdx, directRow[colIdx])
+          : '';
+      if (!candidate && merges.length > 0) {
+        const merge = merges.find(
+          (m) =>
+            targetRow >= m.s.r &&
+            targetRow <= m.e.r &&
+            colIdx >= m.s.c &&
+            colIdx <= m.e.c &&
+            m.s.c >= 1 &&
+            m.e.c - m.s.c <= 4
+        );
+        if (merge && Array.isArray(rows[merge.s.r])) {
+          candidate = getFormattedCellText(sheet, merge.s.r, merge.s.c, rows[merge.s.r][merge.s.c]);
+        }
+      }
+      if (!candidate) continue;
+      if (extractYearFromHeaderCell(candidate, candidate)) continue;
+      if (/^(?:detailed\s+)?statement\s+of\b/i.test(candidate)) continue;
+      return candidate.replace(/\s+/g, ' ').trim();
+    }
+    return undefined;
+  };
+
   let bestRowIdx = -1;
   let bestScore = -1;
   let bestYearCols: DetectedYearColumn[] = [];
@@ -458,30 +494,21 @@ export function inspectPositionWorksheet(
       const fmt = getFormattedCellText(sheet, r, c, row[c]);
       const yr = extractYearFromHeaderCell(row[c], fmt);
       if (yr) {
-        let groupLabel: string | undefined;
-        for (let up = 1; up <= 2; up++) {
-          if (r - up >= 0 && Array.isArray(rows[r - up])) {
-            const upText = getFormattedCellText(sheet, r - up, c, rows[r - up][c]);
-            if (upText && !extractYearFromHeaderCell(rows[r - up][c], upText)) {
-              groupLabel = upText;
-              break;
-            }
-          }
-        }
         foundInRow.push({
           colIndex: c,
           colLetter: colIndexToLetter(c),
           year: yr,
           headerText: fmt || yr,
-          groupLabel,
+          groupLabel: getHeaderGroupLabelAbove(r, c),
           isHidden: isWorksheetColHidden(sheet, c),
+          nonZeroCount: countNumbersBelow(r, c),
         });
       }
     }
 
     if (foundInRow.length === 0) continue;
 
-    const validColsWithNumbers = foundInRow.filter((yc) => countNumbersBelow(r, yc.colIndex) > 0);
+    const validColsWithNumbers = foundInRow.filter((yc) => (yc.nonZeroCount ?? 0) > 0);
     if (validColsWithNumbers.length === 0 && foundInRow.length === 1) {
       continue;
     }
@@ -516,12 +543,14 @@ export function inspectPositionWorksheet(
         : Array.isArray(rows[0])
         ? getFormattedCellText(sheet, 0, c, rows[0][c])
         : '';
+    const groupLabel = bestRowIdx >= 0 ? getHeaderGroupLabelAbove(bestRowIdx, c) : undefined;
     const hasNumbers = countNumbersBelow(Math.max(bestRowIdx, -1), c) > 0;
     if (headerSample || hasNumbers) {
       candidateColumns.push({
         colIndex: c,
         colLetter: colIndexToLetter(c),
         headerSample,
+        groupLabel,
         hasNumbers,
         isHidden: isWorksheetColHidden(sheet, c),
       });

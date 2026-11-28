@@ -16,15 +16,13 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
   return (
     <section
       aria-label="Financial Reports selector"
-      className="@container civic-card p-3.5 sm:p-4 no-print transition-colors"
+      className="@container civic-card p-2.5 sm:p-3 no-print transition-colors"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-th-border">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pb-2 mb-2 border-b border-th-border/80">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-7 h-7 rounded-lg bg-th-accent-soft text-th-accent-text flex items-center justify-center shrink-0">
-            <FileSpreadsheet className="w-4 h-4" />
-          </span>
-          <h2 className="font-display text-sm sm:text-base font-bold tracking-wide uppercase text-th-text">
-            Financial Reports
+          <FileSpreadsheet className="w-4 h-4 text-th-accent-text shrink-0" />
+          <h2 className="font-display text-xs sm:text-sm font-bold tracking-wide text-th-text">
+            Financial Statements
           </h2>
           <TipsButton heading="About the 5 Financial Reports">
             <p>
@@ -39,15 +37,15 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
             </ul>
           </TipsButton>
         </div>
-        <span className="hidden @lg:inline text-xs font-semibold text-th-muted">
-          Click a report to switch
+        <span className="hidden @lg:inline text-xs font-medium text-th-muted">
+          Select a report to view or encode
         </span>
       </div>
 
       <div
         role="tablist"
         aria-label="Financial statements"
-        className="grid grid-cols-1 @sm:grid-cols-2 @2xl:grid-cols-3 @5xl:grid-cols-5 gap-2.5"
+        className="grid grid-cols-1 @sm:grid-cols-2 @2xl:grid-cols-3 @5xl:grid-cols-5 gap-1.5"
       >
         {STATEMENT_CARDS.map((stmt) => {
           const isSelected = selectedStatement === stmt.id;
@@ -58,32 +56,27 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
               role="tab"
               aria-selected={isSelected}
               onClick={() => onSelectStatement(stmt.id)}
-              className={`group relative px-3.5 py-3 rounded-xl text-left transition-all cursor-pointer border ${
+              className={`px-3 py-2 rounded-lg text-left transition-colors duration-150 cursor-pointer ${
                 isSelected
-                  ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-md'
-                  : 'bg-th-subtle/60 text-th-text border-th-border hover:bg-th-subtle-hover hover:border-th-border-strong'
+                  ? 'bg-th-primary text-th-primary-fg shadow-xs'
+                  : 'text-th-text hover:bg-th-subtle'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[13px] font-bold leading-snug truncate">
+                  {stmt.friendlyTitle}
+                </span>
                 <span
-                  className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                    isSelected
-                      ? 'bg-white/20 text-th-accent-fg'
-                      : 'bg-th-surface text-th-accent-text border border-th-border'
+                  className={`font-mono text-[11px] font-bold shrink-0 ${
+                    isSelected ? 'text-th-primary-fg/80' : 'text-th-accent-text'
                   }`}
                 >
                   {stmt.shortCode}
                 </span>
-                {isSelected && (
-                  <span className="text-[11px] font-bold opacity-90">Active</span>
-                )}
-              </div>
-              <div className="text-sm font-bold leading-snug truncate">
-                {stmt.friendlyTitle}
               </div>
               <div
-                className={`text-xs truncate mt-0.5 ${
-                  isSelected ? 'text-th-accent-fg/85' : 'text-th-muted'
+                className={`text-[11px] truncate mt-0.5 ${
+                  isSelected ? 'text-th-primary-fg/75' : 'text-th-muted'
                 }`}
               >
                 {stmt.officialTitle}

@@ -60,31 +60,31 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
       <div
         className={`${
           isFullWidth ? 'max-w-none' : 'max-w-[1680px]'
-        } mx-auto px-4 sm:px-6 lg:px-8 min-h-[68px] py-2.5 flex flex-wrap items-center justify-between gap-3`}
+        } mx-auto px-4 sm:px-6 lg:px-8 min-h-[60px] py-2 flex flex-wrap items-center justify-between gap-3`}
       >
-        {/* Top-Left (Z-Start): Office & Fiscal Year */}
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
+        {/* Top-Left: Office & Fiscal Year */}
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="lg:hidden inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl bg-th-primary text-th-primary-fg text-sm font-bold cursor-pointer"
+            className="lg:hidden inline-flex items-center gap-2 min-h-[40px] px-3 py-1.5 rounded-lg bg-th-primary text-th-primary-fg text-sm font-bold cursor-pointer"
             aria-label="Open menu"
           >
-            <Menu className="w-5 h-5 shrink-0" />
+            <Menu className="w-4 h-4 shrink-0" />
             <span>Menu</span>
           </button>
 
           {/* Office Picker */}
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs sm:text-sm font-bold text-th-muted whitespace-nowrap">
-              Office:
+            <span className="text-xs font-semibold text-th-muted whitespace-nowrap">
+              Office
             </span>
             {isRegionalScope ? (
-              <span className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
+              <span className="min-h-[38px] px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
                 All Region VI Offices (Consolidated)
               </span>
             ) : (
-              <div className="inline-flex items-center gap-1 min-w-0">
+              <div className="inline-flex items-stretch h-[38px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs min-w-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -93,7 +93,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                     }
                   }}
                   disabled={!hasPrevDivision}
-                  className="min-w-[38px] min-h-[40px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed border border-th-border-strong text-th-text cursor-pointer"
+                  className="w-8 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
                   title="Previous Office"
                   aria-label="Previous Office"
                 >
@@ -103,7 +103,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                   value={selectedDivisionId}
                   onChange={(e) => onSelectDivision(e.target.value)}
                   aria-label="Select Office"
-                  className="min-h-[40px] min-w-0 max-w-[46vw] sm:max-w-[260px] md:max-w-none px-3 py-1.5 rounded-xl bg-th-input border border-th-border-strong text-sm sm:text-base font-bold text-th-text cursor-pointer focus:outline-hidden focus:border-th-accent"
+                  className="min-w-0 max-w-[44vw] sm:max-w-[240px] md:max-w-none px-2.5 bg-transparent text-sm font-bold text-th-text cursor-pointer focus:outline-hidden"
                 >
                   {divisions.map((div) => (
                     <option key={div.id} value={div.id}>
@@ -119,7 +119,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                     }
                   }}
                   disabled={!hasNextDivision}
-                  className="min-w-[38px] min-h-[40px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed border border-th-border-strong text-th-text cursor-pointer"
+                  className="w-8 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
                   title="Next Office"
                   aria-label="Next Office"
                 >
@@ -135,10 +135,10 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
           {/* Fiscal Year Picker */}
           <div className="flex items-center gap-2">
-            <span className="text-xs sm:text-sm font-bold text-th-muted whitespace-nowrap">
-              Year:
+            <span className="text-xs font-semibold text-th-muted whitespace-nowrap">
+              Year
             </span>
-            <div className="inline-flex items-center gap-1">
+            <div className="inline-flex items-stretch h-[38px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs">
               <button
                 type="button"
                 onClick={() => {
@@ -146,7 +146,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                   if (YEAR_RANGE.includes(prevYr)) onSelectYear(prevYr);
                 }}
                 disabled={!YEAR_RANGE.includes(String(Number(selectedYear) - 1))}
-                className="min-w-[38px] min-h-[40px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed border border-th-border-strong text-th-text cursor-pointer"
+                className="w-8 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
                 title="Previous Year"
                 aria-label="Previous Year"
               >
@@ -156,7 +156,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                 value={selectedYear}
                 onChange={(e) => onSelectYear(e.target.value)}
                 aria-label="Select Fiscal Year"
-                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-th-input border border-th-border-strong text-sm sm:text-base font-bold text-th-text cursor-pointer focus:outline-hidden focus:border-th-accent"
+                className="px-2.5 bg-transparent text-sm font-bold text-th-text cursor-pointer focus:outline-hidden"
               >
                 {YEAR_RANGE.map((yr) => (
                   <option key={yr} value={yr}>
@@ -171,14 +171,14 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                   if (YEAR_RANGE.includes(nextYr)) onSelectYear(nextYr);
                 }}
                 disabled={!YEAR_RANGE.includes(String(Number(selectedYear) + 1))}
-                className="min-w-[38px] min-h-[40px] flex items-center justify-center rounded-xl bg-th-subtle hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed border border-th-border-strong text-th-text cursor-pointer"
+                className="w-8 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
                 title="Next Year"
                 aria-label="Next Year"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-            <span className="hidden md:inline text-xs font-mono font-medium text-th-muted whitespace-nowrap">
+            <span className="hidden md:inline text-xs font-mono font-medium text-th-muted whitespace-nowrap tabular-nums">
               vs FY {getComparativeYear(selectedYear)}
             </span>
           </div>
@@ -189,7 +189,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           <button
             type="button"
             onClick={toggleDarkMode}
-            className="min-w-[40px] min-h-[40px] px-3 py-1.5 rounded-xl bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-th-text transition-colors inline-flex items-center gap-1.5 text-sm font-semibold cursor-pointer"
+            className="min-w-[38px] min-h-[38px] px-3 py-1.5 rounded-lg bg-th-surface hover:bg-th-subtle border border-th-border text-th-text transition-colors inline-flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle Light or Dark Mode"
           >
@@ -200,17 +200,17 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           <button
             type="button"
             onClick={onToggleAudit}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               isAuditOpen
                 ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : isBalanced
-                ? 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
+                ? 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
                 : 'bg-amber-100 dark:bg-amber-950/80 text-amber-950 dark:text-amber-200 border-amber-400 dark:border-amber-700 hover:bg-amber-200/80'
             }`}
             title="Inspect the 6 cross-statement audit checks"
           >
             <Scale className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">
+            <span className="hidden sm:inline tabular-nums">
               {isBalanced
                 ? `Checks Passed (${passedChecksCount}/${totalChecksCount})`
                 : `${failedChecksCount} Check${failedChecksCount === 1 ? '' : 's'} to Review`}
@@ -222,10 +222,10 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
             onClick={onOpenOptions}
             aria-label="Data, Offices & Display Settings"
             title="Data, Offices & Display Settings"
-            className={`min-w-[40px] min-h-[40px] px-3.5 py-1.5 rounded-xl text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            className={`min-w-[38px] min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'options'
-                ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-xs'
-                : 'bg-th-subtle text-th-text border-th-border-strong hover:bg-th-subtle-hover'
+                ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-2xs'
+                : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
             }`}
           >
             <Settings className="w-4 h-4 shrink-0" />

@@ -38,9 +38,12 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-between gap-3 xl:gap-5 h-[4.5rem] sm:h-[4.75rem]">
           {/* Prominent Brand Mark & Title */}
           <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 shrink-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/15 text-th-primary-fg border border-white/25 flex items-center justify-center font-extrabold text-xs sm:text-sm tracking-wider shadow-xs shrink-0">
-              RO6
-            </div>
+            <img
+              src="/deped-logo.svg"
+              alt="Department of Education Seal"
+              referrerPolicy="no-referrer"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white p-0.5 object-contain shadow-xs shrink-0"
+            />
             <a
               href="#/"
               onClick={(e) => {

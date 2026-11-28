@@ -83,7 +83,7 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover border border-th-excel-border rounded-xl shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 text-sm font-semibold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover border border-th-excel-border rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <FileSpreadsheet className="w-4 h-4 shrink-0" />
         <span>Export Excel</span>
@@ -98,9 +98,9 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
         <div
           role="menu"
           aria-label="Excel export options"
-          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-th-surface border border-th-border-strong shadow-2xl z-50 overflow-hidden"
+          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-th-surface border border-th-border-strong shadow-xl z-50 overflow-hidden"
         >
-          <div className="px-3.5 py-2 bg-th-subtle border-b border-th-border text-[11px] font-bold uppercase tracking-wider text-th-muted flex items-center justify-between gap-2">
+          <div className="px-3.5 py-2 bg-th-subtle/70 border-b border-th-border text-[11px] font-semibold uppercase tracking-wider text-th-muted flex items-center justify-between gap-2">
             <span>A4 Excel Workbook (.xlsx)</span>
             <span>No Gridlines · Frozen Panes</span>
           </div>
