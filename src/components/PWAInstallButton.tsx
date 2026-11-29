@@ -1,11 +1,41 @@
-import React, { useState } from 'react';
-import { Download, ExternalLink, Laptop, X, WifiOff } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  ClipboardCopy,
+  Download,
+  ExternalLink,
+  FolderOpen,
+  Laptop,
+  Monitor,
+  MousePointerClick,
+  PlusSquare,
+  Share,
+  Smartphone,
+  Sparkles,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+
+type GuidePlatform = 'windows' | 'mac' | 'ios' | 'zip';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, isMacOS, isInIframe, install } = usePWAInstall();
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState<GuidePlatform>('windows');
+  const [copiedCmd, setCopiedCmd] = useState<'win' | 'mac' | null>(null);
+
+  useEffect(() => {
+    if (isIOS) {
+      setSelectedPlatform('ios');
+    } else if (isMacOS) {
+      setSelectedPlatform('mac');
+    } else {
+      setSelectedPlatform('windows');
+    }
+  }, [isIOS, isMacOS]);
 
   if (isInstalled) {
     return null;
@@ -19,13 +49,25 @@ export const PWAInstallButton: React.FC = () => {
     setShowGuideModal(true);
   };
 
+  const handleCopyCommand = async (cmd: string, target: 'win' | 'mac') => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setCopiedCmd(target);
+      window.setTimeout(() => {
+        setCopiedCmd((curr) => (curr === target ? null : curr));
+      }, 2000);
+    } catch {
+      // Clipboard blocked in restricted frame
+    }
+  };
+
   return (
     <>
       <button
         type="button"
         onClick={handleClick}
         className="w-full min-h-[38px] px-3 py-1.5 rounded-lg text-left flex items-center gap-2.5 transition-colors duration-150 cursor-pointer text-th-primary-fg/85 hover:bg-white/10 hover:text-th-primary-fg"
-        title="Install as a Desktop Application (.app / Windows App) without using a batch file"
+        title="Turn this website into a real app icon you can double-click anytime"
       >
         <Download className="w-4 h-4 shrink-0 text-th-primary-fg/75" />
         <span className="text-xs font-semibold leading-snug truncate">
@@ -35,104 +77,603 @@ export const PWAInstallButton: React.FC = () => {
 
       {showGuideModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs select-text"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs select-text"
           onClick={() => setShowGuideModal(false)}
         >
           <div
-            className="w-full max-w-lg bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl overflow-hidden text-th-text"
+            className="w-full max-w-2xl max-h-[92vh] flex flex-col bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl overflow-hidden text-th-text"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 bg-th-subtle border-b border-th-border flex items-center justify-between gap-4">
+            {/* Header */}
+            <div className="px-5 py-4 bg-th-primary text-th-primary-fg flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-xl bg-th-primary text-th-primary-fg border border-th-border-strong shrink-0">
-                  <Laptop className="w-4 h-4" />
+                <div className="w-10 h-10 rounded-xl bg-white p-1 shrink-0 shadow-xs flex items-center justify-center">
+                  <img
+                    src="/deped-logo.svg"
+                    alt="DepEd Logo"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold text-th-text">
-                    Run as a Real Desktop App
+                  <h3 className="font-display text-base sm:text-lg font-bold leading-tight">
+                    Turn This Into a Real App Icon!
                   </h3>
-                  <p className="text-xs text-th-muted mt-0.5">
-                    Create a Windows Application or macOS .app without any .bat batch file.
+                  <p className="text-xs text-th-primary-fg/80 mt-0.5">
+                    Follow these easy picture steps — no messy black command window needed.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowGuideModal(false)}
-                className="p-1.5 rounded-lg text-th-muted hover:text-th-text hover:bg-th-surface border border-transparent hover:border-th-border-strong cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-th-primary-fg/80 hover:text-th-primary-fg hover:bg-white/15 cursor-pointer shrink-0"
                 aria-label="Close install guide"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-sm">
+            {/* Scrollable Body */}
+            <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
+              {/* Preview Frame Helper */}
               {isInIframe && (
-                <div className="p-3.5 rounded-xl bg-th-subtle border border-th-border-strong space-y-2.5">
-                  <p className="text-xs text-th-text leading-relaxed">
-                    Because this preview is inside a frame, your browser hides the one-click install button here. Open the app in its own browser tab first:
-                  </p>
-                  <a
-                    href={typeof window !== 'undefined' ? window.location.href : '/'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg shadow-2xs transition-colors"
+                <div className="p-4 rounded-xl bg-th-accent-soft border-2 border-th-accent/40 space-y-3">
+                  <div className="flex items-start gap-3">
+                    <span className="w-7 h-7 rounded-full bg-th-accent text-th-accent-fg text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                      !
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="text-sm font-bold text-th-text">
+                        First: Pop this page out into its own browser tab!
+                      </div>
+                      <p className="text-xs text-th-muted leading-relaxed">
+                        Right now you are looking at the app inside a small preview box, so the browser hides its <strong className="text-th-text">Install</strong> button. Click the blue button below to open it full-screen first:
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                        <a
+                          href={typeof window !== 'undefined' ? window.location.href : '/'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-xl shadow-xs transition-colors"
+                        >
+                          <ExternalLink className="w-4 h-4 shrink-0" />
+                          <span>Open App in New Tab</span>
+                        </a>
+                        <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-th-muted">
+                          <span className="px-2 py-1 rounded-md bg-th-surface border border-th-border">
+                            Preview Box
+                          </span>
+                          <span>→</span>
+                          <span className="px-2 py-1 rounded-md bg-th-surface border border-th-accent text-th-accent-text font-bold">
+                            Full Browser Tab
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Instant 1-Click Install Banner when browser supports direct prompt */}
+              {isInstallable && (
+                <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-400/60 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 shrink-0" />
+                      <span>Ready for 1-Click Install!</span>
+                    </div>
+                    <p className="text-xs text-emerald-800 dark:text-emerald-300">
+                      Your browser is ready right now. Just click the green button!
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void install()}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs cursor-pointer"
                   >
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    <span>Open App in Browser Tab</span>
-                  </a>
+                    <Download className="w-4 h-4" />
+                    <span>Install Now</span>
+                  </button>
                 </div>
               )}
 
-              {isIOS ? (
-                <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-1.5">
-                  <div className="font-bold text-th-text">iPhone / iPad (Safari)</div>
-                  <p className="text-xs text-th-muted leading-relaxed">
-                    1. Tap the <strong className="text-th-text">Share</strong> button in Safari&apos;s toolbar.
-                    <br />
-                    2. Scroll down and tap <strong className="text-th-text">Add to Home Screen</strong>.
-                  </p>
+              {/* Device Picker Tabs */}
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-th-muted mb-2">
+                  Pick What You Are Using:
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className={`p-3.5 rounded-xl border ${!isMacOS ? 'bg-th-subtle/80 border-th-border-strong' : 'bg-th-subtle/40 border-th-border'}`}>
-                    <div className="font-bold text-th-text text-xs uppercase tracking-wide mb-1">
-                      Windows (Creates a Standalone Application — No .bat Window)
-                    </div>
-                    <p className="text-xs text-th-muted leading-relaxed">
-                      In <strong className="text-th-text">Chrome</strong> or <strong className="text-th-text">Microsoft Edge</strong>, click the <strong className="text-th-text">Install</strong> icon in the right side of the address bar (or menu <strong className="text-th-text">⋮ → Cast, save, and share → Install page as app…</strong>). It adds a real app icon to your Desktop and Start Menu that works offline.
-                    </p>
-                  </div>
-
-                  <div className={`p-3.5 rounded-xl border ${isMacOS ? 'bg-th-subtle/80 border-th-border-strong' : 'bg-th-subtle/40 border-th-border'}`}>
-                    <div className="font-bold text-th-text text-xs uppercase tracking-wide mb-1">
-                      macOS (Creates a Real .app Bundle)
-                    </div>
-                    <p className="text-xs text-th-muted leading-relaxed">
-                      In <strong className="text-th-text">Safari</strong>, click <strong className="text-th-text">File → Add to Dock…</strong>. In <strong className="text-th-text">Chrome / Edge</strong>, click the <strong className="text-th-text">Install</strong> icon in the address bar. Both create a genuine <strong className="text-th-text">DepEd RO6 FS.app</strong> file you can double-click anytime.
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-th-subtle/40 border border-th-border">
-                    <div className="font-bold text-th-text text-xs uppercase tracking-wide mb-1">
-                      Packaging a Downloaded ZIP into .exe or .app
-                    </div>
-                    <p className="text-xs text-th-muted leading-relaxed">
-                      Downloaded project ZIPs start as web source code (which is why launchers use a <code className="font-mono text-th-text">.bat</code> script). To build an offline standalone <code className="font-mono text-th-text">.exe</code> or <code className="font-mono text-th-text">.app</code> installer from the ZIP, open the <code className="font-mono text-th-text">desktop/</code> folder and run <code className="font-mono text-th-text">npm install &amp;&amp; npm run build:win</code> (Windows) or <code className="font-mono text-th-text">npm run build:mac</code> (macOS).
-                    </p>
-                  </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { id: 'windows' as const, label: 'Windows PC', icon: Monitor },
+                    { id: 'mac' as const, label: 'MacBook / Mac', icon: Laptop },
+                    { id: 'ios' as const, label: 'iPad / iPhone', icon: Smartphone },
+                    { id: 'zip' as const, label: 'ZIP Folder', icon: FolderOpen },
+                  ].map((tab) => {
+                    const Icon = tab.icon;
+                    const active = selectedPlatform === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setSelectedPlatform(tab.id)}
+                        className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                          active
+                            ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
+                            : 'bg-th-subtle text-th-text border-th-border hover:bg-th-subtle-hover'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-
-              <div className="flex justify-end pt-2 border-t border-th-border">
-                <button
-                  type="button"
-                  onClick={() => setShowGuideModal(false)}
-                  className="px-4 py-2 text-xs font-bold bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong rounded-lg cursor-pointer"
-                >
-                  Close
-                </button>
               </div>
+
+              {/* WINDOWS VISUAL STEPS */}
+              {selectedPlatform === 'windows' && (
+                <div className="space-y-3">
+                  {/* Step 1 */}
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-3">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          Look at the top-right corner of the address bar
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
+                          In <strong className="text-th-text">Google Chrome</strong> or <strong className="text-th-text">Microsoft Edge</strong>, look for the tiny computer-with-arrow <strong className="text-th-text">Install</strong> icon on the right side of the website bar.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Visual Mockup: Windows Chrome / Edge Window & Address Bar */}
+                    <div className="rounded-lg bg-th-surface border border-th-border-strong overflow-hidden shadow-2xs">
+                      {/* Windows Title Bar with Tab + Minimize/Maximize/Close on Top Right */}
+                      <div className="flex items-center justify-between bg-th-subtle px-2.5 pt-1.5 border-b border-th-border">
+                        <div className="px-3 py-1 rounded-t-md bg-th-surface border border-b-0 border-th-border text-[11px] font-semibold text-th-text flex items-center gap-1.5">
+                          <img src="/deped-logo.svg" alt="" className="w-3.5 h-3.5 rounded-full bg-white" />
+                          <span>DepEd Region VI FS</span>
+                        </div>
+                        <div className="flex items-center gap-3 pb-1 pr-1 text-[11px] text-th-muted select-none">
+                          <span aria-hidden="true">─</span>
+                          <span aria-hidden="true">□</span>
+                          <span aria-hidden="true">✕</span>
+                        </div>
+                      </div>
+
+                      {/* Windows Browser Address Bar */}
+                      <div className="p-2.5 space-y-2">
+                        <div className="flex items-center gap-2 bg-th-subtle rounded-md px-2.5 py-1.5 border border-th-border">
+                          <div className="flex items-center gap-1.5 text-xs text-th-muted shrink-0 select-none">
+                            <span>←</span>
+                            <span>→</span>
+                            <span>↻</span>
+                          </div>
+                          <div className="flex-1 text-[11px] font-mono text-th-muted truncate px-2 bg-th-surface rounded py-0.5 border border-th-border">
+                            https://deped-ro6-fs.web.app
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="px-2.5 py-1 rounded bg-th-accent text-th-accent-fg text-[11px] font-bold inline-flex items-center gap-1 ring-2 ring-th-accent/35">
+                              <Download className="w-3 h-3" />
+                              <span>Install</span>
+                            </span>
+                            <span className="text-th-muted font-bold text-sm px-1">⋮</span>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-th-muted">
+                          <strong className="text-th-text">Can&apos;t find the icon?</strong> Click the three dots <strong className="text-th-text">⋮</strong> → <strong className="text-th-text">Cast, save, and share</strong> (or <strong className="text-th-text">Apps</strong>) → <strong className="text-th-text">Install page as app…</strong>
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 2 */}
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-3">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          Click &ldquo;Install&rdquo; in the little box that pops up
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5">
+                          A small question box will ask if you want to install <strong className="text-th-text">DepEd Region VI Financial Statement System</strong>. Click the blue button!
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Visual Mockup: Windows Install Popup */}
+                    <div className="max-w-xs mx-auto rounded-lg bg-th-surface border border-th-border-strong p-3.5 shadow-sm flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src="/deped-logo.svg"
+                          alt=""
+                          className="w-8 h-8 rounded-md bg-white p-0.5 border border-th-border shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-th-text truncate">DepEd RO6 FS</div>
+                          <div className="text-[10px] text-th-muted">Install this site as an app?</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-2 py-1 rounded text-[11px] text-th-muted border border-th-border">
+                          Cancel
+                        </span>
+                        <span className="px-2.5 py-1 rounded text-[11px] font-bold bg-th-accent text-th-accent-fg flex items-center gap-1">
+                          <MousePointerClick className="w-3 h-3" />
+                          <span>Install</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 3 */}
+                  <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/70 dark:border-emerald-800 space-y-2.5">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                        3
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          Done! Double-click the new icon on your Windows Desktop
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
+                          It puts a real <strong className="text-th-text">DepEd RO6 FS</strong> app icon on your Windows Desktop, Taskbar, and Start Menu. No black batch window, and it even works when your internet is off!
+                        </p>
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-th-surface border border-th-border-strong overflow-hidden max-w-xs mx-auto shadow-2xs">
+                      <div className="p-3 flex items-center justify-center">
+                        <div className="px-3 py-2 rounded-md hover:bg-th-subtle flex flex-col items-center gap-1">
+                          <img
+                            src="/deped-logo.svg"
+                            alt=""
+                            className="w-9 h-9 rounded-md bg-white p-1 border border-th-border"
+                          />
+                          <span className="text-[11px] font-bold text-th-text">DepEd RO6 FS</span>
+                        </div>
+                      </div>
+                      {/* Windows Taskbar Strip */}
+                      <div className="px-3 py-1.5 bg-th-subtle border-t border-th-border flex items-center justify-between text-[10px] text-th-muted">
+                        <div className="flex items-center gap-2">
+                          <span className="w-4 h-4 rounded-xs bg-th-accent/20 border border-th-accent/50 inline-flex items-center justify-center font-bold text-th-accent-text">
+                            ⊞
+                          </span>
+                          <span className="w-4 h-4 rounded-xs bg-white p-0.5 border border-th-accent inline-flex items-center justify-center">
+                            <img src="/deped-logo.svg" alt="" className="w-full h-full" />
+                          </span>
+                        </div>
+                        <span className="font-mono">Windows Taskbar</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* MACOS VISUAL STEPS */}
+              {selectedPlatform === 'mac' && (
+                <div className="space-y-3">
+                  {/* Step 1 */}
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-3">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          In Safari: Click &ldquo;File&rdquo; → &ldquo;Add to Dock…&rdquo;
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
+                          Look at the very top bar of your Mac screen, click <strong className="text-th-text">File</strong>, and pick <strong className="text-th-text">Add to Dock…</strong>. (If you use <strong className="text-th-text">Chrome</strong>, click the <strong className="text-th-text">Install</strong> button in the address bar instead!)
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Visual Mockup: Mac Menu Bar */}
+                    <div className="rounded-xl bg-th-surface border border-th-border-strong p-3 shadow-2xs space-y-1.5">
+                      <div className="flex items-center gap-4 px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-xs font-semibold text-th-text">
+                        <span>Safari</span>
+                        <span className="px-2 py-0.5 rounded bg-th-accent text-th-accent-fg font-bold">
+                          File
+                        </span>
+                        <span className="text-th-muted">Edit</span>
+                        <span className="text-th-muted">View</span>
+                      </div>
+                      <div className="ml-12 w-52 rounded-lg bg-th-surface border border-th-border-strong p-1.5 shadow-sm text-xs space-y-1">
+                        <div className="px-2.5 py-1 text-th-muted">New Window</div>
+                        <div className="px-2.5 py-1.5 rounded-md bg-th-accent text-th-accent-fg font-bold flex items-center justify-between">
+                          <span>Add to Dock…</span>
+                          <MousePointerClick className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="px-2.5 py-1 text-th-muted">Print…</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 2 */}
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-2">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          Click &ldquo;Add&rdquo; to create your <code className="font-mono">.app</code> file
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
+                          Your Mac will save a real <strong className="text-th-text">DepEd RO6 FS.app</strong> icon right into your <strong className="text-th-text">Applications</strong> folder and onto your bottom Dock!
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 3 */}
+                  <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/70 dark:border-emerald-800 space-y-2.5">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                        3
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          Click the icon in your Dock anytime to open!
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5">
+                          It opens in its own clean window just like any Mac app, and keeps your saved reports offline.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex justify-center pt-1">
+                      <div className="px-5 py-2 rounded-2xl bg-th-surface border border-th-border-strong shadow-xs flex items-center gap-3">
+                        <span className="w-8 h-8 rounded-lg bg-th-subtle border border-th-border" />
+                        <div className="flex flex-col items-center">
+                          <img
+                            src="/deped-logo.svg"
+                            alt=""
+                            className="w-10 h-10 rounded-xl bg-white p-1 border-2 border-th-accent shadow-xs"
+                          />
+                          <span className="text-[10px] font-bold text-th-accent-text mt-1">
+                            DepEd RO6 FS.app
+                          </span>
+                        </div>
+                        <span className="w-8 h-8 rounded-lg bg-th-subtle border border-th-border" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* IPAD / IPHONE VISUAL STEPS */}
+              {selectedPlatform === 'ios' && (
+                <div className="space-y-3">
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-2.5">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          Tap the Share button in Safari
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5">
+                          Look for the square box with an arrow pointing up.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex justify-center">
+                      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-th-surface border border-th-border-strong text-xs font-bold text-th-accent-text">
+                        <Share className="w-4 h-4" />
+                        <span>Share</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-2.5">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          Scroll down and tap &ldquo;Add to Home Screen&rdquo;
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5">
+                          Then tap <strong className="text-th-text">Add</strong> in the top-right corner!
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex justify-center">
+                      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-th-surface border border-th-border-strong text-xs font-bold text-th-text">
+                        <PlusSquare className="w-4 h-4 text-th-accent-text" />
+                        <span>Add to Home Screen</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* DOWNLOADED ZIP TO REAL .EXE / .APP STEPS */}
+              {selectedPlatform === 'zip' && (
+                <div className="space-y-3">
+                  <div className="p-3.5 rounded-xl bg-th-subtle/60 border border-th-border text-xs text-th-muted leading-relaxed">
+                    <strong className="text-th-text">Why did my downloaded ZIP have a .bat file?</strong>{' '}
+                    Websites export as raw code folders first. Follow these 3 quick steps once to turn that folder into a real <strong className="text-th-text">.exe Application</strong> (Windows) or <strong className="text-th-text">.app file</strong> (Mac)!
+                  </div>
+
+                  {/* Step 1 */}
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border flex items-start gap-3">
+                    <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                      1
+                    </span>
+                    <div>
+                      <h4 className="text-sm font-bold text-th-text">
+                        Unzip the downloaded folder and open it
+                      </h4>
+                      <p className="text-xs text-th-muted mt-0.5">
+                        Make sure <strong className="text-th-text">Node.js</strong> is installed on your computer. Open a terminal inside the unzipped folder (on Windows, click the folder&apos;s address bar, type <code className="font-mono text-th-text">cmd</code>, and press Enter).
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Step 2 */}
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-2.5">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-th-text">
+                          Copy &amp; paste ONE command for your computer
+                        </h4>
+                        <p className="text-xs text-th-muted mt-0.5">
+                          Press Enter and wait a minute while it builds your standalone app.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-th-surface border border-th-border-strong space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
+                            For Windows (.exe)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyCommand('npm install && npm run desktop:win', 'win')
+                            }
+                            className="px-2 py-1 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedCmd === 'win' ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-600" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <ClipboardCopy className="w-3 h-3" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <code className="block text-[11px] font-mono bg-th-subtle px-2.5 py-2 rounded-lg text-th-text break-all">
+                          npm install &amp;&amp; npm run desktop:win
+                        </code>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-th-surface border border-th-border-strong space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
+                            For Mac (.app)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyCommand('npm install && npm run desktop:mac', 'mac')
+                            }
+                            className="px-2 py-1 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedCmd === 'mac' ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-600" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <ClipboardCopy className="w-3 h-3" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <code className="block text-[11px] font-mono bg-th-subtle px-2.5 py-2 rounded-lg text-th-text break-all">
+                          npm install &amp;&amp; npm run desktop:mac
+                        </code>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 3 */}
+                  <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/70 dark:border-emerald-800 flex items-start gap-3">
+                    <span className="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                      3
+                    </span>
+                    <div>
+                      <h4 className="text-sm font-bold text-th-text">
+                        Open <code className="font-mono">desktop/release/</code> and double-click your new app!
+                      </h4>
+                      <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
+                        You will find <strong className="text-th-text">DepEd Region VI Financial Statements.exe</strong> (Windows) or <strong className="text-th-text">DepEd Region VI Financial Statements.app</strong> (Mac). You can move it to your Desktop or Applications folder and delete the old batch file!
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Grade-7 Friendly Quick Guide: How to Operate the App Once It Opens */}
+              <div className="pt-4 border-t border-th-border space-y-3">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-th-accent-text shrink-0" />
+                  <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wide text-th-text">
+                    Once You Open the App — 4 Easy Steps to Use It
+                  </h4>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {[
+                    {
+                      num: '1',
+                      title: 'Pick Office & Year',
+                      desc: 'Use the top bar to pick the DepEd office, year, and which of the 5 reports you want.',
+                    },
+                    {
+                      num: '2',
+                      title: 'Add Numbers',
+                      desc: 'Type amounts directly or click Upload Excel to load a spreadsheet automatically.',
+                    },
+                    {
+                      num: '3',
+                      title: 'Check the Math',
+                      desc: 'Tap Checks at the top-right to make sure everything balances with zero errors.',
+                    },
+                    {
+                      num: '4',
+                      title: 'Save or Print',
+                      desc: 'View one office or all offices combined, then click Export Excel or Print.',
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.num}
+                      className="p-3 rounded-xl bg-th-subtle/50 border border-th-border space-y-1"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-md bg-th-primary text-th-primary-fg text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                          {item.num}
+                        </span>
+                        <span className="text-xs font-bold text-th-text">{item.title}</span>
+                      </div>
+                      <p className="text-[11px] text-th-muted leading-relaxed">{item.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3.5 bg-th-subtle border-t border-th-border flex items-center justify-between gap-3 shrink-0">
+              <span className="text-[11px] text-th-muted">
+                All numbers stay saved safely on your device, even offline.
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowGuideModal(false)}
+                className="px-4 py-2 text-xs font-bold bg-th-primary text-th-primary-fg hover:opacity-95 rounded-xl cursor-pointer"
+              >
+                Got It!
+              </button>
             </div>
           </div>
         </div>

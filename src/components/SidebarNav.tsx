@@ -13,6 +13,7 @@ import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { useTheme } from '../context/ThemeContext';
 import { TextScaleMode } from '../types/theme';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export const STATEMENT_CARDS: {
   id: FinancialStatementType;
@@ -217,8 +218,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </div>
         </div>
 
-        {/* About & User Guide placed directly below Text Size */}
-        <div className="pt-2 border-t border-white/10">
+        {/* About & User Guide + Desktop App Installer */}
+        <div className="pt-2 border-t border-white/10 space-y-1">
           <button
             type="button"
             onClick={() => {
@@ -240,6 +241,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               About &amp; User Guide
             </span>
           </button>
+
+          <PWAInstallButton />
         </div>
       </div>
     </div>

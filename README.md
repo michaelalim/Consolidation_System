@@ -49,12 +49,14 @@ A client-side web application for encoding, importing, auditing, consolidating, 
     5. Beginning Net Assets/Equity (SCNAE) vs. Prior Year Ending Balance
     6. `Cash and Cash Equivalents, January 1` (SCF) vs. Prior Year Ending Cash
   - **Options (`OptionsView`)**: Data Bank (`DataBankView`), Office/Division Management (`DivisionManager` for `Regional Office VI`, `Iloilo`, `Iloilo City`, `Passi City`, `Guimaras`, `Antique`, `Aklan`, `Capiz`, `Roxas`, plus custom offices), Custom COA Line Items (`LineItemManager`), Cross-Division/Year Data Transfer (`TransferDivisionPanel`), Clear All Saved Data reset, and Display/Theme Settings (`civic-ledger`, `midnight-magenta`, `oxford-coral`, Light/Dark/System mode, contrast accent, and text scaling).
+  - **Install Desktop App & Offline PWA (`PWAInstallButton`, `desktop/`)**: Sidebar installer with visual, step-by-step picture instructions for **Windows PC** (Chrome/Edge), **MacBook / Mac** (Safari *Add to Dock…* & Chrome), **iPad / iPhone**, and **ZIP Folder** conversion into standalone `.exe` / `.app` packages, plus an automatic `OfflineIndicator` banner.
 
 ---
 
 ## Tech Stack & Project Structure
 
 - **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons, Motion (`motion`), SheetJS (`xlsx`)
+- **Desktop / Offline**: Vite PWA (`vite-plugin-pwa`) + Electron packager (`desktop/`) using a persistent `app://` protocol
 - **Storage**: Browser `localStorage` & `sessionStorage` (`deped_ro6_*` versioned keys with automatic schema migrations)
 
 ```text
@@ -65,7 +67,10 @@ src/
 ├── data/                       # Default divisions, COA line items (all 5 statements), & benchmark data
 ├── utils/                      # Statement calculations, audit checks, Excel parser/exporter, formatters
 ├── live_edit/                  # Docked/floating real-time statement preview during data entry
-└── components/                 # Data Entry, Excel Import, Draft FS, Divisional/Consolidated/Matrix views, Options
+└── components/                 # Data Entry, Excel Import, Draft FS, Divisional/Consolidated/Matrix views, Options, PWAInstallButton
+desktop/
+├── main.cjs                    # Electron entry serving dist/ via persistent app:// protocol
+└── package.json                # Electron Builder config for Windows (.exe) & macOS (.app / .zip)
 ```
 
 ---
@@ -90,6 +95,12 @@ src/
    npm run lint
    npm run build
    ```
+5. Build or launch a standalone Desktop Application (`.exe` / `.app`) without a `.bat` launcher:
+   ```bash
+   npm run desktop:start   # Build and open locally in Electron
+   npm run desktop:win     # Package Windows portable .exe & installer into desktop/release/
+   npm run desktop:mac     # Package macOS .app bundle & zip into desktop/release/
+   ```
 
 ---
 
@@ -97,7 +108,7 @@ src/
 
 - Normalized package management from Bun (`bun.lock` removed) to `npm` for Node.js 22 compatibility.
 - Verified Vite dev server configuration on `0.0.0.0:3000` (`allowedHosts: true`, HMR configurable via `DISABLE_HMR`).
-- Added `.env.example` documenting `GEMINI_API_KEY`.
+- Added `.env.example` documenting `GEMINI_API_KEY` and `DISABLE_HMR`.
 - Created and updated root `README.md` to reflect all 5 supported financial statements, Live Edit preview, 6 cross-statement audit checks, Excel export/import workflows, display themes, and npm runtime setup.
 - Updated **Live Statement Preview** (`LiveEditStatementPanel`): closed by default, added docked height and bottom-left corner resize handles with a smaller default height (`360px`), improved readability (crisper `Public Sans` + monospace tabular figures, `13px` default font, sticky column headers), and automatically expanded panel width into extra side whitespace when widening the screen.
 - Removed all pre-seeded default financial data (`benchmarkData.ts` set to `{}`), removed the legacy Iloilo 2024 auto-transfer, added a one-time purge for previously cached default balances, and updated the Options reset action to **Clear All Saved Data**.
@@ -115,4 +126,5 @@ src/
 - Streamlined the Excel import workspace (`ExcelPositionImportModal`, `DraftStatementPreview`, `excelImportPosition`): correlated sheet/column details beside a **"Change Columns"** button featuring a Microsoft Excel-style preview of the uploaded sheet, collapsed healthy Cash Flow/Performance/Net Assets audit checks to match Position, calmed flagged audit banners, and made `Review Line Items` stay on the Draft Financial Statement, scroll to the flagged row, and show the uploaded sheet in a Microsoft Excel view scrolled directly to the differing cell.
 - Added **About & User Guide** (`AboutView.tsx`) accessible below **Text Size** in the left sidebar (`SidebarNav`), presenting the project background, step-by-step instructions, non-redundant workflow tips & tricks, and a persistent Feedback & Notes log with direct Gmail submission (`gmailFeedback.ts`) to `alim.michaeljasonp@gmail.com`, clipboard copy, and `.txt` export.
 - Upgraded **COA Line Items** (`LineItemManager.tsx`, `hierarchyMeta.ts`) into an indented 4-level hierarchy tree (Classification → Account Group → Sub-Group → Line Item) where every account level supports inline UACS assignment and title editing via `Modify`.
+- Wired **Install Desktop App** (`PWAInstallButton.tsx`) and `OfflineIndicator` into `SidebarNav.tsx` and `App.tsx` with a visual, Grade 7-friendly picture guide (Windows Chrome/Edge, macOS Safari/Chrome, iPad/iPhone, and ZIP-to-`.exe`/`.app` instructions plus a 4-step app usage cheat sheet), updated `desktop/main.cjs` to serve `dist/` over a persistent `app://deped-ro6.local/` custom protocol, and added `desktop:start`, `desktop:win`, and `desktop:mac` scripts in root `package.json`.
 

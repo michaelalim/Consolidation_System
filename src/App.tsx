@@ -46,6 +46,7 @@ import { ConsolidatedFSView } from './components/ConsolidatedFSView';
 import { ConsolidatedMatrixView } from './components/ConsolidatedMatrixView';
 import { OptionsView, OptionsSubTab } from './components/OptionsView';
 import { ConfirmModal } from './components/ConfirmModal';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { X, CheckCircle2 } from 'lucide-react';
 
 const LOCAL_STORAGE_KEY_DATA = 'deped_ro6_fs_data_v1';
@@ -1085,6 +1086,8 @@ export default function App() {
         }}
         onCancel={() => setPendingDeleteLineItem(null)}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }

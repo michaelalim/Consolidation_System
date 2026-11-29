@@ -391,6 +391,11 @@ export const AboutView: React.FC<AboutViewProps> = ({
       detail:
         'Click any Note box on Condensed reports or Budget vs. Actual to type note numbers (the box outlines hide automatically when printed). When Live Preview is open during data entry, drag its bottom or corner edge to make it bigger or smaller.',
     },
+    {
+      title: 'Open Like a Real Desktop App (No Batch Window)',
+      detail:
+        'Click Install Desktop App at the bottom of the left menu for easy picture steps to add a real DepEd RO6 FS app icon to your Windows Desktop, Mac Dock (.app), or iPad/iPhone Home Screen—it opens in its own window and works even offline.',
+    },
   ];
 
   return (
