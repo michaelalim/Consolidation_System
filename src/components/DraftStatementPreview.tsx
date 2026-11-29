@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FinancialDataStore, LineItemDefinition, StatementType } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { YearImportColumnTarget, ExtractedPositionRow } from '../utils/excelImportPosition';
@@ -6,6 +6,15 @@ import { calculateReport, CalculatedReport } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary, NetAssetsSummary } from '../utils/netAssetsCalculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
+import {
+  CONDENSED_NOTES_STORAGE_KEY,
+  buildCondensedPerformanceStructure,
+  loadCondensedNotes,
+} from '../utils/condensedPerformance';
+import {
+  CondensedCashFlowRowSpec,
+  buildCondensedCashFlowsStructure,
+} from '../utils/condensedCashFlows';
 import {
   Eye,
   EyeOff,
@@ -50,6 +59,8 @@ interface DraftStatementPreviewProps {
   unmatchedCount: number;
   duplicateCount: number;
   auditMarkersByColKey?: Record<string, DraftAuditColumnMarker>;
+  activeAuditScrollTarget?: { anchorId: string; nonce: number } | null;
+  onInspectDiscrepancy?: (flagKey: DraftAuditFlagKey, colKey: string) => void;
   manualBegCash2024?: number | null;
   onUpdateBegCash2024?: (amount: number) => void;
   manualBegNetAssets2024?: number | null;
@@ -61,21 +72,6 @@ interface DraftStatementPreviewProps {
   onBackToAccounts: (filterNeedsReview?: boolean) => void;
 }
 
-const CONDENSED_NOTES: Record<string, string> = {
-  'Cash and Cash Equivalents': '6',
-  'Receivables': '7',
-  'Inventories': '8',
-  'Other Current Assets': '9',
-  'Property, Plant and Equipment': '10',
-  'Biological Assets': '11',
-  'Intangible Assets': '12',
-  'Other Non-Current Assets': '13',
-  'Financial Liabilities': '14',
-  'Inter-Agency Payables': '15',
-  'Intra-Agency Payables': '16',
-  'Trust Liabilities': '17',
-  'Other Payables': '19',
-};
 
 const DRAFT_STATEMENT_TITLES: Record<StatementType, { condensed: string; detailed: string }> = {
   position: {
@@ -112,6 +108,8 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   unmatchedCount,
   duplicateCount,
   auditMarkersByColKey,
+  activeAuditScrollTarget = null,
+  onInspectDiscrepancy,
   manualBegCash2024 = null,
   onUpdateBegCash2024,
   manualBegNetAssets2024 = null,
@@ -127,6 +125,40 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   const [jan1_2024Input, setJan1_2024Input] = useState('');
   const [isEditingNaJan1_2024, setIsEditingNaJan1_2024] = useState(false);
   const [naJan1_2024Input, setNaJan1_2024Input] = useState('');
+  const [pulsedAnchorId, setPulsedAnchorId] = useState<string | null>(null);
+  const [condensedNotes, setCondensedNotes] = useState<Record<string, string>>(() =>
+    loadCondensedNotes()
+  );
+
+  useEffect(() => {
+    if (!activeAuditScrollTarget?.anchorId) return;
+    const { anchorId } = activeAuditScrollTarget;
+    let clearTimer: number | undefined;
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.getElementById(anchorId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setPulsedAnchorId(anchorId);
+        clearTimer = window.setTimeout(() => {
+          setPulsedAnchorId((prev) => (prev === anchorId ? null : prev));
+        }, 2600);
+      }
+    }, 60);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      if (clearTimer !== undefined) window.clearTimeout(clearTimer);
+    };
+  }, [activeAuditScrollTarget]);
+
+  const handleNoteChange = (groupName: string, val: string) => {
+    setCondensedNotes((prev) => {
+      const next = { ...prev, [groupName]: val };
+      try {
+        localStorage.setItem(CONDENSED_NOTES_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const aggBreakdownRowByItemId = useMemo(() => {
     const map: Record<string, ExtractedPositionRow> = {};
@@ -674,22 +706,38 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     auditMarkersByColKey?.[colKey]?.rowFlags?.[flagKey];
 
   const renderInlineAuditBadge = (colKey: string, flagKeys: DraftAuditFlagKey[]) => {
-    const msgs = flagKeys
-      .map((k) => getAuditFlag(colKey, k))
-      .filter((v): v is string => Boolean(v));
-    if (msgs.length === 0) return null;
+    const flaggedEntries = flagKeys
+      .map((k) => {
+        const msg = getAuditFlag(colKey, k);
+        return msg ? { key: k, msg } : null;
+      })
+      .filter((v): v is { key: DraftAuditFlagKey; msg: string } => Boolean(v));
+    if (flaggedEntries.length === 0) return null;
     return (
       <div className="no-print mt-1 flex flex-col items-end gap-0.5 font-sans">
-        {msgs.map((msg, i) => (
-          <span
-            key={i}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-400 text-amber-950 text-[10.5px] font-bold leading-tight text-right"
-            title={msg}
-          >
-            <AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />
-            <span>{msg}</span>
-          </span>
-        ))}
+        {flaggedEntries.map(({ key, msg }) =>
+          onInspectDiscrepancy ? (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onInspectDiscrepancy(key, colKey)}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 text-[10.5px] font-bold leading-tight text-right cursor-pointer transition-colors"
+              title={`${msg} — Click to compare with Excel rows`}
+            >
+              <AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />
+              <span>{msg}</span>
+            </button>
+          ) : (
+            <span
+              key={key}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-400 text-amber-950 text-[10.5px] font-bold leading-tight text-right"
+              title={msg}
+            >
+              <AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />
+              <span>{msg}</span>
+            </span>
+          )
+        )}
       </div>
     );
   };
@@ -1264,6 +1312,436 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
             const hasAnyNonOp = nonOpItems.some(isItemVisible);
             const hasAnyLosses = lossItems.some(isItemVisible);
 
+            if (isCondensed) {
+              const condensedPerf = buildCondensedPerformanceStructure(encodableItems);
+              const q = searchQuery.toLowerCase().trim();
+              const matchesSearch = (label: string, items: LineItemDefinition[]) => {
+                if (!q) return true;
+                if (label.toLowerCase().includes(q)) return true;
+                return items.some(
+                  (it) =>
+                    it.name.toLowerCase().includes(q) ||
+                    it.group.toLowerCase().includes(q) ||
+                    (it.subgroup && it.subgroup.toLowerCase().includes(q))
+                );
+              };
+              const colHasNonZero = (items: LineItemDefinition[]) =>
+                orderedColumns.some(
+                  ({ colKey }) =>
+                    Math.abs(
+                      condensedPerf.sumItemsNet(items, reportsByColKey[colKey])
+                    ) >= 0.005
+                );
+              const condensedRevMiscActiveCols = orderedColumns.filter(({ colKey }) =>
+                revItems.some(
+                  (i) =>
+                    revMiscIds.has(i.id) &&
+                    Math.abs(reportsByColKey[colKey]?.values[i.id] || 0) >= 0.005
+                )
+              );
+              const showNetSubsidy =
+                matchesSearch('Net Financial Assistance/Subsidy', condensedPerf.trItems) &&
+                (!hideZeroRows ||
+                  orderedColumns.some(
+                    ({ colKey }) =>
+                      Math.abs(
+                        condensedPerf.getNetSubsidy(reportsByColKey[colKey])
+                      ) >= 0.005
+                  ) ||
+                  hasAnyTransfers);
+              const showOtherOp =
+                matchesSearch('Other Operating Income', [
+                  ...condensedPerf.nonOpItems,
+                  ...condensedPerf.lossItems,
+                ]) &&
+                (!hideZeroRows ||
+                  orderedColumns.some(
+                    ({ colKey }) =>
+                      Math.abs(
+                        condensedPerf.getOtherOperatingIncome(reportsByColKey[colKey])
+                      ) >= 0.005
+                  ) ||
+                  hasAnyNonOp ||
+                  hasAnyLosses);
+              const condensedColSpan = orderedColumns.length + 2;
+
+              return (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[12pt] border-collapse">
+                    <thead>
+                      <tr>
+                        <th className="py-1.5 pr-4 w-1/2"></th>
+                        <th className="py-1.5 px-3 text-center font-bold w-16 border-b border-black">
+                          Note
+                        </th>
+                        {orderedColumns.map(({ colKey, label }) => (
+                          <th
+                            key={colKey}
+                            className="py-1.5 px-4 text-center font-bold border-b border-black"
+                          >
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr id="draft-revenue-section">
+                        <td colSpan={condensedColSpan} className="pt-4 pb-1 font-bold">
+                          Revenue
+                        </td>
+                      </tr>
+                      {condensedPerf.revenueRows.map((row) => {
+                        if (!matchesSearch(row.label, row.items)) return null;
+                        if (hideZeroRows && !colHasNonZero(row.items)) return null;
+                        const isMiscRow = row.label === 'Miscellaneous Income';
+                        return (
+                          <tr key={row.key}>
+                            <td className="py-0.5 pl-8">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span>{row.label}</span>
+                                {isMiscRow &&
+                                  canTransferMisc &&
+                                  renderInlineMiscYearTransfer(
+                                    'to_non_op',
+                                    condensedRevMiscActiveCols
+                                  )}
+                              </div>
+                            </td>
+                            <td className="py-0.5 px-1 text-center font-bold">
+                              <input
+                                type="text"
+                                value={condensedNotes[row.noteKey] ?? ''}
+                                onChange={(e) => handleNoteChange(row.noteKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                aria-label={`Note for ${row.label}`}
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              />
+                            </td>
+                            {orderedColumns.map(({ colKey }) => (
+                              <td
+                                key={colKey}
+                                className="py-0.5 px-4 text-right tabular-nums"
+                              >
+                                {formatFSNumber(
+                                  condensedPerf.sumItemsNet(
+                                    row.items,
+                                    reportsByColKey[colKey]
+                                  )
+                                )}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                      {condensedPerf.extraRevenueRows.map((row) => {
+                        if (!matchesSearch(row.label, row.items)) return null;
+                        if (!colHasNonZero(row.items)) return null;
+                        return (
+                          <tr key={row.key}>
+                            <td className="py-0.5 pl-8">{row.label}</td>
+                            <td className="py-0.5 px-1 text-center font-bold">
+                              <input
+                                type="text"
+                                value={condensedNotes[row.noteKey] ?? ''}
+                                onChange={(e) => handleNoteChange(row.noteKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                aria-label={`Note for ${row.label}`}
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              />
+                            </td>
+                            {orderedColumns.map(({ colKey }) => (
+                              <td
+                                key={colKey}
+                                className="py-0.5 px-4 text-right tabular-nums"
+                              >
+                                {formatFSNumber(
+                                  condensedPerf.sumItemsNet(
+                                    row.items,
+                                    reportsByColKey[colKey]
+                                  )
+                                )}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                      <tr
+                        id="draft-total-revenue-row"
+                        className={
+                          pulsedAnchorId === 'draft-total-revenue-row'
+                            ? 'bg-amber-200/70 transition-colors'
+                            : ''
+                        }
+                      >
+                        <td className="pt-1 pb-3 pl-8 font-bold">Total Revenue</td>
+                        <td></td>
+                        {orderedColumns.map(({ colKey }) => {
+                          const hasFlag = Boolean(getAuditFlag(colKey, 'perf_revenue'));
+                          return (
+                            <td
+                              key={colKey}
+                              className={`pt-1 pb-3 px-4 text-right font-bold tabular-nums border-t border-b border-black align-top ${
+                                hasFlag ? 'bg-amber-100/80' : ''
+                              }`}
+                            >
+                              <div>
+                                {formatFSNumber(
+                                  condensedPerf.getTotalRevenue(reportsByColKey[colKey])
+                                )}
+                              </div>
+                              {renderInlineAuditBadge(colKey, ['perf_revenue'])}
+                            </td>
+                          );
+                        })}
+                      </tr>
+
+                      <tr id="draft-expenses-section">
+                        <td colSpan={condensedColSpan} className="pt-2 pb-1 font-bold">
+                          Less: Current Operating Expenses
+                        </td>
+                      </tr>
+                      {condensedPerf.expenseRows.map((row) => {
+                        if (!matchesSearch(row.label, row.items)) return null;
+                        if (hideZeroRows && !colHasNonZero(row.items)) return null;
+                        return (
+                          <tr key={row.key}>
+                            <td className="py-0.5 pl-8">{row.label}</td>
+                            <td className="py-0.5 px-1 text-center font-bold">
+                              <input
+                                type="text"
+                                value={condensedNotes[row.noteKey] ?? ''}
+                                onChange={(e) => handleNoteChange(row.noteKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                aria-label={`Note for ${row.label}`}
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              />
+                            </td>
+                            {orderedColumns.map(({ colKey }) => (
+                              <td
+                                key={colKey}
+                                className="py-0.5 px-4 text-right tabular-nums"
+                              >
+                                {formatFSNumber(
+                                  condensedPerf.sumItemsNet(
+                                    row.items,
+                                    reportsByColKey[colKey]
+                                  )
+                                )}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                      {condensedPerf.extraExpenseRows.map((row) => {
+                        if (!matchesSearch(row.label, row.items)) return null;
+                        if (!colHasNonZero(row.items)) return null;
+                        return (
+                          <tr key={row.key}>
+                            <td className="py-0.5 pl-8">{row.label}</td>
+                            <td className="py-0.5 px-1 text-center font-bold">
+                              <input
+                                type="text"
+                                value={condensedNotes[row.noteKey] ?? ''}
+                                onChange={(e) => handleNoteChange(row.noteKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                aria-label={`Note for ${row.label}`}
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              />
+                            </td>
+                            {orderedColumns.map(({ colKey }) => (
+                              <td
+                                key={colKey}
+                                className="py-0.5 px-4 text-right tabular-nums"
+                              >
+                                {formatFSNumber(
+                                  condensedPerf.sumItemsNet(
+                                    row.items,
+                                    reportsByColKey[colKey]
+                                  )
+                                )}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                      <tr
+                        id="draft-total-expenses-row"
+                        className={
+                          pulsedAnchorId === 'draft-total-expenses-row'
+                            ? 'bg-amber-200/70 transition-colors'
+                            : ''
+                        }
+                      >
+                        <td className="pt-1 pb-3 pl-8 font-bold">
+                          Total Current Operating Expenses
+                        </td>
+                        <td></td>
+                        {orderedColumns.map(({ colKey }) => {
+                          const hasFlag = Boolean(getAuditFlag(colKey, 'perf_expenses'));
+                          return (
+                            <td
+                              key={colKey}
+                              className={`pt-1 pb-3 px-4 text-right font-bold tabular-nums border-t border-b border-black align-top ${
+                                hasFlag ? 'bg-amber-100/80' : ''
+                              }`}
+                            >
+                              <div>
+                                {formatFSNumber(
+                                  condensedPerf.getTotalExpenses(reportsByColKey[colKey])
+                                )}
+                              </div>
+                              {renderInlineAuditBadge(colKey, ['perf_expenses'])}
+                            </td>
+                          );
+                        })}
+                      </tr>
+
+                      <tr id="draft-surplus-section">
+                        <td className="pt-2 pb-3 font-bold">
+                          Surplus/(Deficit) from Current Operations
+                        </td>
+                        <td></td>
+                        {orderedColumns.map(({ colKey }) => (
+                          <td
+                            key={colKey}
+                            className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-b border-black"
+                          >
+                            {formatFSNumber(
+                              condensedPerf.getOperatingSurplus(reportsByColKey[colKey])
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+
+                      {showNetSubsidy && (
+                        <tr>
+                          <td className="pt-2 pb-0.5 pl-8">
+                            Net Financial Assistance/Subsidy
+                          </td>
+                          <td className="pt-2 pb-0.5 px-1 text-center font-bold">
+                            <input
+                              type="text"
+                              value={condensedNotes['Net Financial Assistance/Subsidy'] ?? ''}
+                              onChange={(e) =>
+                                handleNoteChange('Net Financial Assistance/Subsidy', e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur();
+                              }}
+                              placeholder="—"
+                              title="Click to edit note"
+                              aria-label="Note for Net Financial Assistance/Subsidy"
+                              className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                            />
+                          </td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-2 pb-0.5 px-4 text-right font-bold tabular-nums"
+                            >
+                              {formatFSNumber(
+                                condensedPerf.getNetSubsidy(reportsByColKey[colKey])
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      )}
+
+                      {showOtherOp && (
+                        <tr>
+                          <td className="py-0.5 pb-3 pl-8">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span>Other Operating Income</span>
+                              {renderInlineMiscYearTransfer(
+                                'to_revenue',
+                                nonOpMiscActiveCols
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-0.5 pb-3 px-1 text-center font-bold">
+                            <input
+                              type="text"
+                              value={condensedNotes['Other Operating Income'] ?? ''}
+                              onChange={(e) =>
+                                handleNoteChange('Other Operating Income', e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur();
+                              }}
+                              placeholder="—"
+                              title="Click to edit note"
+                              aria-label="Note for Other Operating Income"
+                              className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                            />
+                          </td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="py-0.5 pb-3 px-4 text-right font-bold tabular-nums"
+                            >
+                              {formatFSNumber(
+                                condensedPerf.getOtherOperatingIncome(
+                                  reportsByColKey[colKey]
+                                )
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      )}
+
+                      <tr
+                        id="draft-total-surplus-row"
+                        className={
+                          pulsedAnchorId === 'draft-total-surplus-row'
+                            ? 'bg-amber-200/70 transition-colors'
+                            : ''
+                        }
+                      >
+                        <td className="pt-3 pb-3 font-bold">
+                          Surplus/(Deficit) for the period
+                        </td>
+                        <td></td>
+                        {orderedColumns.map(({ colKey }) => {
+                          const hasFlag = Boolean(getAuditFlag(colKey, 'perf_surplus'));
+                          return (
+                            <td
+                              key={colKey}
+                              className={`pt-3 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double align-top ${
+                                hasFlag ? 'bg-amber-100/80' : ''
+                              }`}
+                            >
+                              <div>
+                                {formatFSNumber(
+                                  condensedPerf.getNetSurplus(reportsByColKey[colKey])
+                                )}
+                              </div>
+                              {renderInlineAuditBadge(colKey, ['perf_surplus'])}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              );
+            }
+
             return (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm border-collapse">
@@ -1302,7 +1780,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         groupName === 'Miscellaneous Income' || groupName === 'Gains'
                       );
                     })}
-                    <tr>
+                    <tr
+                      id="draft-total-revenue-row"
+                      className={
+                        pulsedAnchorId === 'draft-total-revenue-row'
+                          ? 'bg-amber-200/70 transition-colors'
+                          : ''
+                      }
+                    >
                       <td className="pt-2 pb-3 pl-4 font-bold">Total Revenue</td>
                       {orderedColumns.map(({ colKey }) => {
                         const hasFlag = Boolean(getAuditFlag(colKey, 'perf_revenue'));
@@ -1339,7 +1824,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         true
                       );
                     })}
-                    <tr>
+                    <tr
+                      id="draft-total-expenses-row"
+                      className={
+                        pulsedAnchorId === 'draft-total-expenses-row'
+                          ? 'bg-amber-200/70 transition-colors'
+                          : ''
+                      }
+                    >
                       <td className="pt-2 pb-3 pl-4 font-bold">Current Operating Expenses</td>
                       {orderedColumns.map(({ colKey }) => {
                         const hasFlag = Boolean(getAuditFlag(colKey, 'perf_expenses'));
@@ -1594,7 +2086,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     )}
 
                     {/* SURPLUS / (DEFICIT) FOR THE PERIOD */}
-                    <tr>
+                    <tr
+                      id="draft-total-surplus-row"
+                      className={
+                        pulsedAnchorId === 'draft-total-surplus-row'
+                          ? 'bg-amber-200/70 transition-colors'
+                          : ''
+                      }
+                    >
                       <td className="pt-3 pb-3 font-bold uppercase">
                         Surplus/(Deficit) for the Period
                       </td>
@@ -1626,6 +2125,71 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
           })()
         ) : statementType === 'cash_flows' ? (
           (() => {
+            const condensedCf = isCondensed
+              ? buildCondensedCashFlowsStructure(encodableItems)
+              : null;
+            const q = searchQuery.toLowerCase().trim();
+            const matchesCondensedSearch = (label: string, items: LineItemDefinition[]) => {
+              if (!q) return true;
+              if (label.toLowerCase().includes(q)) return true;
+              return items.some(
+                (it) =>
+                  it.name.toLowerCase().includes(q) ||
+                  it.group.toLowerCase().includes(q) ||
+                  (it.subgroup && it.subgroup.toLowerCase().includes(q))
+              );
+            };
+            const renderCondensedCfRows = (
+              coreRows: CondensedCashFlowRowSpec[],
+              extraRows: CondensedCashFlowRowSpec[],
+              forceNonZeroOnlyExtras = false
+            ) => (
+              <>
+                {coreRows.map((row) => {
+                  if (!matchesCondensedSearch(row.label, row.items)) return null;
+                  const hasNonZero = orderedColumns.some(
+                    ({ colKey }) =>
+                      Math.abs(condensedCf!.sumItemsNet(row.items, reportsByColKey[colKey])) >=
+                      0.005
+                  );
+                  if ((hideZeroRows || forceNonZeroOnlyExtras) && !hasNonZero) return null;
+                  return (
+                    <tr key={row.key}>
+                      <td className="py-0.5 pl-12">{row.label}</td>
+                      {orderedColumns.map(({ colKey }) => (
+                        <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
+                          {formatFSNumber(
+                            condensedCf!.sumItemsNet(row.items, reportsByColKey[colKey])
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+                {extraRows.map((row) => {
+                  if (!matchesCondensedSearch(row.label, row.items)) return null;
+                  const hasNonZero = orderedColumns.some(
+                    ({ colKey }) =>
+                      Math.abs(condensedCf!.sumItemsNet(row.items, reportsByColKey[colKey])) >=
+                      0.005
+                  );
+                  if (!hasNonZero) return null;
+                  return (
+                    <tr key={row.key}>
+                      <td className="py-0.5 pl-12">{row.label}</td>
+                      {orderedColumns.map(({ colKey }) => (
+                        <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
+                          {formatFSNumber(
+                            condensedCf!.sumItemsNet(row.items, reportsByColKey[colKey])
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </>
+            );
+
             const renderCashFlowActivity = (
               anchorId: string,
               title: string,
@@ -1687,18 +2251,6 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                             </tr>
                           ))}
                         </React.Fragment>
-                      );
-                    }
-                    if (isCondensed) {
-                      return (
-                        <tr key={`${sectionKey}-in-${grp}`}>
-                          <td className="py-0.5 pl-12">{grp}</td>
-                          {orderedColumns.map(({ colKey }) => (
-                            <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                              {formatFSNumber(sumItemsNet(grpItems, reportsByColKey[colKey]))}
-                            </td>
-                          ))}
-                        </tr>
                       );
                     }
                     if (isDirectLeafGroup(grp, grpItems)) {
@@ -1780,18 +2332,6 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         </React.Fragment>
                       );
                     }
-                    if (isCondensed) {
-                      return (
-                        <tr key={`${sectionKey}-out-${grp}`}>
-                          <td className="py-0.5 pl-12">{grp}</td>
-                          {orderedColumns.map(({ colKey }) => (
-                            <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                              {formatFSNumber(sumItemsNet(grpItems, reportsByColKey[colKey]))}
-                            </td>
-                          ))}
-                        </tr>
-                      );
-                    }
                     if (isDirectLeafGroup(grp, grpItems)) {
                       return (
                         <React.Fragment key={`${sectionKey}-out-${grp}`}>
@@ -1868,16 +2408,16 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
 
             return (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
+                <table className="w-full text-left text-[12pt] border-collapse">
                   <thead>
                     <tr>
-                      <th className="py-1.5 pr-4 text-left font-bold uppercase w-3/5 text-sm">
-                        Cash Flow Activity
+                      <th className="py-1.5 pr-4 text-left font-bold w-3/5">
+                        {isCondensed ? '' : <span className="uppercase text-sm">Cash Flow Activity</span>}
                       </th>
                       {orderedColumns.map(({ colKey, label }) => (
                         <th
                           key={colKey}
-                          className="py-1.5 px-4 text-center font-bold text-sm border-b border-black"
+                          className="py-1.5 px-4 text-center font-bold border-b border-black"
                         >
                           {label}
                         </th>
@@ -1885,38 +2425,227 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {renderCashFlowActivity(
-                      'draft-cf-operating',
-                      'Cash Flows from Operating Activities',
-                      'CASH_OPERATING',
-                      'Net Cash Provided by (Used in) Operating Activities',
-                      (s) => s.netOperating,
-                      (s) => s.operatingInflows,
-                      (s) => s.operatingOutflows
-                    )}
-                    {renderCashFlowActivity(
-                      'draft-cf-investing',
-                      'Cash Flows from Investing Activities',
-                      'CASH_INVESTING',
-                      'Net Cash Provided by (Used in) Investing Activities',
-                      (s) => s.netInvesting,
-                      (s) => s.investingInflows,
-                      (s) => s.investingOutflows
-                    )}
-                    {renderCashFlowActivity(
-                      'draft-cf-financing',
-                      'Cash Flows from Financing Activities',
-                      'CASH_FINANCING',
-                      'Net Cash Provided by (Used in) Financing Activities',
-                      (s) => s.netFinancing,
-                      (s) => s.financingInflows,
-                      (s) => s.financingOutflows
+                    {isCondensed && condensedCf ? (
+                      <>
+                        {/* Operating Activities (Annex CC) */}
+                        <tr id="draft-cf-operating">
+                          <td colSpan={detailedColSpan} className="pt-4 pb-1 font-bold">
+                            Cash Flows From Operating Activities
+                          </td>
+                        </tr>
+                        <tr>
+                          <td colSpan={detailedColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Inflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows(
+                          condensedCf.operatingInflowRows,
+                          condensedCf.extraOperatingInflowRows
+                        )}
+                        <tr>
+                          <td className="pt-1.5 pb-2 pl-6 font-bold">Total Cash Inflows</td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].operatingInflows)}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td colSpan={detailedColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Outflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows(
+                          condensedCf.operatingOutflowRows,
+                          condensedCf.extraOperatingOutflowRows
+                        )}
+                        <tr>
+                          <td className="pt-1.5 pb-2 pl-6 font-bold">Total Cash Outflows</td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].operatingOutflows)}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="pt-2 pb-3 font-bold">
+                            Net Cash Provided by (Used in) Operating Activities
+                          </td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].netOperating)}
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Investing Activities (Annex CC) */}
+                        <tr id="draft-cf-investing">
+                          <td colSpan={detailedColSpan} className="pt-4 pb-1 font-bold">
+                            Cash Flows from Investing Activities
+                          </td>
+                        </tr>
+                        <tr>
+                          <td colSpan={detailedColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Inflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows(
+                          condensedCf.investingInflowRows,
+                          condensedCf.extraInvestingInflowRows
+                        )}
+                        <tr>
+                          <td className="pt-1.5 pb-2 pl-6 font-bold">Total Cash Inflows</td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].investingInflows)}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td colSpan={detailedColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Outflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows(
+                          condensedCf.investingOutflowRows,
+                          condensedCf.extraInvestingOutflowRows
+                        )}
+                        <tr>
+                          <td className="pt-1.5 pb-2 pl-6 font-bold">Total Cash Outflows</td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].investingOutflows)}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="pt-2 pb-3 font-bold">
+                            Net Cash Provided by (Used in) Investing Activities
+                          </td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].netInvesting)}
+                            </td>
+                          ))}
+                        </tr>
+
+                        {/* Financing Activities (Annex CC) */}
+                        <tr id="draft-cf-financing">
+                          <td colSpan={detailedColSpan} className="pt-4 pb-1 font-bold">
+                            Cash Flows from Financing Activities
+                          </td>
+                        </tr>
+                        <tr>
+                          <td colSpan={detailedColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Inflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows([], condensedCf.financingInflowRows, true)}
+                        <tr>
+                          <td className="pt-1 pb-2 pl-6 font-bold">Total Cash Inflows</td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-1 pb-2 px-4 text-right font-bold tabular-nums border-t border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].financingInflows)}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td colSpan={detailedColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Outflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows([], condensedCf.financingOutflowRows, true)}
+                        <tr>
+                          <td className="pt-1 pb-2 pl-6 font-bold">Total Cash Outflows</td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-1 pb-2 px-4 text-right font-bold tabular-nums border-t border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].financingOutflows)}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="pt-2 pb-3 font-bold">
+                            Cash Provided by (Used in) Financing Activities
+                          </td>
+                          {orderedColumns.map(({ colKey }) => (
+                            <td
+                              key={colKey}
+                              className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black"
+                            >
+                              {formatFSNumber(cashFlowsSummaryByColKey[colKey].netFinancing)}
+                            </td>
+                          ))}
+                        </tr>
+                      </>
+                    ) : (
+                      <>
+                        {renderCashFlowActivity(
+                          'draft-cf-operating',
+                          'Cash Flows from Operating Activities',
+                          'CASH_OPERATING',
+                          'Net Cash Provided by (Used in) Operating Activities',
+                          (s) => s.netOperating,
+                          (s) => s.operatingInflows,
+                          (s) => s.operatingOutflows
+                        )}
+                        {renderCashFlowActivity(
+                          'draft-cf-investing',
+                          'Cash Flows from Investing Activities',
+                          'CASH_INVESTING',
+                          'Net Cash Provided by (Used in) Investing Activities',
+                          (s) => s.netInvesting,
+                          (s) => s.investingInflows,
+                          (s) => s.investingOutflows
+                        )}
+                        {renderCashFlowActivity(
+                          'draft-cf-financing',
+                          'Cash Flows from Financing Activities',
+                          'CASH_FINANCING',
+                          'Net Cash Provided by (Used in) Financing Activities',
+                          (s) => s.netFinancing,
+                          (s) => s.financingInflows,
+                          (s) => s.financingOutflows
+                        )}
+                      </>
                     )}
 
                     {/* Reconciliation */}
-                    <tr id="draft-cf-reconciliation">
+                    <tr
+                      id="draft-cf-reconciliation"
+                      className={
+                        pulsedAnchorId === 'draft-cf-reconciliation'
+                          ? 'bg-amber-200/70 transition-colors'
+                          : ''
+                      }
+                    >
                       <td className="pt-4 pb-1 font-bold">
-                        Increase/(Decrease) in Cash and Cash Equivalents
+                        {isCondensed
+                          ? 'Increase(Decrease) in Cash and Cash Equivalents'
+                          : 'Increase/(Decrease) in Cash and Cash Equivalents'}
                       </td>
                       {orderedColumns.map(({ colKey }) => {
                         const hasFlag = Boolean(getAuditFlag(colKey, 'cf_net_change'));
@@ -2255,8 +2984,19 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     return (
                       <tr key={groupName}>
                         <td className="py-0.5 pl-8">{groupName}</td>
-                        <td className="py-0.5 px-1 text-center font-bold">
-                          {CONDENSED_NOTES[groupName] ?? ''}
+                        <td className="py-0.5 px-1 text-center font-bold align-top">
+                          <input
+                            type="text"
+                            value={condensedNotes[groupName] ?? ''}
+                            onChange={(e) => handleNoteChange(groupName, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur();
+                            }}
+                            placeholder="—"
+                            title="Click to edit note"
+                            aria-label={`Note for ${groupName}`}
+                            className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                          />
                         </td>
                         {orderedColumns.map(({ colKey }) => (
                           <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
@@ -2297,7 +3037,18 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                           )}
                         </td>
                         <td className="py-0.5 px-1 text-center font-bold align-top">
-                          {CONDENSED_NOTES[groupName] ?? ''}
+                          <input
+                            type="text"
+                            value={condensedNotes[groupName] ?? ''}
+                            onChange={(e) => handleNoteChange(groupName, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur();
+                            }}
+                            placeholder="—"
+                            title="Click to edit note"
+                            aria-label={`Note for ${groupName}`}
+                            className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                          />
                         </td>
                         {orderedColumns.map(({ colKey }) => (
                           <td key={colKey} className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -2316,7 +3067,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     </td>
                   ))}
                 </tr>
-                <tr>
+                <tr
+                  id="draft-total-assets-row"
+                  className={
+                    pulsedAnchorId === 'draft-total-assets-row'
+                      ? 'bg-amber-200/70 transition-colors'
+                      : ''
+                  }
+                >
                   <td className="pt-1 pb-4 font-bold uppercase">TOTAL ASSETS</td>
                   <td></td>
                   {orderedColumns.map(({ colKey }) => {
@@ -2354,8 +3112,19 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     return (
                       <tr key={groupName}>
                         <td className="py-0.5 pl-8">{groupName}</td>
-                        <td className="py-0.5 px-1 text-center font-bold">
-                          {CONDENSED_NOTES[groupName] ?? ''}
+                        <td className="py-0.5 px-1 text-center font-bold align-top">
+                          <input
+                            type="text"
+                            value={condensedNotes[groupName] ?? ''}
+                            onChange={(e) => handleNoteChange(groupName, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur();
+                            }}
+                            placeholder="—"
+                            title="Click to edit note"
+                            aria-label={`Note for ${groupName}`}
+                            className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                          />
                         </td>
                         {orderedColumns.map(({ colKey }) => (
                           <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
@@ -2413,7 +3182,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     </td>
                   ))}
                 </tr>
-                <tr>
+                <tr
+                  id="draft-total-equity-row"
+                  className={
+                    pulsedAnchorId === 'draft-total-equity-row'
+                      ? 'bg-amber-200/70 transition-colors'
+                      : ''
+                  }
+                >
                   <td className="pt-1 pb-2 font-bold">Total Net Assets/Equity</td>
                   <td></td>
                   {orderedColumns.map(({ colKey }) => {
@@ -2566,7 +3342,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                 </tr>
 
                 {/* TOTAL ASSETS */}
-                <tr>
+                <tr
+                  id="draft-total-assets-row"
+                  className={
+                    pulsedAnchorId === 'draft-total-assets-row'
+                      ? 'bg-amber-200/70 transition-colors'
+                      : ''
+                  }
+                >
                   <td className="pt-4 pb-3 font-bold uppercase">TOTAL ASSETS</td>
                   {orderedColumns.map(({ colKey }) => {
                     const hasFlag = Boolean(
@@ -2751,7 +3534,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         })}
                     </React.Fragment>
                   ))}
-                <tr>
+                <tr
+                  id="draft-total-equity-row"
+                  className={
+                    pulsedAnchorId === 'draft-total-equity-row'
+                      ? 'bg-amber-200/70 transition-colors'
+                      : ''
+                  }
+                >
                   <td className="pt-4 pb-3 font-bold">Total Net Assets/Equity</td>
                   {orderedColumns.map(({ colKey }) => {
                     const hasFlag = Boolean(getAuditFlag(colKey, 'position_equation'));

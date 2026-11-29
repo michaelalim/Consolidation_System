@@ -4,6 +4,11 @@ import { Division, LineItemDefinition } from '../types/fs';
 import { BudgetComparisonSummary } from './budgetComparisonCalculations';
 import { calculateReport } from './calculations';
 import { CashFlowsSummary } from './cashFlowCalculations';
+import { buildCondensedPerformanceStructure } from './condensedPerformance';
+import {
+  CondensedCashFlowRowSpec,
+  buildCondensedCashFlowsStructure,
+} from './condensedCashFlows';
 import { NetAssetsSummary } from './netAssetsCalculations';
 import {
   ExcelCellSpec,
@@ -25,6 +30,7 @@ export interface StatementExcelExportParams {
   isCondensed: boolean;
   hideZeroRows: boolean;
   searchQuery: string;
+  divisionId?: string;
   divisionName?: string;
   divisionsReportingCount?: number;
   lineItems: LineItemDefinition[];
@@ -328,8 +334,10 @@ export const buildStatementSheetSpec = (
       ? `As at December 31, ${selectedYear}`
       : `For the Year Ended December 31, ${selectedYear}`;
 
-  const isCondensedPosition = selectedStatement === 'position' && isCondensed;
-  const totalCols = isCondensedPosition
+  const hasCondensedNoteCol =
+    (selectedStatement === 'position' || selectedStatement === 'performance') &&
+    isCondensed;
+  const totalCols = hasCondensedNoteCol
     ? showComparative
       ? 4
       : 3
@@ -337,7 +345,7 @@ export const buildStatementSheetSpec = (
     ? 3
     : 2;
 
-  const columns: ExcelColumnSpec[] = isCondensedPosition
+  const columns: ExcelColumnSpec[] = hasCondensedNoteCol
     ? showComparative
       ? [{ wch: 48 }, { wch: 9 }, { wch: 21 }, { wch: 21 }]
       : [{ wch: 62 }, { wch: 10 }, { wch: 23 }]
@@ -406,7 +414,7 @@ export const buildStatementSheetSpec = (
           });
 
     const rIdx = rows.length;
-    if (isCondensedPosition) {
+    if (hasCondensedNoteCol) {
       const noteCell = textCell(opts.note ?? '', {
         align: 'center',
         bold: Boolean(opts.note),
@@ -437,17 +445,19 @@ export const buildStatementSheetSpec = (
 
   // Column Header Row (this row stays frozen at top along with title block; Col A stays frozen at left)
   const colHeadIdx = rows.length;
-  if (isCondensedPosition) {
+  if (hasCondensedNoteCol) {
+    const condensedFirstHeader =
+      selectedStatement === 'position' ? 'PARTICULARS' : '';
     rows.push(
       showComparative
         ? [
-            textCell('PARTICULARS', { bold: true, bottomBorder: 'thin' }),
+            textCell(condensedFirstHeader, { bold: true, bottomBorder: 'thin' }),
             textCell('Note', { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(priorYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
         : [
-            textCell('PARTICULARS', { bold: true, bottomBorder: 'thin' }),
+            textCell(condensedFirstHeader, { bold: true, bottomBorder: 'thin' }),
             textCell('Note', { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
@@ -748,14 +758,162 @@ export const buildStatementSheetSpec = (
       });
     }
   } else if (selectedStatement === 'performance') {
-    const perfItems = statementLineItems;
-    const revItems = perfItems.filter((i) => i.section === 'REVENUE');
-    const expItems = perfItems.filter((i) => i.section === 'EXPENSES');
-    const trItems = perfItems.filter((i) => i.section === 'TRANSFERS');
-    const trFromItems = trItems.filter((i) => !i.group.startsWith('Less:'));
-    const trToItems = trItems.filter((i) => i.group.startsWith('Less:'));
-    const nonOpItems = perfItems.filter((i) => i.section === 'NON_OPERATING');
-    const lossItems = perfItems.filter((i) => i.section === 'LOSSES');
+    if (isCondensed) {
+      const condensedPerf = buildCondensedPerformanceStructure(statementLineItems);
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch = (label: string, items: LineItemDefinition[]) => {
+        if (!q) return true;
+        if (label.toLowerCase().includes(q)) return true;
+        return items.some(
+          (it) =>
+            it.name.toLowerCase().includes(q) ||
+            it.group.toLowerCase().includes(q) ||
+            (it.subgroup && it.subgroup.toLowerCase().includes(q))
+        );
+      };
+
+      pushStdRow('Revenue', null, null, { bold: true, minHeight: 22 });
+      condensedPerf.revenueRows.forEach((row) => {
+        const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+        const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+        if (!matchesSearch(row.label, row.items)) return;
+        if (
+          hideZeroRows &&
+          Math.abs(currVal) < 0.005 &&
+          (!showComparative || Math.abs(priorVal) < 0.005)
+        ) {
+          return;
+        }
+        pushStdRow(row.label, currVal, priorVal, {
+          indent: 1,
+          note: condensedNotes[row.noteKey] ?? '',
+        });
+      });
+      condensedPerf.extraRevenueRows.forEach((row) => {
+        const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+        const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+        if (!matchesSearch(row.label, row.items)) return;
+        if (
+          Math.abs(currVal) < 0.005 &&
+          (!showComparative || Math.abs(priorVal) < 0.005)
+        ) {
+          return;
+        }
+        pushStdRow(row.label, currVal, priorVal, {
+          indent: 1,
+          note: condensedNotes[row.noteKey] ?? '',
+        });
+      });
+      pushStdRow(
+        'Total Revenue',
+        condensedPerf.getTotalRevenue(reportCurrent),
+        condensedPerf.getTotalRevenue(reportPrior),
+        { indent: 1, bold: true, topBorder: 'thin', bottomBorder: 'thin' }
+      );
+
+      pushSpacer();
+      pushStdRow('Less: Current Operating Expenses', null, null, {
+        bold: true,
+        minHeight: 22,
+      });
+      condensedPerf.expenseRows.forEach((row) => {
+        const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+        const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+        if (!matchesSearch(row.label, row.items)) return;
+        if (
+          hideZeroRows &&
+          Math.abs(currVal) < 0.005 &&
+          (!showComparative || Math.abs(priorVal) < 0.005)
+        ) {
+          return;
+        }
+        pushStdRow(row.label, currVal, priorVal, {
+          indent: 1,
+          note: condensedNotes[row.noteKey] ?? '',
+        });
+      });
+      condensedPerf.extraExpenseRows.forEach((row) => {
+        const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+        const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+        if (!matchesSearch(row.label, row.items)) return;
+        if (
+          Math.abs(currVal) < 0.005 &&
+          (!showComparative || Math.abs(priorVal) < 0.005)
+        ) {
+          return;
+        }
+        pushStdRow(row.label, currVal, priorVal, {
+          indent: 1,
+          note: condensedNotes[row.noteKey] ?? '',
+        });
+      });
+      pushStdRow(
+        'Total Current Operating Expenses',
+        condensedPerf.getTotalExpenses(reportCurrent),
+        condensedPerf.getTotalExpenses(reportPrior),
+        { indent: 1, bold: true, topBorder: 'thin', bottomBorder: 'thin' }
+      );
+
+      pushSpacer();
+      pushStdRow(
+        'Surplus/(Deficit) from Current Operations',
+        condensedPerf.getOperatingSurplus(reportCurrent),
+        condensedPerf.getOperatingSurplus(reportPrior),
+        { bold: true, bottomBorder: 'thin' }
+      );
+
+      const currNetSub = condensedPerf.getNetSubsidy(reportCurrent);
+      const priorNetSub = condensedPerf.getNetSubsidy(reportPrior);
+      if (
+        matchesSearch('Net Financial Assistance/Subsidy', condensedPerf.trItems) &&
+        (!hideZeroRows ||
+          Math.abs(currNetSub) >= 0.005 ||
+          (showComparative && Math.abs(priorNetSub) >= 0.005) ||
+          condensedPerf.trItems.some(isItemVisible))
+      ) {
+        pushStdRow('Net Financial Assistance/Subsidy', currNetSub, priorNetSub, {
+          indent: 1,
+          bold: true,
+          note: condensedNotes['Net Financial Assistance/Subsidy'] ?? '',
+        });
+      }
+
+      const currOtherOp = condensedPerf.getOtherOperatingIncome(reportCurrent);
+      const priorOtherOp = condensedPerf.getOtherOperatingIncome(reportPrior);
+      if (
+        matchesSearch('Other Operating Income', [
+          ...condensedPerf.nonOpItems,
+          ...condensedPerf.lossItems,
+        ]) &&
+        (!hideZeroRows ||
+          Math.abs(currOtherOp) >= 0.005 ||
+          (showComparative && Math.abs(priorOtherOp) >= 0.005) ||
+          condensedPerf.nonOpItems.some(isItemVisible) ||
+          condensedPerf.lossItems.some(isItemVisible))
+      ) {
+        pushStdRow('Other Operating Income', currOtherOp, priorOtherOp, {
+          indent: 1,
+          bold: true,
+          note: condensedNotes['Other Operating Income'] ?? '',
+        });
+      }
+
+      pushSpacer();
+      pushStdRow(
+        'Surplus/(Deficit) for the period',
+        condensedPerf.getNetSurplus(reportCurrent),
+        condensedPerf.getNetSurplus(reportPrior),
+        { bold: true, topBorder: 'thin', bottomBorder: 'double' }
+      );
+    } else {
+      const perfItems = statementLineItems;
+      const revItems = perfItems.filter((i) => i.section === 'REVENUE');
+      const expItems = perfItems.filter((i) => i.section === 'EXPENSES');
+      const trItems = perfItems.filter((i) => i.section === 'TRANSFERS');
+      const trFromItems = trItems.filter((i) => !i.group.startsWith('Less:'));
+      const trToItems = trItems.filter((i) => i.group.startsWith('Less:'));
+      const nonOpItems = perfItems.filter((i) => i.section === 'NON_OPERATING');
+      const lossItems = perfItems.filter((i) => i.section === 'LOSSES');
 
     const groupByKey = (items: LineItemDefinition[], getKey: (it: LineItemDefinition) => string) => {
       const map = new Map<string, LineItemDefinition[]>();
@@ -970,154 +1128,277 @@ export const buildStatementSheetSpec = (
       topBorder: 'thin',
       bottomBorder: 'double',
     });
+    }
   } else if (selectedStatement === 'cash_flows') {
-    const cfActivities: Array<{
-      title: string;
-      sectionKey: 'CASH_OPERATING' | 'CASH_INVESTING' | 'CASH_FINANCING';
-      netLabel: string;
-      getInflow: (s: CashFlowsSummary) => number;
-      getOutflow: (s: CashFlowsSummary) => number;
-      getNet: (s: CashFlowsSummary) => number;
-    }> = [
-      {
-        title: 'Cash Flows from Operating Activities',
-        sectionKey: 'CASH_OPERATING',
-        netLabel: 'Net Cash Provided by (Used in) Operating Activities',
-        getInflow: (s) => s.operatingInflows,
-        getOutflow: (s) => s.operatingOutflows,
-        getNet: (s) => s.netOperating,
-      },
-      {
-        title: 'Cash Flows from Investing Activities',
-        sectionKey: 'CASH_INVESTING',
-        netLabel: 'Net Cash Provided by (Used in) Investing Activities',
-        getInflow: (s) => s.investingInflows,
-        getOutflow: (s) => s.investingOutflows,
-        getNet: (s) => s.netInvesting,
-      },
-      {
-        title: 'Cash Flows from Financing Activities',
-        sectionKey: 'CASH_FINANCING',
-        netLabel: 'Net Cash Provided by (Used in) Financing Activities',
-        getInflow: (s) => s.financingInflows,
-        getOutflow: (s) => s.financingOutflows,
-        getNet: (s) => s.netFinancing,
-      },
-    ];
-
-    const groupByGrp = (items: LineItemDefinition[]) => {
-      const map = new Map<string, LineItemDefinition[]>();
-      items.forEach((it) => {
-        const list = map.get(it.group) || [];
-        list.push(it);
-        map.set(it.group, list);
-      });
-      return Array.from(map.entries());
-    };
-
-    const isDirectLeafGroup = (grp: string, grpItems: LineItemDefinition[]) =>
-      grp === 'Financing Cash Inflows' ||
-      grp === 'Financing Cash Outflows' ||
-      (grpItems.length === 1 &&
-        grpItems[0].name === grp &&
-        grp !== 'Replenishment of Negotiated MDS Checks (for BTr)');
-
-    cfActivities.forEach((act, actIdx) => {
-      if (actIdx > 0) pushSpacer();
-      pushStdRow(act.title, null, null, { bold: true, minHeight: 22 });
-      const sectionItems = statementLineItems.filter((i) => i.section === act.sectionKey);
-      const inflowItems = sectionItems.filter((i) => i.subgroup !== 'Cash Outflows');
-      const outflowItems = sectionItems.filter((i) => i.subgroup === 'Cash Outflows');
-
-      pushStdRow('Cash Inflows', null, null, { indent: 1, bold: true });
-      groupByGrp(inflowItems).forEach(([grp, grpItems]) => {
-        const vis = grpItems.filter(isItemVisible);
-        if (hideZeroRows && vis.length === 0) return;
-        if (grp === 'Financing Cash Inflows') {
-          vis.forEach((item) =>
-            pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
-              indent: 2,
-            })
-          );
-          return;
-        }
-        if (isCondensed) {
-          pushStdRow(grp, sumItemsNet(grpItems, reportCurrent), sumItemsNet(grpItems, reportPrior), {
-            indent: 2,
-          });
-          return;
-        }
-        if (isDirectLeafGroup(grp, grpItems)) {
-          vis.forEach((item) =>
-            pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
-              indent: 2,
-            })
-          );
-          return;
-        }
-        pushStdRow(grp, null, null, { indent: 2, bold: true });
-        vis.forEach((item) =>
-          pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
-            indent: 3,
-          })
+    if (isCondensed) {
+      const condensedCf = buildCondensedCashFlowsStructure(statementLineItems);
+      const qCf = searchQuery.toLowerCase().trim();
+      const matchesCfSearch = (label: string, items: LineItemDefinition[]) => {
+        if (!qCf) return true;
+        if (label.toLowerCase().includes(qCf)) return true;
+        return items.some(
+          (it) =>
+            it.name.toLowerCase().includes(qCf) ||
+            it.group.toLowerCase().includes(qCf) ||
+            (it.subgroup && it.subgroup.toLowerCase().includes(qCf))
         );
+      };
+      const pushCondensedCfRows = (
+        coreRows: CondensedCashFlowRowSpec[],
+        extraRows: CondensedCashFlowRowSpec[],
+        forceNonZeroOnlyExtras = false
+      ) => {
+        coreRows.forEach((row) => {
+          if (!matchesCfSearch(row.label, row.items)) return;
+          const currVal = condensedCf.sumItemsNet(row.items, reportCurrent);
+          const priorVal = condensedCf.sumItemsNet(row.items, reportPrior);
+          if (
+            (hideZeroRows || forceNonZeroOnlyExtras) &&
+            Math.abs(currVal) < 0.005 &&
+            (!showComparative || Math.abs(priorVal) < 0.005)
+          ) {
+            return;
+          }
+          pushStdRow(row.label, currVal, priorVal, { indent: 2 });
+        });
+        extraRows.forEach((row) => {
+          if (!matchesCfSearch(row.label, row.items)) return;
+          const currVal = condensedCf.sumItemsNet(row.items, reportCurrent);
+          const priorVal = condensedCf.sumItemsNet(row.items, reportPrior);
+          if (
+            Math.abs(currVal) < 0.005 &&
+            (!showComparative || Math.abs(priorVal) < 0.005)
+          ) {
+            return;
+          }
+          pushStdRow(row.label, currVal, priorVal, { indent: 2 });
+        });
+      };
+
+      // Operating Activities (Annex CC)
+      pushStdRow('Cash Flows From Operating Activities', null, null, {
+        bold: true,
+        minHeight: 22,
       });
+      pushStdRow('Cash Inflows', null, null, { indent: 1, bold: true });
+      pushCondensedCfRows(condensedCf.operatingInflowRows, condensedCf.extraOperatingInflowRows);
       pushStdRow(
         'Total Cash Inflows',
-        act.getInflow(cashFlowsSummaryCurrent),
-        act.getInflow(cashFlowsSummaryPrior),
+        cashFlowsSummaryCurrent.operatingInflows,
+        cashFlowsSummaryPrior.operatingInflows,
         { indent: 1, bold: true, topBorder: 'thin' }
       );
-
       pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
-      groupByGrp(outflowItems).forEach(([grp, grpItems]) => {
-        const vis = grpItems.filter(isItemVisible);
-        if (hideZeroRows && vis.length === 0) return;
-        if (grp === 'Financing Cash Outflows') {
-          vis.forEach((item) =>
-            pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
-              indent: 2,
-            })
-          );
-          return;
-        }
-        if (isCondensed) {
-          pushStdRow(grp, sumItemsNet(grpItems, reportCurrent), sumItemsNet(grpItems, reportPrior), {
-            indent: 2,
-          });
-          return;
-        }
-        if (isDirectLeafGroup(grp, grpItems)) {
-          vis.forEach((item) =>
-            pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
-              indent: 2,
-            })
-          );
-          return;
-        }
-        pushStdRow(grp, null, null, { indent: 2, bold: true });
-        vis.forEach((item) =>
-          pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
-            indent: 3,
-          })
-        );
-      });
+      pushCondensedCfRows(condensedCf.operatingOutflowRows, condensedCf.extraOperatingOutflowRows);
       pushStdRow(
         'Total Cash Outflows',
-        act.getOutflow(cashFlowsSummaryCurrent),
-        act.getOutflow(cashFlowsSummaryPrior),
+        cashFlowsSummaryCurrent.operatingOutflows,
+        cashFlowsSummaryPrior.operatingOutflows,
         { indent: 1, bold: true, topBorder: 'thin' }
       );
-      pushStdRow(act.netLabel, act.getNet(cashFlowsSummaryCurrent), act.getNet(cashFlowsSummaryPrior), {
-        indent: 1,
+      pushStdRow(
+        'Net Cash Provided by (Used in) Operating Activities',
+        cashFlowsSummaryCurrent.netOperating,
+        cashFlowsSummaryPrior.netOperating,
+        { bold: true, topBorder: 'thin', bottomBorder: 'thin' }
+      );
+
+      // Investing Activities (Annex CC)
+      pushSpacer();
+      pushStdRow('Cash Flows from Investing Activities', null, null, {
         bold: true,
-        topBorder: 'thin',
+        minHeight: 22,
       });
-    });
+      pushStdRow('Cash Inflows', null, null, { indent: 1, bold: true });
+      pushCondensedCfRows(condensedCf.investingInflowRows, condensedCf.extraInvestingInflowRows);
+      pushStdRow(
+        'Total Cash Inflows',
+        cashFlowsSummaryCurrent.investingInflows,
+        cashFlowsSummaryPrior.investingInflows,
+        { indent: 1, bold: true, topBorder: 'thin' }
+      );
+      pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
+      pushCondensedCfRows(condensedCf.investingOutflowRows, condensedCf.extraInvestingOutflowRows);
+      pushStdRow(
+        'Total Cash Outflows',
+        cashFlowsSummaryCurrent.investingOutflows,
+        cashFlowsSummaryPrior.investingOutflows,
+        { indent: 1, bold: true, topBorder: 'thin' }
+      );
+      pushStdRow(
+        'Net Cash Provided by (Used in) Investing Activities',
+        cashFlowsSummaryCurrent.netInvesting,
+        cashFlowsSummaryPrior.netInvesting,
+        { bold: true, topBorder: 'thin', bottomBorder: 'thin' }
+      );
+
+      // Financing Activities (Annex CC)
+      pushSpacer();
+      pushStdRow('Cash Flows from Financing Activities', null, null, {
+        bold: true,
+        minHeight: 22,
+      });
+      pushStdRow('Cash Inflows', null, null, { indent: 1, bold: true });
+      pushCondensedCfRows([], condensedCf.financingInflowRows, true);
+      pushStdRow(
+        'Total Cash Inflows',
+        cashFlowsSummaryCurrent.financingInflows,
+        cashFlowsSummaryPrior.financingInflows,
+        { indent: 1, bold: true, topBorder: 'thin' }
+      );
+      pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
+      pushCondensedCfRows([], condensedCf.financingOutflowRows, true);
+      pushStdRow(
+        'Total Cash Outflows',
+        cashFlowsSummaryCurrent.financingOutflows,
+        cashFlowsSummaryPrior.financingOutflows,
+        { indent: 1, bold: true, topBorder: 'thin' }
+      );
+      pushStdRow(
+        'Cash Provided by (Used in) Financing Activities',
+        cashFlowsSummaryCurrent.netFinancing,
+        cashFlowsSummaryPrior.netFinancing,
+        { bold: true, topBorder: 'thin', bottomBorder: 'thin' }
+      );
+    } else {
+      const cfActivities: Array<{
+        title: string;
+        sectionKey: 'CASH_OPERATING' | 'CASH_INVESTING' | 'CASH_FINANCING';
+        netLabel: string;
+        getInflow: (s: CashFlowsSummary) => number;
+        getOutflow: (s: CashFlowsSummary) => number;
+        getNet: (s: CashFlowsSummary) => number;
+      }> = [
+        {
+          title: 'Cash Flows from Operating Activities',
+          sectionKey: 'CASH_OPERATING',
+          netLabel: 'Net Cash Provided by (Used in) Operating Activities',
+          getInflow: (s) => s.operatingInflows,
+          getOutflow: (s) => s.operatingOutflows,
+          getNet: (s) => s.netOperating,
+        },
+        {
+          title: 'Cash Flows from Investing Activities',
+          sectionKey: 'CASH_INVESTING',
+          netLabel: 'Net Cash Provided by (Used in) Investing Activities',
+          getInflow: (s) => s.investingInflows,
+          getOutflow: (s) => s.investingOutflows,
+          getNet: (s) => s.netInvesting,
+        },
+        {
+          title: 'Cash Flows from Financing Activities',
+          sectionKey: 'CASH_FINANCING',
+          netLabel: 'Net Cash Provided by (Used in) Financing Activities',
+          getInflow: (s) => s.financingInflows,
+          getOutflow: (s) => s.financingOutflows,
+          getNet: (s) => s.netFinancing,
+        },
+      ];
+
+      const groupByGrp = (items: LineItemDefinition[]) => {
+        const map = new Map<string, LineItemDefinition[]>();
+        items.forEach((it) => {
+          const list = map.get(it.group) || [];
+          list.push(it);
+          map.set(it.group, list);
+        });
+        return Array.from(map.entries());
+      };
+
+      const isDirectLeafGroup = (grp: string, grpItems: LineItemDefinition[]) =>
+        grp === 'Financing Cash Inflows' ||
+        grp === 'Financing Cash Outflows' ||
+        (grpItems.length === 1 &&
+          grpItems[0].name === grp &&
+          grp !== 'Replenishment of Negotiated MDS Checks (for BTr)');
+
+      cfActivities.forEach((act, actIdx) => {
+        if (actIdx > 0) pushSpacer();
+        pushStdRow(act.title, null, null, { bold: true, minHeight: 22 });
+        const sectionItems = statementLineItems.filter((i) => i.section === act.sectionKey);
+        const inflowItems = sectionItems.filter((i) => i.subgroup !== 'Cash Outflows');
+        const outflowItems = sectionItems.filter((i) => i.subgroup === 'Cash Outflows');
+
+        pushStdRow('Cash Inflows', null, null, { indent: 1, bold: true });
+        groupByGrp(inflowItems).forEach(([grp, grpItems]) => {
+          const vis = grpItems.filter(isItemVisible);
+          if (hideZeroRows && vis.length === 0) return;
+          if (grp === 'Financing Cash Inflows') {
+            vis.forEach((item) =>
+              pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+                indent: 2,
+              })
+            );
+            return;
+          }
+          if (isDirectLeafGroup(grp, grpItems)) {
+            vis.forEach((item) =>
+              pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+                indent: 2,
+              })
+            );
+            return;
+          }
+          pushStdRow(grp, null, null, { indent: 2, bold: true });
+          vis.forEach((item) =>
+            pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              indent: 3,
+            })
+          );
+        });
+        pushStdRow(
+          'Total Cash Inflows',
+          act.getInflow(cashFlowsSummaryCurrent),
+          act.getInflow(cashFlowsSummaryPrior),
+          { indent: 1, bold: true, topBorder: 'thin' }
+        );
+
+        pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
+        groupByGrp(outflowItems).forEach(([grp, grpItems]) => {
+          const vis = grpItems.filter(isItemVisible);
+          if (hideZeroRows && vis.length === 0) return;
+          if (grp === 'Financing Cash Outflows') {
+            vis.forEach((item) =>
+              pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+                indent: 2,
+              })
+            );
+            return;
+          }
+          if (isDirectLeafGroup(grp, grpItems)) {
+            vis.forEach((item) =>
+              pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+                indent: 2,
+              })
+            );
+            return;
+          }
+          pushStdRow(grp, null, null, { indent: 2, bold: true });
+          vis.forEach((item) =>
+            pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              indent: 3,
+            })
+          );
+        });
+        pushStdRow(
+          'Total Cash Outflows',
+          act.getOutflow(cashFlowsSummaryCurrent),
+          act.getOutflow(cashFlowsSummaryPrior),
+          { indent: 1, bold: true, topBorder: 'thin' }
+        );
+        pushStdRow(act.netLabel, act.getNet(cashFlowsSummaryCurrent), act.getNet(cashFlowsSummaryPrior), {
+          indent: 1,
+          bold: true,
+          topBorder: 'thin',
+        });
+      });
+    }
 
     pushSpacer();
     pushStdRow(
-      'Increase/(Decrease) in Cash and Cash Equivalents',
+      isCondensed
+        ? 'Increase(Decrease) in Cash and Cash Equivalents'
+        : 'Increase/(Decrease) in Cash and Cash Equivalents',
       cashFlowsSummaryCurrent.netIncreaseDecrease,
       cashFlowsSummaryPrior.netIncreaseDecrease,
       { bold: true, topBorder: 'thin' }
@@ -1200,14 +1481,7 @@ export const buildStatementSheetSpec = (
     );
   }
 
-  const defaultSheetName =
-    selectedStatement === 'position'
-      ? 'Financial Position'
-      : selectedStatement === 'performance'
-      ? 'Financial Performance'
-      : selectedStatement === 'cash_flows'
-      ? 'Cash Flows'
-      : 'Net Assets Equity';
+  const defaultSheetName = getStatementExportName(selectedStatement, isCondensed);
 
   return {
     sheetName: explicitSheetName || defaultSheetName,
@@ -1221,17 +1495,89 @@ export const buildStatementSheetSpec = (
   };
 };
 
-const getSafeFilePrefix = (mode: 'divisional' | 'consolidated', divisionName = ''): string =>
-  mode === 'consolidated'
-    ? 'DepEd_Region_VI_Consolidated'
-    : divisionName.replace(/\s+/g, '_') || 'Division';
+export const getDivisionExportInitial = (
+  divisionId?: string,
+  divisionName = ''
+): string => {
+  const id = (divisionId || '').trim().toLowerCase();
+  const name = divisionName.trim().toLowerCase();
+
+  // Exact default division ID matches first
+  if (id === 'ro-vi') return 'RO';
+  if (id === 'iloilo-city-div') return 'ILOCT';
+  if (id === 'iloilo-div') return 'ILO';
+  if (id === 'passi-city-div') return 'PAS';
+  if (id === 'aklan-div') return 'AKL';
+  if (id === 'antique-div') return 'ATQ';
+  if (id === 'capiz-div') return 'CPZ';
+  if (id === 'roxas-div') return 'RXS';
+  if (id === 'guimaras-div') return 'GUIM';
+
+  // Name-based fallback (check Iloilo City before Iloilo)
+  if (name.includes('regional office') || /\bro\s*-?\s*vi\b/.test(name)) return 'RO';
+  if (name.includes('iloilo city') || name.includes('iloilo cty') || name.includes('iloil city')) {
+    return 'ILOCT';
+  }
+  if (name.includes('iloilo') || name.includes('iloil')) return 'ILO';
+  if (name.includes('passi')) return 'PAS';
+  if (name.includes('aklan')) return 'AKL';
+  if (name.includes('antique')) return 'ATQ';
+  if (name.includes('capiz')) return 'CPZ';
+  if (name.includes('roxas')) return 'RXS';
+  if (name.includes('guimaras')) return 'GUIM';
+
+  const cleaned = divisionName
+    .replace(/\b(schools\s+)?division\s+(of\s+)?/gi, '')
+    .replace(/[^a-zA-Z0-9]+/g, '')
+    .toUpperCase();
+  return cleaned.slice(0, 8) || 'DIV';
+};
+
+export const getStatementExportName = (
+  selectedStatement: FinancialStatementType,
+  isCondensed: boolean
+): string => {
+  switch (selectedStatement) {
+    case 'position':
+      return isCondensed ? 'SFPosition-condensed' : 'SFPosition-detailed';
+    case 'performance':
+      return isCondensed ? 'SFPerformance-condensed' : 'SFPerformance-detailed';
+    case 'cash_flows':
+      return isCondensed ? 'SCF-condensed' : 'SCF-detailed';
+    case 'net_assets':
+      return 'SCNAE';
+    case 'budget_comparison':
+      return 'SCBAA';
+  }
+};
+
+const buildExportFileName = (
+  mode: 'divisional' | 'consolidated',
+  baseName: string,
+  divisionId?: string,
+  divisionName = ''
+): string => {
+  if (mode === 'consolidated') {
+    return `${baseName}.xlsx`;
+  }
+  const initial = getDivisionExportInitial(divisionId, divisionName);
+  return `${initial}-${baseName}.xlsx`;
+};
 
 export const exportStatementToA4Excel = (params: StatementExcelExportParams): void => {
-  const safePrefix = getSafeFilePrefix(params.mode, params.divisionName);
   const sheet = buildStatementSheetSpec(params);
+  const statementBaseName = getStatementExportName(
+    params.selectedStatement,
+    params.isCondensed
+  );
   exportA4ExcelWorkbook({
     ...sheet,
-    fileName: `${safePrefix}_${params.selectedStatement.toUpperCase()}_${params.selectedYear}.xlsx`,
+    fileName: buildExportFileName(
+      params.mode,
+      statementBaseName,
+      params.divisionId,
+      params.divisionName
+    ),
     fontFamily: 'Times New Roman',
   });
 };
@@ -1244,16 +1590,15 @@ export type WholeDivisionExcelExportParams = Omit<
 export const exportWholeDivisionToA4Excel = (
   params: WholeDivisionExcelExportParams
 ): void => {
-  const safePrefix = getSafeFilePrefix(params.mode, params.divisionName);
-  const statementOrder: { type: FinancialStatementType; tabName: string }[] = [
-    { type: 'position', tabName: '1. Financial Position' },
-    { type: 'performance', tabName: '2. Financial Performance' },
-    { type: 'cash_flows', tabName: '3. Cash Flows' },
-    { type: 'net_assets', tabName: '4. Net Assets Equity' },
-    { type: 'budget_comparison', tabName: '5. Budget vs Actual' },
+  const statementOrder: FinancialStatementType[] = [
+    'position',
+    'performance',
+    'cash_flows',
+    'net_assets',
+    'budget_comparison',
   ];
 
-  const sheets: ExportA4SheetSpec[] = statementOrder.map(({ type, tabName }) =>
+  const sheets: ExportA4SheetSpec[] = statementOrder.map((type) =>
     buildStatementSheetSpec(
       {
         ...params,
@@ -1263,12 +1608,17 @@ export const exportWholeDivisionToA4Excel = (
           (item) => (item.statementType || 'position') === type
         ),
       },
-      tabName
+      getStatementExportName(type, params.isCondensed)
     )
   );
 
   exportA4ExcelMultiSheetWorkbook({
-    fileName: `${safePrefix}_ALL_STATEMENTS_${params.selectedYear}.xlsx`,
+    fileName: buildExportFileName(
+      params.mode,
+      'ALL-FS',
+      params.divisionId,
+      params.divisionName
+    ),
     fontFamily: 'Times New Roman',
     sheets,
   });

@@ -64,6 +64,13 @@ const GUIDE_CONTENT: Record<
       'Adjust Light/Dark Mode, Text Size, and Color Theme anytime.',
     ],
   },
+  about: {
+    title: 'About & User Guide',
+    steps: [
+      'Read the project background, step-by-step instructions, and non-redundant workflow tips.',
+      'Log review feedback or audit notes locally and copy or download them anytime.',
+    ],
+  },
 };
 
 export const WorkspaceOverviewStrip: React.FC<WorkspaceOverviewStripProps> = ({
@@ -82,7 +89,7 @@ export const WorkspaceOverviewStrip: React.FC<WorkspaceOverviewStripProps> = ({
     : divisions.find((d) => d.id === selectedDivisionId)?.name || 'Selected Office';
 
   const metrics = useMemo(() => {
-    if (activeTab === 'options') return [];
+    if (activeTab === 'options' || activeTab === 'about') return [];
 
     if (activeTab === 'matrix' || selectedStatement === 'position') {
       const rep = calculateReport(lineItems, dataStore, selectedYear, targetDivId);

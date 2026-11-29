@@ -20,6 +20,15 @@ import {
   exportStatementToA4Excel,
   exportWholeDivisionToA4Excel,
 } from '../utils/statementExcelBuilder';
+import {
+  CONDENSED_NOTES_STORAGE_KEY,
+  buildCondensedPerformanceStructure,
+  loadCondensedNotes,
+} from '../utils/condensedPerformance';
+import {
+  CondensedCashFlowRowSpec,
+  buildCondensedCashFlowsStructure,
+} from '../utils/condensedCashFlows';
 import { Printer, Building2, Eye, EyeOff, Search, X, AlertTriangle } from 'lucide-react';
 
 interface ConsolidatedFSViewProps {
@@ -47,33 +56,15 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   const [internalStatement, setInternalStatement] = useState<FinancialStatementType>('position');
   const selectedStatement = controlledStatement ?? internalStatement;
   const setSelectedStatement = onSelectStatement ?? setInternalStatement;
-  const [condensedNotes, setCondensedNotes] = useState<Record<string, string>>(() => {
-    try {
-      const saved = localStorage.getItem("deped_ro6_condensed_notes_v1");
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return {
-      "Cash and Cash Equivalents": "6",
-      "Receivables": "7",
-      "Inventories": "8",
-      "Other Current Assets": "9",
-      "Property, Plant and Equipment": "10",
-      "Biological Assets": "11",
-      "Intangible Assets": "12",
-      "Other Non-Current Assets": "13",
-      "Financial Liabilities": "14",
-      "Inter-Agency Payables": "15",
-      "Intra-Agency Payables": "16",
-      "Trust Liabilities": "17",
-      "Other Payables": "19",
-    };
-  });
+  const [condensedNotes, setCondensedNotes] = useState<Record<string, string>>(() =>
+    loadCondensedNotes()
+  );
 
   const handleNoteChange = (groupName: string, val: string) => {
     setCondensedNotes((prev) => {
       const next = { ...prev, [groupName]: val };
       try {
-        localStorage.setItem("deped_ro6_condensed_notes_v1", JSON.stringify(next));
+        localStorage.setItem(CONDENSED_NOTES_STORAGE_KEY, JSON.stringify(next));
       } catch {}
       return next;
     });
@@ -527,6 +518,19 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                 </span>
               </>
             )}
+            {isCondensed && (selectedStatement === 'position' || selectedStatement === 'performance') && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span>Editable Notes</span>
+                  <TipsButton>
+                    <p>
+                      Click directly on any cell in the <strong className="text-th-text font-semibold">Note</strong> column on the statement below to customize note numbers.
+                    </p>
+                  </TipsButton>
+                </span>
+              </>
+            )}
           </div>
 
           <div className="inline-flex items-center gap-1.5 font-mono font-medium whitespace-nowrap tabular-nums">
@@ -610,15 +614,372 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 
         {/* Statement Body Table */}
         {selectedStatement === 'performance' ? (
-          (() => {
-            const perfItems = statementLineItems;
-            const revItems = perfItems.filter((i) => i.section === 'REVENUE');
-            const expItems = perfItems.filter((i) => i.section === 'EXPENSES');
-            const trItems = perfItems.filter((i) => i.section === 'TRANSFERS');
-            const trFromItems = trItems.filter((i) => !i.group.startsWith('Less:'));
-            const trToItems = trItems.filter((i) => i.group.startsWith('Less:'));
-            const nonOpItems = perfItems.filter((i) => i.section === 'NON_OPERATING');
-            const lossItems = perfItems.filter((i) => i.section === 'LOSSES');
+          isCondensed ? (
+            (() => {
+              const condensedPerf = buildCondensedPerformanceStructure(statementLineItems);
+              const q = searchQuery.toLowerCase().trim();
+              const matchesSearch = (label: string, items: LineItemDefinition[]) => {
+                if (!q) return true;
+                if (label.toLowerCase().includes(q)) return true;
+                return items.some(
+                  (it) =>
+                    it.name.toLowerCase().includes(q) ||
+                    it.group.toLowerCase().includes(q) ||
+                    (it.subgroup && it.subgroup.toLowerCase().includes(q))
+                );
+              };
+
+              const currTotalRev = condensedPerf.getTotalRevenue(reportCurrent);
+              const priorTotalRev = condensedPerf.getTotalRevenue(reportPrior);
+              const currTotalExp = condensedPerf.getTotalExpenses(reportCurrent);
+              const priorTotalExp = condensedPerf.getTotalExpenses(reportPrior);
+              const currOpSurplus = condensedPerf.getOperatingSurplus(reportCurrent);
+              const priorOpSurplus = condensedPerf.getOperatingSurplus(reportPrior);
+              const currNetSub = condensedPerf.getNetSubsidy(reportCurrent);
+              const priorNetSub = condensedPerf.getNetSubsidy(reportPrior);
+              const currOtherOp = condensedPerf.getOtherOperatingIncome(reportCurrent);
+              const priorOtherOp = condensedPerf.getOtherOperatingIncome(reportPrior);
+              const currFinalSurplus = condensedPerf.getNetSurplus(reportCurrent);
+              const priorFinalSurplus = condensedPerf.getNetSurplus(reportPrior);
+
+              const showNetSubsidy =
+                matchesSearch('Net Financial Assistance/Subsidy', condensedPerf.trItems) &&
+                (!hideZeroRows ||
+                  Math.abs(currNetSub) >= 0.005 ||
+                  (showComparative && Math.abs(priorNetSub) >= 0.005) ||
+                  condensedPerf.trItems.some(isItemVisible));
+
+              const showOtherOp =
+                matchesSearch('Other Operating Income', [
+                  ...condensedPerf.nonOpItems,
+                  ...condensedPerf.lossItems,
+                ]) &&
+                (!hideZeroRows ||
+                  Math.abs(currOtherOp) >= 0.005 ||
+                  (showComparative && Math.abs(priorOtherOp) >= 0.005) ||
+                  condensedPerf.nonOpItems.some(isItemVisible) ||
+                  condensedPerf.lossItems.some(isItemVisible));
+
+              const colCount = showComparative ? 4 : 3;
+
+              return (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[12pt] border-collapse">
+                    <thead>
+                      <tr>
+                        <th className="py-1.5 pr-4 w-1/2"></th>
+                        <th className="py-1.5 px-3 text-center font-bold w-16 border-b border-black">
+                          Note
+                        </th>
+                        <th className="py-1.5 px-4 text-center font-bold border-b border-black">
+                          {selectedYear}
+                        </th>
+                        {showComparative && (
+                          <th className="py-1.5 px-4 text-center font-bold border-b border-black">
+                            {priorYear}
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr id="con-revenue-section">
+                        <td colSpan={colCount} className="pt-4 pb-1 font-bold">
+                          Revenue
+                        </td>
+                      </tr>
+                      {condensedPerf.revenueRows.map((row) => {
+                        const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+                        const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+                        if (!matchesSearch(row.label, row.items)) return null;
+                        if (
+                          hideZeroRows &&
+                          Math.abs(currVal) < 0.005 &&
+                          (!showComparative || Math.abs(priorVal) < 0.005)
+                        ) {
+                          return null;
+                        }
+                        return (
+                          <tr key={row.key}>
+                            <td className="py-0.5 pl-8">{row.label}</td>
+                            <td className="py-0.5 px-1 text-center font-bold">
+                              <input
+                                type="text"
+                                value={condensedNotes[row.noteKey] ?? ''}
+                                onChange={(e) => handleNoteChange(row.noteKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                aria-label={`Note for ${row.label}`}
+                              />
+                            </td>
+                            <td className="py-0.5 px-4 text-right tabular-nums">
+                              {formatFSNumber(currVal)}
+                            </td>
+                            {showComparative && (
+                              <td className="py-0.5 px-4 text-right tabular-nums">
+                                {formatFSNumber(priorVal)}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                      {condensedPerf.extraRevenueRows.map((row) => {
+                        const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+                        const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+                        if (!matchesSearch(row.label, row.items)) return null;
+                        if (
+                          Math.abs(currVal) < 0.005 &&
+                          (!showComparative || Math.abs(priorVal) < 0.005)
+                        ) {
+                          return null;
+                        }
+                        return (
+                          <tr key={row.key}>
+                            <td className="py-0.5 pl-8">{row.label}</td>
+                            <td className="py-0.5 px-1 text-center font-bold">
+                              <input
+                                type="text"
+                                value={condensedNotes[row.noteKey] ?? ''}
+                                onChange={(e) => handleNoteChange(row.noteKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                aria-label={`Note for ${row.label}`}
+                              />
+                            </td>
+                            <td className="py-0.5 px-4 text-right tabular-nums">
+                              {formatFSNumber(currVal)}
+                            </td>
+                            {showComparative && (
+                              <td className="py-0.5 px-4 text-right tabular-nums">
+                                {formatFSNumber(priorVal)}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                      <tr>
+                        <td className="pt-1 pb-3 pl-8 font-bold">Total Revenue</td>
+                        <td></td>
+                        <td className="pt-1 pb-3 px-4 text-right font-bold tabular-nums border-t border-b border-black">
+                          {formatFSNumber(currTotalRev)}
+                        </td>
+                        {showComparative && (
+                          <td className="pt-1 pb-3 px-4 text-right font-bold tabular-nums border-t border-b border-black">
+                            {formatFSNumber(priorTotalRev)}
+                          </td>
+                        )}
+                      </tr>
+
+                      <tr id="con-expenses-section">
+                        <td colSpan={colCount} className="pt-2 pb-1 font-bold">
+                          Less: Current Operating Expenses
+                        </td>
+                      </tr>
+                      {condensedPerf.expenseRows.map((row) => {
+                        const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+                        const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+                        if (!matchesSearch(row.label, row.items)) return null;
+                        if (
+                          hideZeroRows &&
+                          Math.abs(currVal) < 0.005 &&
+                          (!showComparative || Math.abs(priorVal) < 0.005)
+                        ) {
+                          return null;
+                        }
+                        return (
+                          <tr key={row.key}>
+                            <td className="py-0.5 pl-8">{row.label}</td>
+                            <td className="py-0.5 px-1 text-center font-bold">
+                              <input
+                                type="text"
+                                value={condensedNotes[row.noteKey] ?? ''}
+                                onChange={(e) => handleNoteChange(row.noteKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                aria-label={`Note for ${row.label}`}
+                              />
+                            </td>
+                            <td className="py-0.5 px-4 text-right tabular-nums">
+                              {formatFSNumber(currVal)}
+                            </td>
+                            {showComparative && (
+                              <td className="py-0.5 px-4 text-right tabular-nums">
+                                {formatFSNumber(priorVal)}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                      {condensedPerf.extraExpenseRows.map((row) => {
+                        const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+                        const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+                        if (!matchesSearch(row.label, row.items)) return null;
+                        if (
+                          Math.abs(currVal) < 0.005 &&
+                          (!showComparative || Math.abs(priorVal) < 0.005)
+                        ) {
+                          return null;
+                        }
+                        return (
+                          <tr key={row.key}>
+                            <td className="py-0.5 pl-8">{row.label}</td>
+                            <td className="py-0.5 px-1 text-center font-bold">
+                              <input
+                                type="text"
+                                value={condensedNotes[row.noteKey] ?? ''}
+                                onChange={(e) => handleNoteChange(row.noteKey, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                aria-label={`Note for ${row.label}`}
+                              />
+                            </td>
+                            <td className="py-0.5 px-4 text-right tabular-nums">
+                              {formatFSNumber(currVal)}
+                            </td>
+                            {showComparative && (
+                              <td className="py-0.5 px-4 text-right tabular-nums">
+                                {formatFSNumber(priorVal)}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                      <tr>
+                        <td className="pt-1 pb-3 pl-8 font-bold">
+                          Total Current Operating Expenses
+                        </td>
+                        <td></td>
+                        <td className="pt-1 pb-3 px-4 text-right font-bold tabular-nums border-t border-b border-black">
+                          {formatFSNumber(currTotalExp)}
+                        </td>
+                        {showComparative && (
+                          <td className="pt-1 pb-3 px-4 text-right font-bold tabular-nums border-t border-b border-black">
+                            {formatFSNumber(priorTotalExp)}
+                          </td>
+                        )}
+                      </tr>
+
+                      <tr id="con-surplus-section">
+                        <td className="pt-2 pb-3 font-bold">
+                          Surplus/(Deficit) from Current Operations
+                        </td>
+                        <td></td>
+                        <td className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-b border-black">
+                          {formatFSNumber(currOpSurplus)}
+                        </td>
+                        {showComparative && (
+                          <td className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-b border-black">
+                            {formatFSNumber(priorOpSurplus)}
+                          </td>
+                        )}
+                      </tr>
+
+                      {showNetSubsidy && (
+                        <tr>
+                          <td className="pt-2 pb-0.5 pl-8">
+                            Net Financial Assistance/Subsidy
+                          </td>
+                          <td className="pt-2 pb-0.5 px-1 text-center font-bold">
+                            <input
+                              type="text"
+                              value={condensedNotes['Net Financial Assistance/Subsidy'] ?? ''}
+                              onChange={(e) =>
+                                handleNoteChange('Net Financial Assistance/Subsidy', e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur();
+                              }}
+                              placeholder="—"
+                              title="Click to edit note"
+                              className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              aria-label="Note for Net Financial Assistance/Subsidy"
+                            />
+                          </td>
+                          <td className="pt-2 pb-0.5 px-4 text-right font-bold tabular-nums">
+                            {formatFSNumber(currNetSub)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-2 pb-0.5 px-4 text-right font-bold tabular-nums">
+                              {formatFSNumber(priorNetSub)}
+                            </td>
+                          )}
+                        </tr>
+                      )}
+
+                      {showOtherOp && (
+                        <tr>
+                          <td className="py-0.5 pb-3 pl-8">Other Operating Income</td>
+                          <td className="py-0.5 pb-3 px-1 text-center font-bold">
+                            <input
+                              type="text"
+                              value={condensedNotes['Other Operating Income'] ?? ''}
+                              onChange={(e) =>
+                                handleNoteChange('Other Operating Income', e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.currentTarget.blur();
+                              }}
+                              placeholder="—"
+                              title="Click to edit note"
+                              className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              aria-label="Note for Other Operating Income"
+                            />
+                          </td>
+                          <td className="py-0.5 pb-3 px-4 text-right font-bold tabular-nums">
+                            {formatFSNumber(currOtherOp)}
+                          </td>
+                          {showComparative && (
+                            <td className="py-0.5 pb-3 px-4 text-right font-bold tabular-nums">
+                              {formatFSNumber(priorOtherOp)}
+                            </td>
+                          )}
+                        </tr>
+                      )}
+
+                      <tr>
+                        <td className="pt-3 pb-3 font-bold">
+                          Surplus/(Deficit) for the period
+                        </td>
+                        <td></td>
+                        <td className="pt-3 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double">
+                          {formatFSNumber(currFinalSurplus)}
+                        </td>
+                        {showComparative && (
+                          <td className="pt-3 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b-4 border-double">
+                            {formatFSNumber(priorFinalSurplus)}
+                          </td>
+                        )}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()
+          ) : (
+            (() => {
+              const perfItems = statementLineItems;
+              const revItems = perfItems.filter((i) => i.section === 'REVENUE');
+              const expItems = perfItems.filter((i) => i.section === 'EXPENSES');
+              const trItems = perfItems.filter((i) => i.section === 'TRANSFERS');
+              const trFromItems = trItems.filter((i) => !i.group.startsWith('Less:'));
+              const trToItems = trItems.filter((i) => i.group.startsWith('Less:'));
+              const nonOpItems = perfItems.filter((i) => i.section === 'NON_OPERATING');
+              const lossItems = perfItems.filter((i) => i.section === 'LOSSES');
 
             const groupByKey = (
               items: LineItemDefinition[],
@@ -1097,9 +1458,82 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
               </div>
             );
           })()
+          )
         ) : selectedStatement === 'cash_flows' ? (
           (() => {
             const cfColSpan = showComparative ? 3 : 2;
+            const condensedCf = isCondensed
+              ? buildCondensedCashFlowsStructure(statementLineItems)
+              : null;
+            const q = searchQuery.toLowerCase().trim();
+            const matchesCondensedSearch = (label: string, items: LineItemDefinition[]) => {
+              if (!q) return true;
+              if (label.toLowerCase().includes(q)) return true;
+              return items.some(
+                (it) =>
+                  it.name.toLowerCase().includes(q) ||
+                  it.group.toLowerCase().includes(q) ||
+                  (it.subgroup && it.subgroup.toLowerCase().includes(q))
+              );
+            };
+            const renderCondensedCfRows = (
+              coreRows: CondensedCashFlowRowSpec[],
+              extraRows: CondensedCashFlowRowSpec[],
+              forceNonZeroOnlyExtras = false
+            ) => (
+              <>
+                {coreRows.map((row) => {
+                  if (!matchesCondensedSearch(row.label, row.items)) return null;
+                  const currVal = condensedCf!.sumItemsNet(row.items, reportCurrent);
+                  const priorVal = condensedCf!.sumItemsNet(row.items, reportPrior);
+                  if (
+                    (hideZeroRows || forceNonZeroOnlyExtras) &&
+                    Math.abs(currVal) < 0.005 &&
+                    (!showComparative || Math.abs(priorVal) < 0.005)
+                  ) {
+                    return null;
+                  }
+                  return (
+                    <tr key={row.key}>
+                      <td className="py-0.5 pl-12">{row.label}</td>
+                      <td className="py-0.5 px-4 text-right tabular-nums">
+                        {formatFSNumber(currVal)}
+                      </td>
+                      {showComparative && (
+                        <td className="py-0.5 px-4 text-right tabular-nums">
+                          {formatFSNumber(priorVal)}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+                {extraRows.map((row) => {
+                  if (!matchesCondensedSearch(row.label, row.items)) return null;
+                  const currVal = condensedCf!.sumItemsNet(row.items, reportCurrent);
+                  const priorVal = condensedCf!.sumItemsNet(row.items, reportPrior);
+                  if (
+                    Math.abs(currVal) < 0.005 &&
+                    (!showComparative || Math.abs(priorVal) < 0.005)
+                  ) {
+                    return null;
+                  }
+                  return (
+                    <tr key={row.key}>
+                      <td className="py-0.5 pl-12">{row.label}</td>
+                      <td className="py-0.5 px-4 text-right tabular-nums">
+                        {formatFSNumber(currVal)}
+                      </td>
+                      {showComparative && (
+                        <td className="py-0.5 px-4 text-right tabular-nums">
+                          {formatFSNumber(priorVal)}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </>
+            );
+
             const renderCashFlowActivity = (
               anchorId: string,
               title: string,
@@ -1162,21 +1596,6 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                             </tr>
                           ))}
                         </React.Fragment>
-                      );
-                    }
-                    if (isCondensed) {
-                      return (
-                        <tr key={`con-${sectionKey}-in-${grp}`}>
-                          <td className="py-0.5 pl-12">{grp}</td>
-                          <td className="py-0.5 px-4 text-right tabular-nums">
-                            {formatFSNumber(sumItemsNet(grpItems, reportCurrent))}
-                          </td>
-                          {showComparative && (
-                            <td className="py-0.5 px-4 text-right tabular-nums">
-                              {formatFSNumber(sumItemsNet(grpItems, reportPrior))}
-                            </td>
-                          )}
-                        </tr>
                       );
                     }
                     if (isDirectLeafGroup(grp, grpItems)) {
@@ -1260,21 +1679,6 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         </React.Fragment>
                       );
                     }
-                    if (isCondensed) {
-                      return (
-                        <tr key={`con-${sectionKey}-out-${grp}`}>
-                          <td className="py-0.5 pl-12">{grp}</td>
-                          <td className="py-0.5 px-4 text-right tabular-nums">
-                            {formatFSNumber(sumItemsNet(grpItems, reportCurrent))}
-                          </td>
-                          {showComparative && (
-                            <td className="py-0.5 px-4 text-right tabular-nums">
-                              {formatFSNumber(sumItemsNet(grpItems, reportPrior))}
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    }
                     if (isDirectLeafGroup(grp, grpItems)) {
                       return (
                         <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
@@ -1350,54 +1754,236 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 
             return (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
+                <table className="w-full text-left text-[12pt] border-collapse">
                   <thead>
                     <tr>
-                      <th className="py-1.5 pr-4 text-left font-bold uppercase w-3/5 text-sm">
-                        Cash Flow Activity
+                      <th className="py-1.5 pr-4 text-left font-bold w-3/5">
+                        {isCondensed ? '' : <span className="uppercase text-sm">Cash Flow Activity</span>}
                       </th>
-                      <th className="py-1.5 px-4 text-center font-bold w-1/5 text-sm border-b border-black">
+                      <th className="py-1.5 px-4 text-center font-bold w-1/5 border-b border-black">
                         {selectedYear}
                       </th>
                       {showComparative && (
-                        <th className="py-1.5 px-4 text-center font-bold w-1/5 text-sm border-b border-black">
+                        <th className="py-1.5 px-4 text-center font-bold w-1/5 border-b border-black">
                           {priorYear}
                         </th>
                       )}
                     </tr>
                   </thead>
                   <tbody>
-                    {renderCashFlowActivity(
-                      'con-cf-operating',
-                      'Cash Flows from Operating Activities',
-                      'CASH_OPERATING',
-                      'Net Cash Provided by (Used in) Operating Activities',
-                      (s) => s.netOperating,
-                      (s) => s.operatingInflows,
-                      (s) => s.operatingOutflows
-                    )}
-                    {renderCashFlowActivity(
-                      'con-cf-investing',
-                      'Cash Flows from Investing Activities',
-                      'CASH_INVESTING',
-                      'Net Cash Provided by (Used in) Investing Activities',
-                      (s) => s.netInvesting,
-                      (s) => s.investingInflows,
-                      (s) => s.investingOutflows
-                    )}
-                    {renderCashFlowActivity(
-                      'con-cf-financing',
-                      'Cash Flows from Financing Activities',
-                      'CASH_FINANCING',
-                      'Net Cash Provided by (Used in) Financing Activities',
-                      (s) => s.netFinancing,
-                      (s) => s.financingInflows,
-                      (s) => s.financingOutflows
+                    {isCondensed && condensedCf ? (
+                      <>
+                        {/* Operating Activities (Annex CC) */}
+                        <tr id="con-cf-operating">
+                          <td colSpan={cfColSpan} className="pt-4 pb-1 font-bold">
+                            Cash Flows From Operating Activities
+                          </td>
+                        </tr>
+                        <tr>
+                          <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Inflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows(
+                          condensedCf.operatingInflowRows,
+                          condensedCf.extraOperatingInflowRows
+                        )}
+                        <tr>
+                          <td className="pt-1.5 pb-2 pl-6 font-bold">Total Cash Inflows</td>
+                          <td className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.operatingInflows)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.operatingInflows)}
+                            </td>
+                          )}
+                        </tr>
+                        <tr>
+                          <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Outflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows(
+                          condensedCf.operatingOutflowRows,
+                          condensedCf.extraOperatingOutflowRows
+                        )}
+                        <tr>
+                          <td className="pt-1.5 pb-2 pl-6 font-bold">Total Cash Outflows</td>
+                          <td className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.operatingOutflows)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.operatingOutflows)}
+                            </td>
+                          )}
+                        </tr>
+                        <tr>
+                          <td className="pt-2 pb-3 font-bold">
+                            Net Cash Provided by (Used in) Operating Activities
+                          </td>
+                          <td className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.netOperating)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.netOperating)}
+                            </td>
+                          )}
+                        </tr>
+
+                        {/* Investing Activities (Annex CC) */}
+                        <tr id="con-cf-investing">
+                          <td colSpan={cfColSpan} className="pt-4 pb-1 font-bold">
+                            Cash Flows from Investing Activities
+                          </td>
+                        </tr>
+                        <tr>
+                          <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Inflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows(
+                          condensedCf.investingInflowRows,
+                          condensedCf.extraInvestingInflowRows
+                        )}
+                        <tr>
+                          <td className="pt-1.5 pb-2 pl-6 font-bold">Total Cash Inflows</td>
+                          <td className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.investingInflows)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.investingInflows)}
+                            </td>
+                          )}
+                        </tr>
+                        <tr>
+                          <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Outflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows(
+                          condensedCf.investingOutflowRows,
+                          condensedCf.extraInvestingOutflowRows
+                        )}
+                        <tr>
+                          <td className="pt-1.5 pb-2 pl-6 font-bold">Total Cash Outflows</td>
+                          <td className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.investingOutflows)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-1.5 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.investingOutflows)}
+                            </td>
+                          )}
+                        </tr>
+                        <tr>
+                          <td className="pt-2 pb-3 font-bold">
+                            Net Cash Provided by (Used in) Investing Activities
+                          </td>
+                          <td className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.netInvesting)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.netInvesting)}
+                            </td>
+                          )}
+                        </tr>
+
+                        {/* Financing Activities (Annex CC) */}
+                        <tr id="con-cf-financing">
+                          <td colSpan={cfColSpan} className="pt-4 pb-1 font-bold">
+                            Cash Flows from Financing Activities
+                          </td>
+                        </tr>
+                        <tr>
+                          <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Inflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows([], condensedCf.financingInflowRows, true)}
+                        <tr>
+                          <td className="pt-1 pb-2 pl-6 font-bold">Total Cash Inflows</td>
+                          <td className="pt-1 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.financingInflows)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-1 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.financingInflows)}
+                            </td>
+                          )}
+                        </tr>
+                        <tr>
+                          <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
+                            Cash Outflows
+                          </td>
+                        </tr>
+                        {renderCondensedCfRows([], condensedCf.financingOutflowRows, true)}
+                        <tr>
+                          <td className="pt-1 pb-2 pl-6 font-bold">Total Cash Outflows</td>
+                          <td className="pt-1 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.financingOutflows)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-1 pb-2 px-4 text-right font-bold tabular-nums border-t border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.financingOutflows)}
+                            </td>
+                          )}
+                        </tr>
+                        <tr>
+                          <td className="pt-2 pb-3 font-bold">
+                            Cash Provided by (Used in) Financing Activities
+                          </td>
+                          <td className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                            {formatFSNumber(cashFlowsSummaryCurrent.netFinancing)}
+                          </td>
+                          {showComparative && (
+                            <td className="pt-2 pb-3 px-4 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                              {formatFSNumber(cashFlowsSummaryPrior.netFinancing)}
+                            </td>
+                          )}
+                        </tr>
+                      </>
+                    ) : (
+                      <>
+                        {renderCashFlowActivity(
+                          'con-cf-operating',
+                          'Cash Flows from Operating Activities',
+                          'CASH_OPERATING',
+                          'Net Cash Provided by (Used in) Operating Activities',
+                          (s) => s.netOperating,
+                          (s) => s.operatingInflows,
+                          (s) => s.operatingOutflows
+                        )}
+                        {renderCashFlowActivity(
+                          'con-cf-investing',
+                          'Cash Flows from Investing Activities',
+                          'CASH_INVESTING',
+                          'Net Cash Provided by (Used in) Investing Activities',
+                          (s) => s.netInvesting,
+                          (s) => s.investingInflows,
+                          (s) => s.investingOutflows
+                        )}
+                        {renderCashFlowActivity(
+                          'con-cf-financing',
+                          'Cash Flows from Financing Activities',
+                          'CASH_FINANCING',
+                          'Net Cash Provided by (Used in) Financing Activities',
+                          (s) => s.netFinancing,
+                          (s) => s.financingInflows,
+                          (s) => s.financingOutflows
+                        )}
+                      </>
                     )}
 
                     <tr id="con-cf-reconciliation">
                       <td className="pt-4 pb-1 font-bold">
-                        Increase/(Decrease) in Cash and Cash Equivalents
+                        {isCondensed
+                          ? 'Increase(Decrease) in Cash and Cash Equivalents'
+                          : 'Increase/(Decrease) in Cash and Cash Equivalents'}
                       </td>
                       <td className="pt-4 pb-1 px-4 text-right font-bold tabular-nums border-t border-black">
                         {formatFSNumber(cashFlowsSummaryCurrent.netIncreaseDecrease)}
@@ -1786,21 +2372,6 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
         ) : isCondensed ? (
           <div className="overflow-x-auto">
             {(() => {
-              const CONDENSED_NOTES: Record<string, string> = {
-  "Cash and Cash Equivalents": "6",
-  "Receivables": "7",
-  "Inventories": "8",
-  "Other Current Assets": "9",
-  "Property, Plant and Equipment": "10",
-  "Biological Assets": "11",
-  "Intangible Assets": "12",
-  "Other Non-Current Assets": "13",
-  "Financial Liabilities": "14",
-  "Inter-Agency Payables": "15",
-  "Intra-Agency Payables": "16",
-  "Trust Liabilities": "17",
-  "Other Payables": "19"
-};
               return (
                 <table className="w-full text-left text-[12pt] border-collapse">
                   <thead>
@@ -1841,7 +2412,12 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                                 type="text"
                                 value={condensedNotes[groupName] ?? ""}
                                 onChange={(e) => handleNoteChange(groupName, e.target.value)}
-                                className="w-12 text-center font-bold bg-transparent border border-transparent hover:border-slate-300 focus:border-black focus:outline-hidden rounded-xs print:border-none"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
                                 aria-label={`Note for ${groupName}`}
                               />
                             </td>
@@ -1883,7 +2459,12 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                                 type="text"
                                 value={condensedNotes[groupName] ?? ""}
                                 onChange={(e) => handleNoteChange(groupName, e.target.value)}
-                                className="w-12 text-center font-bold bg-transparent border border-transparent hover:border-slate-300 focus:border-black focus:outline-hidden rounded-xs print:border-none"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
                                 aria-label={`Note for ${groupName}`}
                               />
                             </td>
@@ -1942,7 +2523,12 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                                 type="text"
                                 value={condensedNotes[groupName] ?? ""}
                                 onChange={(e) => handleNoteChange(groupName, e.target.value)}
-                                className="w-12 text-center font-bold bg-transparent border border-transparent hover:border-slate-300 focus:border-black focus:outline-hidden rounded-xs print:border-none"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                placeholder="—"
+                                title="Click to edit note"
+                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
                                 aria-label={`Note for ${groupName}`}
                               />
                             </td>

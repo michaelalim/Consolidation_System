@@ -13,7 +13,14 @@ import {
   AggregationMetadataStore,
   StagedEntry,
   TopEntryDraft,
+  HierarchyMetaStore,
+  HierarchyNodeUpdate,
 } from './types/fs';
+import {
+  getGroupMetaKey,
+  getSubgroupMetaKey,
+  getSubsectionMetaKey,
+} from './utils/hierarchyMeta';
 import { INITIAL_DIVISIONS } from './data/defaultDivisions';
 import {
   DEFAULT_LINE_ITEMS,
@@ -27,6 +34,7 @@ import { BENCHMARK_FINANCIAL_DATA } from './data/benchmarkData';
 import { buildCrossStatementAuditReport } from './utils/auditChecks';
 import { YEAR_RANGE, getDefaultFiscalYear } from './utils/yearUtils';
 import { ActiveTab } from './components/Navbar';
+import { AboutView } from './components/AboutView';
 import { SidebarNav } from './components/SidebarNav';
 import { TopContextBar } from './components/TopContextBar';
 import { StatementSwitcherBar } from './components/StatementSwitcherBar';
@@ -50,6 +58,7 @@ const LOCAL_STORAGE_KEY_CASH_FLOWS_LINE_ITEMS_V2 = 'deped_ro6_cash_flows_line_it
 const LOCAL_STORAGE_KEY_SELECTED_DIVISION = 'deped_ro6_selected_division_v1';
 const LOCAL_STORAGE_KEY_SELECTED_YEAR = 'deped_ro6_selected_year_v1';
 const LOCAL_STORAGE_KEY_AGGREGATION_METADATA = 'deped_ro6_aggregation_metadata_v1';
+const LOCAL_STORAGE_KEY_HIERARCHY_META = 'deped_ro6_hierarchy_meta_v1';
 const SESSION_STORAGE_KEY_YEAR = 'deped_ro6_selected_year_session_v1';
 const SESSION_STORAGE_KEY_STATEMENT = 'deped_ro6_selected_statement_session_v1';
 
@@ -354,6 +363,20 @@ export default function App() {
     });
   }, []);
 
+  // Hierarchy Meta Store (UACS codes for grandfather/father/subgroup nodes)
+  const [hierarchyMeta, setHierarchyMeta] = useState<HierarchyMetaStore>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_KEY_HIERARCHY_META);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // fallback
+    }
+    return {};
+  });
+
   // Global Confirmation Modals for Cross-Component Prompting
   const [isResetBenchmarkModalOpen, setIsResetBenchmarkModalOpen] = useState(false);
   const [pendingAddLineItem, setPendingAddLineItem] = useState<{ name: string; group: string } | null>(null);
@@ -375,6 +398,14 @@ export default function App() {
       console.error(e);
     }
   }, [lineItems]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY_HIERARCHY_META, JSON.stringify(hierarchyMeta));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [hierarchyMeta]);
 
   useEffect(() => {
     try {
@@ -605,7 +636,112 @@ export default function App() {
       ...DEFAULT_NET_ASSETS_LINE_ITEMS,
       ...DEFAULT_BUDGET_COMPARISON_LINE_ITEMS,
     ]);
+    setHierarchyMeta({});
   };
+
+  const handleUpdateHierarchyNode = useCallback((update: HierarchyNodeUpdate) => {
+    const stmt = update.statementType || 'position';
+    const trimmedName = update.newName.trim();
+    if (!trimmedName) return;
+    const trimmedUacs = update.uacs?.trim() || undefined;
+
+    if (update.level === 'subsection') {
+      const oldSub = update.oldSubsection;
+      if (trimmedName !== oldSub) {
+        setLineItems((prev) =>
+          prev.map((item) =>
+            (item.statementType || 'position') === stmt && item.subsection === oldSub
+              ? { ...item, subsection: trimmedName }
+              : item
+          )
+        );
+      }
+
+      setHierarchyMeta((prev) => {
+        const next: HierarchyMetaStore = {};
+        const oldSubPrefix = `grp::${stmt}::${oldSub}::`;
+        const oldSgrpPrefix = `sgrp::${stmt}::${oldSub}::`;
+        Object.entries(prev).forEach(([k, val]) => {
+          if (k === getSubsectionMetaKey(stmt, oldSub)) return;
+          if (trimmedName !== oldSub && k.startsWith(oldSubPrefix)) {
+            const rest = k.slice(oldSubPrefix.length);
+            next[`grp::${stmt}::${trimmedName}::${rest}`] = val;
+          } else if (trimmedName !== oldSub && k.startsWith(oldSgrpPrefix)) {
+            const rest = k.slice(oldSgrpPrefix.length);
+            next[`sgrp::${stmt}::${trimmedName}::${rest}`] = val;
+          } else {
+            next[k] = val;
+          }
+        });
+        const newKey = getSubsectionMetaKey(stmt, trimmedName);
+        if (trimmedUacs) {
+          next[newKey] = { uacs: trimmedUacs };
+        }
+        return next;
+      });
+    } else if (update.level === 'group' && update.oldGroup) {
+      const oldSub = update.oldSubsection;
+      const oldGrp = update.oldGroup;
+      if (trimmedName !== oldGrp) {
+        setLineItems((prev) =>
+          prev.map((item) =>
+            (item.statementType || 'position') === stmt &&
+            item.subsection === oldSub &&
+            item.group === oldGrp
+              ? { ...item, group: trimmedName }
+              : item
+          )
+        );
+      }
+
+      setHierarchyMeta((prev) => {
+        const next: HierarchyMetaStore = {};
+        const oldSgrpPrefix = `sgrp::${stmt}::${oldSub}::${oldGrp}::`;
+        Object.entries(prev).forEach(([k, val]) => {
+          if (k === getGroupMetaKey(stmt, oldSub, oldGrp)) return;
+          if (trimmedName !== oldGrp && k.startsWith(oldSgrpPrefix)) {
+            const rest = k.slice(oldSgrpPrefix.length);
+            next[`sgrp::${stmt}::${oldSub}::${trimmedName}::${rest}`] = val;
+          } else {
+            next[k] = val;
+          }
+        });
+        const newKey = getGroupMetaKey(stmt, oldSub, trimmedName);
+        if (trimmedUacs) {
+          next[newKey] = { uacs: trimmedUacs };
+        }
+        return next;
+      });
+    } else if (update.level === 'subgroup' && update.oldGroup && update.oldSubgroup) {
+      const oldSub = update.oldSubsection;
+      const oldGrp = update.oldGroup;
+      const oldSgrp = update.oldSubgroup;
+      if (trimmedName !== oldSgrp) {
+        setLineItems((prev) =>
+          prev.map((item) =>
+            (item.statementType || 'position') === stmt &&
+            item.subsection === oldSub &&
+            item.group === oldGrp &&
+            item.subgroup === oldSgrp
+              ? { ...item, subgroup: trimmedName }
+              : item
+          )
+        );
+      }
+
+      setHierarchyMeta((prev) => {
+        const next = { ...prev };
+        delete next[getSubgroupMetaKey(stmt, oldSub, oldGrp, oldSgrp)];
+        const newKey = getSubgroupMetaKey(stmt, oldSub, oldGrp, trimmedName);
+        if (trimmedUacs) {
+          next[newKey] = { uacs: trimmedUacs };
+        } else {
+          delete next[newKey];
+        }
+        return next;
+      });
+    }
+  }, []);
 
   // Transfer division data handler
   const handleTransferDivisionData = (
@@ -775,6 +911,7 @@ export default function App() {
                 divisions={divisions}
                 lineItems={lineItems}
                 selectedDivisionId={selectedDivisionId}
+                onSelectDivision={setSelectedDivisionId}
                 selectedYear={selectedYear}
                 dataStore={dataStore}
                 aggregationStore={aggregationStore}
@@ -846,6 +983,8 @@ export default function App() {
                 onUpdateLineItem={handleUpdateLineItem}
                 onDeleteLineItem={handleDeleteLineItem}
                 onResetLineItems={handleResetLineItemsToDefault}
+                hierarchyMeta={hierarchyMeta}
+                onUpdateHierarchyNode={handleUpdateHierarchyNode}
                 selectedYear={selectedYear}
                 onSelectYear={setSelectedYear}
                 dataStore={dataStore}
@@ -854,6 +993,15 @@ export default function App() {
                 onTransferDivisionData={handleTransferDivisionData}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}
+              />
+            )}
+
+            {activeTab === 'about' && (
+              <AboutView
+                currentOfficeName={currentEntityName}
+                selectedYear={selectedYear}
+                selectedStatement={selectedStatement}
+                onNavigateTab={(tab) => setActiveTab(tab)}
               />
             )}
           </main>

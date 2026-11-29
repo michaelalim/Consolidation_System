@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FinancialDataStore, LineItemDefinition } from '../types/fs';
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
 import { calculateReport, CalculatedReport } from '../utils/calculations';
@@ -7,6 +7,14 @@ import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
 import { formatAccounting } from '../utils/formatters';
 import { getComparativeYear } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
+import {
+  DEFAULT_CONDENSED_NOTES,
+  buildCondensedPerformanceStructure,
+} from '../utils/condensedPerformance';
+import {
+  CondensedCashFlowRowSpec,
+  buildCondensedCashFlowsStructure,
+} from '../utils/condensedCashFlows';
 import { TipsButton } from '../components/TipsButton';
 import {
   Eye,
@@ -57,7 +65,6 @@ interface LiveEditStatementPanelProps {
 }
 
 const STORAGE_KEY_SIDE_WIDTH = 'deped_ro6_live_edit_side_width_v2';
-const STORAGE_KEY_DOCKED_HEIGHT = 'deped_ro6_live_edit_docked_height_v2';
 const STORAGE_KEY_FLOATING_RECT = 'deped_ro6_live_edit_floating_rect_v1';
 const STORAGE_KEY_FONT_SIZE = 'deped_ro6_live_edit_font_size_v2';
 
@@ -66,9 +73,9 @@ const MIN_SIDE_WIDTH = 320;
 const MIN_DATA_ENTRY_WIDTH = 480;
 const PREFERRED_DATA_ENTRY_MAX_WIDTH = 860;
 
-const DEFAULT_DOCKED_HEIGHT = 360;
+const DEFAULT_DOCKED_HEIGHT = 520;
 const MIN_DOCKED_HEIGHT = 220;
-const MAX_DOCKED_HEIGHT = 960;
+const MAX_DOCKED_HEIGHT = 2400;
 
 interface FloatingRect {
   x: number;
@@ -559,6 +566,296 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
       nonOpItems.some(isItemVisible) ||
       lossItems.some(isItemVisible);
 
+    if (isCondensed) {
+      const condensedPerf = buildCondensedPerformanceStructure(perfItems);
+      const currTotalRev = condensedPerf.getTotalRevenue(reportCurrent);
+      const priorTotalRev = condensedPerf.getTotalRevenue(reportPrior);
+      const currTotalExp = condensedPerf.getTotalExpenses(reportCurrent);
+      const priorTotalExp = condensedPerf.getTotalExpenses(reportPrior);
+      const currOpSurplus = condensedPerf.getOperatingSurplus(reportCurrent);
+      const priorOpSurplus = condensedPerf.getOperatingSurplus(reportPrior);
+      const currNetSub = condensedPerf.getNetSubsidy(reportCurrent);
+      const priorNetSub = condensedPerf.getNetSubsidy(reportPrior);
+      const currOtherOp = condensedPerf.getOtherOperatingIncome(reportCurrent);
+      const priorOtherOp = condensedPerf.getOtherOperatingIncome(reportPrior);
+      const currFinalSurplus = condensedPerf.getNetSurplus(reportCurrent);
+      const priorFinalSurplus = condensedPerf.getNetSurplus(reportPrior);
+
+      const hasSubMod = condensedPerf.trItems.some((i) => modifiedItemIds.has(i.id));
+      const hasOtherOpMod =
+        condensedPerf.nonOpItems.some((i) => modifiedItemIds.has(i.id)) ||
+        condensedPerf.lossItems.some((i) => modifiedItemIds.has(i.id));
+
+      const showNetSub =
+        !hideZeroRows ||
+        hasSubMod ||
+        Math.abs(currNetSub) >= 0.005 ||
+        Math.abs(priorNetSub) >= 0.005 ||
+        condensedPerf.trItems.some(isItemVisible);
+
+      const showOtherOp =
+        !hideZeroRows ||
+        hasOtherOpMod ||
+        Math.abs(currOtherOp) >= 0.005 ||
+        Math.abs(priorOtherOp) >= 0.005 ||
+        condensedPerf.nonOpItems.some(isItemVisible) ||
+        condensedPerf.lossItems.some(isItemVisible);
+
+      return (
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b-2 border-slate-900 bg-slate-50">
+              <th className="py-1.5 pl-2 pr-2 font-bold text-slate-900 w-[46%]"></th>
+              <th className="py-1.5 px-1 text-center font-bold text-slate-900 w-[10%]">
+                Note
+              </th>
+              <th className="py-1.5 px-2 text-right font-bold text-slate-950 w-[22%]">
+                {selectedYear}
+              </th>
+              <th className="py-1.5 px-2 text-right font-bold text-slate-700 w-[22%]">
+                {priorYear}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td colSpan={4} className="pt-2 pb-0.5 font-bold">
+                Revenue
+              </td>
+            </tr>
+            {condensedPerf.revenueRows.map((row) => {
+              const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+              const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+              const hasMod = row.items.some((i) => modifiedItemIds.has(i.id));
+              if (
+                hideZeroRows &&
+                !hasMod &&
+                Math.abs(currVal) < 0.005 &&
+                Math.abs(priorVal) < 0.005
+              ) {
+                return null;
+              }
+              return (
+                <tr key={row.key} className={hasMod ? 'bg-amber-100/90 font-semibold' : ''}>
+                  <td className="py-0.5 pl-4 pr-2">
+                    {row.label}
+                    {hasMod && (
+                      <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                        Live
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-0.5 px-1 text-center font-bold">
+                    {DEFAULT_CONDENSED_NOTES[row.noteKey] ?? ''}
+                  </td>
+                  <td className="py-0.5 px-2 text-right tabular-nums">
+                    {formatFSNum(currVal)}
+                  </td>
+                  <td className="py-0.5 px-2 text-right tabular-nums">
+                    {formatFSNum(priorVal)}
+                  </td>
+                </tr>
+              );
+            })}
+            {condensedPerf.extraRevenueRows.map((row) => {
+              const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+              const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+              const hasMod = row.items.some((i) => modifiedItemIds.has(i.id));
+              if (
+                !hasMod &&
+                Math.abs(currVal) < 0.005 &&
+                Math.abs(priorVal) < 0.005
+              ) {
+                return null;
+              }
+              return (
+                <tr key={row.key} className={hasMod ? 'bg-amber-100/90 font-semibold' : ''}>
+                  <td className="py-0.5 pl-4 pr-2">
+                    {row.label}
+                    {hasMod && (
+                      <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                        Live
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-0.5 px-1 text-center font-bold">
+                    {DEFAULT_CONDENSED_NOTES[row.noteKey] ?? ''}
+                  </td>
+                  <td className="py-0.5 px-2 text-right tabular-nums">
+                    {formatFSNum(currVal)}
+                  </td>
+                  <td className="py-0.5 px-2 text-right tabular-nums">
+                    {formatFSNum(priorVal)}
+                  </td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td className="pt-1 pb-2 pl-4 font-bold">Total Revenue</td>
+              <td></td>
+              <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-b border-black">
+                {formatFSNum(currTotalRev)}
+              </td>
+              <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-b border-black">
+                {formatFSNum(priorTotalRev)}
+              </td>
+            </tr>
+
+            <tr>
+              <td colSpan={4} className="pt-1.5 pb-0.5 font-bold">
+                Less: Current Operating Expenses
+              </td>
+            </tr>
+            {condensedPerf.expenseRows.map((row) => {
+              const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+              const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+              const hasMod = row.items.some((i) => modifiedItemIds.has(i.id));
+              if (
+                hideZeroRows &&
+                !hasMod &&
+                Math.abs(currVal) < 0.005 &&
+                Math.abs(priorVal) < 0.005
+              ) {
+                return null;
+              }
+              return (
+                <tr key={row.key} className={hasMod ? 'bg-amber-100/90 font-semibold' : ''}>
+                  <td className="py-0.5 pl-4 pr-2">
+                    {row.label}
+                    {hasMod && (
+                      <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                        Live
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-0.5 px-1 text-center font-bold">
+                    {DEFAULT_CONDENSED_NOTES[row.noteKey] ?? ''}
+                  </td>
+                  <td className="py-0.5 px-2 text-right tabular-nums">
+                    {formatFSNum(currVal)}
+                  </td>
+                  <td className="py-0.5 px-2 text-right tabular-nums">
+                    {formatFSNum(priorVal)}
+                  </td>
+                </tr>
+              );
+            })}
+            {condensedPerf.extraExpenseRows.map((row) => {
+              const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
+              const priorVal = condensedPerf.sumItemsNet(row.items, reportPrior);
+              const hasMod = row.items.some((i) => modifiedItemIds.has(i.id));
+              if (
+                !hasMod &&
+                Math.abs(currVal) < 0.005 &&
+                Math.abs(priorVal) < 0.005
+              ) {
+                return null;
+              }
+              return (
+                <tr key={row.key} className={hasMod ? 'bg-amber-100/90 font-semibold' : ''}>
+                  <td className="py-0.5 pl-4 pr-2">
+                    {row.label}
+                    {hasMod && (
+                      <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                        Live
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-0.5 px-1 text-center font-bold">
+                    {DEFAULT_CONDENSED_NOTES[row.noteKey] ?? ''}
+                  </td>
+                  <td className="py-0.5 px-2 text-right tabular-nums">
+                    {formatFSNum(currVal)}
+                  </td>
+                  <td className="py-0.5 px-2 text-right tabular-nums">
+                    {formatFSNum(priorVal)}
+                  </td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td className="pt-1 pb-2 pl-4 font-bold">Total Current Operating Expenses</td>
+              <td></td>
+              <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-b border-black">
+                {formatFSNum(currTotalExp)}
+              </td>
+              <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-b border-black">
+                {formatFSNum(priorTotalExp)}
+              </td>
+            </tr>
+
+            <tr>
+              <td className="pt-1 pb-2 font-bold">
+                Surplus/(Deficit) from Current Operations
+              </td>
+              <td></td>
+              <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-b border-black">
+                {formatFSNum(currOpSurplus)}
+              </td>
+              <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-b border-black">
+                {formatFSNum(priorOpSurplus)}
+              </td>
+            </tr>
+
+            {showNetSub && (
+              <tr className={hasSubMod ? 'bg-amber-100/90 font-semibold' : ''}>
+                <td className="pt-1 pb-0.5 pl-4 pr-2">
+                  Net Financial Assistance/Subsidy
+                  {hasSubMod && (
+                    <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                      Live
+                    </span>
+                  )}
+                </td>
+                <td className="pt-1 pb-0.5 px-1 text-center font-bold">
+                  {DEFAULT_CONDENSED_NOTES['Net Financial Assistance/Subsidy'] ?? ''}
+                </td>
+                <td className="pt-1 pb-0.5 px-2 text-right font-bold tabular-nums">
+                  {formatFSNum(currNetSub)}
+                </td>
+                <td className="pt-1 pb-0.5 px-2 text-right font-bold tabular-nums">
+                  {formatFSNum(priorNetSub)}
+                </td>
+              </tr>
+            )}
+
+            {showOtherOp && (
+              <tr className={hasOtherOpMod ? 'bg-amber-100/90 font-semibold' : ''}>
+                <td className="py-0.5 pb-2 pl-4 pr-2">
+                  Other Operating Income
+                  {hasOtherOpMod && (
+                    <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                      Live
+                    </span>
+                  )}
+                </td>
+                <td className="py-0.5 pb-2 px-1 text-center font-bold">
+                  {DEFAULT_CONDENSED_NOTES['Other Operating Income'] ?? ''}
+                </td>
+                <td className="py-0.5 pb-2 px-2 text-right font-bold tabular-nums">
+                  {formatFSNum(currOtherOp)}
+                </td>
+                <td className="py-0.5 pb-2 px-2 text-right font-bold tabular-nums">
+                  {formatFSNum(priorOtherOp)}
+                </td>
+              </tr>
+            )}
+
+            <tr>
+              <td className="pt-2 pb-2 font-bold">Surplus/(Deficit) for the period</td>
+              <td></td>
+              <td className="pt-2 pb-2 px-2 text-right font-bold tabular-nums border-t border-black border-b-4 border-double">
+                {formatFSNum(currFinalSurplus)}
+              </td>
+              <td className="pt-2 pb-2 px-2 text-right font-bold tabular-nums border-t border-black border-b-4 border-double">
+                {formatFSNum(priorFinalSurplus)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      );
+    }
+
     return (
       <table className="w-full text-left border-collapse">
         <thead>
@@ -666,6 +963,80 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
   };
 
   const renderCashFlowsTable = () => {
+    const condensedCf = isCondensed
+      ? buildCondensedCashFlowsStructure(statementLineItems)
+      : null;
+
+    const renderCondensedCfRows = (
+      coreRows: CondensedCashFlowRowSpec[],
+      extraRows: CondensedCashFlowRowSpec[],
+      forceNonZeroOnlyExtras = false
+    ) => (
+      <>
+        {coreRows.map((row) => {
+          const currVal = condensedCf!.sumItemsNet(row.items, reportCurrent);
+          const priorVal = condensedCf!.sumItemsNet(row.items, reportPrior);
+          const hasMod = row.items.some((i) => modifiedItemIds.has(i.id));
+          if (
+            (hideZeroRows || forceNonZeroOnlyExtras) &&
+            !hasMod &&
+            Math.abs(currVal) < 0.005 &&
+            Math.abs(priorVal) < 0.005
+          ) {
+            return null;
+          }
+          return (
+            <tr key={row.key} className={hasMod ? 'bg-amber-100/90 font-semibold' : ''}>
+              <td className="py-0.5 pl-6 pr-2">
+                {row.label}
+                {hasMod && (
+                  <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                    Live
+                  </span>
+                )}
+              </td>
+              <td className="py-0.5 px-2 text-right tabular-nums">
+                {formatFSNum(currVal)}
+              </td>
+              <td className="py-0.5 px-2 text-right tabular-nums">
+                {formatFSNum(priorVal)}
+              </td>
+            </tr>
+          );
+        })}
+        {extraRows.map((row) => {
+          const currVal = condensedCf!.sumItemsNet(row.items, reportCurrent);
+          const priorVal = condensedCf!.sumItemsNet(row.items, reportPrior);
+          const hasMod = row.items.some((i) => modifiedItemIds.has(i.id));
+          if (
+            !hasMod &&
+            Math.abs(currVal) < 0.005 &&
+            Math.abs(priorVal) < 0.005
+          ) {
+            return null;
+          }
+          return (
+            <tr key={row.key} className={hasMod ? 'bg-amber-100/90 font-semibold' : ''}>
+              <td className="py-0.5 pl-6 pr-2">
+                {row.label}
+                {hasMod && (
+                  <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                    Live
+                  </span>
+                )}
+              </td>
+              <td className="py-0.5 px-2 text-right tabular-nums">
+                {formatFSNum(currVal)}
+              </td>
+              <td className="py-0.5 px-2 text-right tabular-nums">
+                {formatFSNum(priorVal)}
+              </td>
+            </tr>
+          );
+        })}
+      </>
+    );
+
     const activities: Array<{
       title: string;
       sectionKey: 'CASH_OPERATING' | 'CASH_INVESTING' | 'CASH_FINANCING';
@@ -714,119 +1085,259 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
           </tr>
         </thead>
         <tbody>
-          {activities.map((act) => {
-            const secItems = statementLineItems.filter((i) => i.section === act.sectionKey);
-            const inflows = secItems.filter((i) => i.subgroup !== 'Cash Outflows');
-            const outflows = secItems.filter((i) => i.subgroup === 'Cash Outflows');
+          {isCondensed && condensedCf ? (
+            <>
+              <tr>
+                <td colSpan={3} className="pt-2 pb-0.5 font-bold">
+                  Cash Flows From Operating Activities
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={3} className="py-0.5 pl-3 font-bold">
+                  Cash Inflows
+                </td>
+              </tr>
+              {renderCondensedCfRows(
+                condensedCf.operatingInflowRows,
+                condensedCf.extraOperatingInflowRows
+              )}
+              <tr>
+                <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Inflows</td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsCurr.operatingInflows)}
+                </td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsPrior.operatingInflows)}
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={3} className="py-0.5 pl-3 font-bold">
+                  Cash Outflows
+                </td>
+              </tr>
+              {renderCondensedCfRows(
+                condensedCf.operatingOutflowRows,
+                condensedCf.extraOperatingOutflowRows
+              )}
+              <tr>
+                <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Outflows</td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsCurr.operatingOutflows)}
+                </td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsPrior.operatingOutflows)}
+                </td>
+              </tr>
+              <tr>
+                <td className="pt-1 pb-2 pl-2 font-bold">
+                  Net Cash Provided by (Used in) Operating Activities
+                </td>
+                <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                  {formatFSNum(cashFlowsCurr.netOperating)}
+                </td>
+                <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                  {formatFSNum(cashFlowsPrior.netOperating)}
+                </td>
+              </tr>
 
-            const renderFlowGroups = (items: LineItemDefinition[]) =>
-              groupByKey(items, (i) => i.group).map(([grp, grpItems]) => {
-                const vis = grpItems.filter(isItemVisible);
-                const hasMod = grpItems.some((i) => modifiedItemIds.has(i.id));
-                if (hideZeroRows && vis.length === 0 && !hasMod) return null;
+              <tr>
+                <td colSpan={3} className="pt-2 pb-0.5 font-bold">
+                  Cash Flows from Investing Activities
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={3} className="py-0.5 pl-3 font-bold">
+                  Cash Inflows
+                </td>
+              </tr>
+              {renderCondensedCfRows(
+                condensedCf.investingInflowRows,
+                condensedCf.extraInvestingInflowRows
+              )}
+              <tr>
+                <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Inflows</td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsCurr.investingInflows)}
+                </td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsPrior.investingInflows)}
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={3} className="py-0.5 pl-3 font-bold">
+                  Cash Outflows
+                </td>
+              </tr>
+              {renderCondensedCfRows(
+                condensedCf.investingOutflowRows,
+                condensedCf.extraInvestingOutflowRows
+              )}
+              <tr>
+                <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Outflows</td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsCurr.investingOutflows)}
+                </td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsPrior.investingOutflows)}
+                </td>
+              </tr>
+              <tr>
+                <td className="pt-1 pb-2 pl-2 font-bold">
+                  Net Cash Provided by (Used in) Investing Activities
+                </td>
+                <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                  {formatFSNum(cashFlowsCurr.netInvesting)}
+                </td>
+                <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                  {formatFSNum(cashFlowsPrior.netInvesting)}
+                </td>
+              </tr>
 
-                if (isCondensed) {
+              <tr>
+                <td colSpan={3} className="pt-2 pb-0.5 font-bold">
+                  Cash Flows from Financing Activities
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={3} className="py-0.5 pl-3 font-bold">
+                  Cash Inflows
+                </td>
+              </tr>
+              {renderCondensedCfRows([], condensedCf.financingInflowRows, true)}
+              <tr>
+                <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Inflows</td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsCurr.financingInflows)}
+                </td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsPrior.financingInflows)}
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={3} className="py-0.5 pl-3 font-bold">
+                  Cash Outflows
+                </td>
+              </tr>
+              {renderCondensedCfRows([], condensedCf.financingOutflowRows, true)}
+              <tr>
+                <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Outflows</td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsCurr.financingOutflows)}
+                </td>
+                <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                  {formatFSNum(cashFlowsPrior.financingOutflows)}
+                </td>
+              </tr>
+              <tr>
+                <td className="pt-1 pb-2 pl-2 font-bold">
+                  Cash Provided by (Used in) Financing Activities
+                </td>
+                <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                  {formatFSNum(cashFlowsCurr.netFinancing)}
+                </td>
+                <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black border-b border-black">
+                  {formatFSNum(cashFlowsPrior.netFinancing)}
+                </td>
+              </tr>
+            </>
+          ) : (
+            activities.map((act) => {
+              const secItems = statementLineItems.filter((i) => i.section === act.sectionKey);
+              const inflows = secItems.filter((i) => i.subgroup !== 'Cash Outflows');
+              const outflows = secItems.filter((i) => i.subgroup === 'Cash Outflows');
+
+              const renderFlowGroups = (items: LineItemDefinition[]) =>
+                groupByKey(items, (i) => i.group).map(([grp, grpItems]) => {
+                  const vis = grpItems.filter(isItemVisible);
+                  const hasMod = grpItems.some((i) => modifiedItemIds.has(i.id));
+                  if (hideZeroRows && vis.length === 0 && !hasMod) return null;
+
                   return (
-                    <tr key={grp} className={hasMod ? 'bg-amber-100/90 font-semibold' : ''}>
-                      <td className="py-0.5 pl-6 pr-2">
-                        {grp}
-                        {hasMod && (
-                          <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
-                            Live
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-0.5 px-2 text-right tabular-nums">
-                        {formatFSNum(sumItemsNet(grpItems, reportCurrent))}
-                      </td>
-                      <td className="py-0.5 px-2 text-right tabular-nums">
-                        {formatFSNum(sumItemsNet(grpItems, reportPrior))}
-                      </td>
-                    </tr>
+                    <React.Fragment key={grp}>
+                      {vis.map((item) => {
+                        const isMod = modifiedItemIds.has(item.id);
+                        return (
+                          <tr key={item.id} className={isMod ? 'bg-amber-100/90 font-semibold' : ''}>
+                            <td className="py-0.5 pl-6 pr-2">
+                              {item.name}
+                              {isMod && (
+                                <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
+                                  Live
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-0.5 px-2 text-right tabular-nums">
+                              {formatFSNum(reportCurrent.values[item.id] || 0)}
+                            </td>
+                            <td className="py-0.5 px-2 text-right tabular-nums">
+                              {formatFSNum(reportPrior.values[item.id] || 0)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </React.Fragment>
                   );
-                }
+                });
 
-                return (
-                  <React.Fragment key={grp}>
-                    {vis.map((item) => {
-                      const isMod = modifiedItemIds.has(item.id);
-                      return (
-                        <tr key={item.id} className={isMod ? 'bg-amber-100/90 font-semibold' : ''}>
-                          <td className="py-0.5 pl-6 pr-2">
-                            {item.name}
-                            {isMod && (
-                              <span className="ml-1.5 font-sans text-[9px] font-bold uppercase text-amber-800">
-                                Live
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-0.5 px-2 text-right tabular-nums">
-                            {formatFSNum(reportCurrent.values[item.id] || 0)}
-                          </td>
-                          <td className="py-0.5 px-2 text-right tabular-nums">
-                            {formatFSNum(reportPrior.values[item.id] || 0)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </React.Fragment>
-                );
-              });
+              return (
+                <React.Fragment key={act.sectionKey}>
+                  <tr>
+                    <td colSpan={3} className="pt-2 pb-0.5 font-bold">
+                      {act.title}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td colSpan={3} className="py-0.5 pl-3 font-bold">
+                      Cash Inflows
+                    </td>
+                  </tr>
+                  {renderFlowGroups(inflows)}
+                  <tr>
+                    <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Inflows</td>
+                    <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                      {formatFSNum(act.getInflow(cashFlowsCurr))}
+                    </td>
+                    <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                      {formatFSNum(act.getInflow(cashFlowsPrior))}
+                    </td>
+                  </tr>
 
-            return (
-              <React.Fragment key={act.sectionKey}>
-                <tr>
-                  <td colSpan={3} className="pt-2 pb-0.5 font-bold">
-                    {act.title}
-                  </td>
-                </tr>
-                <tr>
-                  <td colSpan={3} className="py-0.5 pl-3 font-bold">
-                    Cash Inflows
-                  </td>
-                </tr>
-                {renderFlowGroups(inflows)}
-                <tr>
-                  <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Inflows</td>
-                  <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
-                    {formatFSNum(act.getInflow(cashFlowsCurr))}
-                  </td>
-                  <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
-                    {formatFSNum(act.getInflow(cashFlowsPrior))}
-                  </td>
-                </tr>
+                  <tr>
+                    <td colSpan={3} className="py-0.5 pl-3 font-bold">
+                      Cash Outflows
+                    </td>
+                  </tr>
+                  {renderFlowGroups(outflows)}
+                  <tr>
+                    <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Outflows</td>
+                    <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                      {formatFSNum(act.getOutflow(cashFlowsCurr))}
+                    </td>
+                    <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
+                      {formatFSNum(act.getOutflow(cashFlowsPrior))}
+                    </td>
+                  </tr>
 
-                <tr>
-                  <td colSpan={3} className="py-0.5 pl-3 font-bold">
-                    Cash Outflows
-                  </td>
-                </tr>
-                {renderFlowGroups(outflows)}
-                <tr>
-                  <td className="pt-0.5 pb-1 pl-3 font-bold">Total Cash Outflows</td>
-                  <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
-                    {formatFSNum(act.getOutflow(cashFlowsCurr))}
-                  </td>
-                  <td className="pt-0.5 pb-1 px-2 text-right font-bold tabular-nums border-t border-black">
-                    {formatFSNum(act.getOutflow(cashFlowsPrior))}
-                  </td>
-                </tr>
-
-                <tr>
-                  <td className="pt-1 pb-2 pl-2 font-bold">{act.netLabel}</td>
-                  <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black">
-                    {formatFSNum(act.getNet(cashFlowsCurr))}
-                  </td>
-                  <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black">
-                    {formatFSNum(act.getNet(cashFlowsPrior))}
-                  </td>
-                </tr>
-              </React.Fragment>
-            );
-          })}
+                  <tr>
+                    <td className="pt-1 pb-2 pl-2 font-bold">{act.netLabel}</td>
+                    <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black">
+                      {formatFSNum(act.getNet(cashFlowsCurr))}
+                    </td>
+                    <td className="pt-1 pb-2 px-2 text-right font-bold tabular-nums border-t border-black">
+                      {formatFSNum(act.getNet(cashFlowsPrior))}
+                    </td>
+                  </tr>
+                </React.Fragment>
+              );
+            })
+          )}
 
           <tr>
-            <td className="pt-2 pb-0.5 font-bold">Increase/(Decrease) in Cash and Cash Equivalents</td>
+            <td className="pt-2 pb-0.5 font-bold">
+              {isCondensed
+                ? 'Increase(Decrease) in Cash and Cash Equivalents'
+                : 'Increase/(Decrease) in Cash and Cash Equivalents'}
+            </td>
             <td className="pt-2 pb-0.5 px-2 text-right font-bold tabular-nums border-t border-black">
               {formatFSNum(cashFlowsCurr.netIncreaseDecrease)}
             </td>
@@ -1030,17 +1541,9 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     return DEFAULT_SIDE_WIDTH;
   });
 
-  const [dockedHeight, setDockedHeight] = useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem(STORAGE_KEY_DOCKED_HEIGHT));
-      if (Number.isFinite(saved) && saved >= MIN_DOCKED_HEIGHT) {
-        return clamp(saved, MIN_DOCKED_HEIGHT, MAX_DOCKED_HEIGHT);
-      }
-    } catch {
-      // ignore
-    }
-    return DEFAULT_DOCKED_HEIGHT;
-  });
+  const [dockedHeight, setDockedHeight] = useState<number>(DEFAULT_DOCKED_HEIGHT);
+  const [hasManualHeightOverride, setHasManualHeightOverride] = useState<boolean>(false);
+  const [matchedLeftHeight, setMatchedLeftHeight] = useState<number | null>(null);
 
   const [floatingRect, setFloatingRect] = useState<FloatingRect>(() => {
     try {
@@ -1076,6 +1579,32 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Match the height of the left data entry form column when opened in docked desktop mode
+  useLayoutEffect(() => {
+    if (windowMode !== 'docked' || !isDesktopXl) {
+      setMatchedLeftHeight(null);
+      return;
+    }
+    const leftEl = dockedAsideRef.current?.previousElementSibling as HTMLElement | null;
+    if (!leftEl) return;
+
+    const updateMatchedHeight = () => {
+      const h = Math.round(leftEl.getBoundingClientRect().height);
+      if (h > 0) {
+        setMatchedLeftHeight(h);
+      }
+    };
+
+    updateMatchedHeight();
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      updateMatchedHeight();
+    });
+    observer.observe(leftEl);
+    return () => observer.disconnect();
+  }, [windowMode, isDesktopXl]);
 
   // Automatically expand Live Statement Preview width into extra side whitespace when the screen widens
   useEffect(() => {
@@ -1144,14 +1673,6 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY_DOCKED_HEIGHT, String(dockedHeight));
-    } catch {
-      // ignore
-    }
-  }, [dockedHeight]);
-
-  useEffect(() => {
-    try {
       localStorage.setItem(STORAGE_KEY_FLOATING_RECT, JSON.stringify(floatingRect));
     } catch {
       // ignore
@@ -1180,10 +1701,17 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
   };
 
   const getMaxDockedHeight = () => {
-    if (isDesktopXl) {
-      return Math.max(MIN_DOCKED_HEIGHT, Math.min(MAX_DOCKED_HEIGHT, window.innerHeight - 108));
+    if (isDesktopXl && matchedLeftHeight) {
+      return Math.max(MIN_DOCKED_HEIGHT, Math.min(MAX_DOCKED_HEIGHT, matchedLeftHeight + 400));
     }
     return MAX_DOCKED_HEIGHT;
+  };
+
+  const getEffectiveDockedHeight = () => {
+    if (isDesktopXl && !hasManualHeightOverride && matchedLeftHeight !== null) {
+      return Math.max(MIN_DOCKED_HEIGHT, matchedLeftHeight);
+    }
+    return dockedHeight;
   };
 
   const resetDockedWidth = () => {
@@ -1235,8 +1763,10 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
   const startDockedHeightResize = (e: React.PointerEvent) => {
     e.preventDefault();
     const startY = e.clientY;
-    const startHeight = dockedHeight;
+    const startHeight = getEffectiveDockedHeight();
     const maxH = getMaxDockedHeight();
+    setHasManualHeightOverride(true);
+    setDockedHeight(startHeight);
     setActiveInteractionLabel(`${startHeight}px`);
 
     const onMove = (moveEvt: PointerEvent) => {
@@ -1265,10 +1795,12 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     const startX = e.clientX;
     const startY = e.clientY;
     const startWidth = sideWidth;
-    const startHeight = dockedHeight;
+    const startHeight = getEffectiveDockedHeight();
     const maxW = getMaxDockedWidth();
     const maxH = getMaxDockedHeight();
     setHasManualSideWidth(true);
+    setHasManualHeightOverride(true);
+    setDockedHeight(startHeight);
     setActiveInteractionLabel(`${startWidth} × ${startHeight}`);
 
     const onMove = (moveEvt: PointerEvent) => {
@@ -1599,12 +2131,12 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     );
   }
 
-  // Docked Side Panel Mode (resizable left edge for width on xl+, bottom edge for height in all modes)
+  // Docked Side Panel Mode (matches left form height by default on xl+, resizable via edges)
+  const resolvedDockedHeight = getEffectiveDockedHeight();
   const dockedStyle: React.CSSProperties = isDesktopXl
     ? {
         width: `${sideWidth}px`,
-        height: `${dockedHeight}px`,
-        maxHeight: 'calc(100vh - 6.25rem)',
+        height: `${resolvedDockedHeight}px`,
       }
     : {
         height: `${dockedHeight}px`,
@@ -1614,7 +2146,7 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     <aside
       ref={dockedAsideRef}
       style={dockedStyle}
-      className="relative w-full xl:shrink-0 bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-xs overflow-hidden flex flex-col xl:sticky xl:top-[5.25rem]"
+      className="relative w-full xl:shrink-0 civic-card overflow-hidden flex flex-col"
     >
       {/* Left-Edge Horizontal Resize Handle (Desktop xl+) */}
       {isDesktopXl && (
@@ -1700,8 +2232,11 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
         aria-orientation="horizontal"
         aria-label="Drag to resize Live Statement Preview height. Double-click to reset."
         onPointerDown={startDockedHeightResize}
-        onDoubleClick={() => setDockedHeight(DEFAULT_DOCKED_HEIGHT)}
-        title="Drag bottom handle to resize height (double-click to reset)"
+        onDoubleClick={() => {
+          setHasManualHeightOverride(false);
+          setDockedHeight(DEFAULT_DOCKED_HEIGHT);
+        }}
+        title="Drag bottom handle to resize height (double-click to match form height)"
         className="h-3.5 bg-th-subtle border-t border-th-border cursor-row-resize flex items-center justify-center hover:bg-th-accent/15 transition-colors shrink-0 select-none"
       >
         <GripHorizontal className="w-4 h-4 text-th-muted" />

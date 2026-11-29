@@ -2,9 +2,11 @@ import * as XLSX from 'xlsx';
 import {
   LineItemDefinition,
   StatementType,
+  Division,
   DivisionAggregationRecord,
   AggregatedComponentItem,
 } from '../types/fs';
+import { INITIAL_DIVISIONS } from '../data/defaultDivisions';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import {
   BUDGET_COMPARISON_ROWS,
@@ -36,6 +38,23 @@ export interface SheetInspectionResult {
     hasNumbers: boolean;
     isHidden?: boolean;
   }[];
+}
+
+export interface SheetPreviewColumn {
+  colIndex: number;
+  colLetter: string;
+  isHidden: boolean;
+}
+
+export interface SheetPreviewRow {
+  rowNumber1Based: number;
+  cells: Record<number, string>;
+}
+
+export interface SheetPreviewSnapshot {
+  columns: SheetPreviewColumn[];
+  rows: SheetPreviewRow[];
+  totalSheetRows: number;
 }
 
 export interface YearImportColumnTarget {
@@ -567,6 +586,85 @@ export function inspectPositionWorksheet(
   };
 }
 
+/**
+ * Builds a compact, visible-first preview of the uploaded worksheet so users can verify
+ * where account labels and fiscal year columns come from without overwhelming noise.
+ */
+export function buildSheetPreviewSnapshot(
+  sheet: XLSX.WorkSheet | undefined,
+  pinnedColIndices: number[] = [],
+  maxRows = 40
+): SheetPreviewSnapshot {
+  if (!sheet) {
+    return { columns: [], rows: [], totalSheetRows: 0 };
+  }
+
+  const { rows, totalRows, totalCols } = getTrimmedSheetGrid(sheet);
+  const pinnedSet = new Set(pinnedColIndices.filter((c) => Number.isInteger(c) && c >= 0));
+  const rowLimit = Math.min(totalRows, Math.max(1, maxRows));
+
+  // Identify columns that actually have content in the sampled window (or are pinned)
+  const columns: SheetPreviewColumn[] = [];
+  for (let c = 0; c < totalCols; c++) {
+    const isHidden = isWorksheetColHidden(sheet, c);
+    const isPinned = pinnedSet.has(c);
+    if (isHidden && !isPinned) continue;
+
+    let hasContent = false;
+    for (let r = 0; r < Math.min(totalRows, Math.max(rowLimit, 60)); r++) {
+      const row = rows[r];
+      if (!Array.isArray(row)) continue;
+      const txt = getFormattedCellText(sheet, r, c, row[c]);
+      if (txt) {
+        hasContent = true;
+        break;
+      }
+    }
+
+    if (hasContent || isPinned) {
+      columns.push({
+        colIndex: c,
+        colLetter: colIndexToLetter(c),
+        isHidden,
+      });
+    }
+    if (columns.length >= 12 && !isPinned) break;
+  }
+
+  const candidateRows: SheetPreviewRow[] = [];
+  let lastPopulatedIndex = -1;
+  for (let r = 0; r < rowLimit; r++) {
+    const row = rows[r];
+    const cells: Record<number, string> = {};
+    let hasAny = false;
+    if (Array.isArray(row)) {
+      for (let k = 0; k < columns.length; k++) {
+        const colIdx = columns[k].colIndex;
+        const txt = getFormattedCellText(sheet, r, colIdx, row[colIdx]).replace(/\s+/g, ' ').trim();
+        if (txt) {
+          cells[colIdx] = txt;
+          hasAny = true;
+        }
+      }
+    }
+    if (hasAny) {
+      lastPopulatedIndex = candidateRows.length;
+    }
+    candidateRows.push({
+      rowNumber1Based: r + 1,
+      cells,
+    });
+  }
+
+  const previewRows = lastPopulatedIndex >= 0 ? candidateRows.slice(0, lastPopulatedIndex + 1) : [];
+
+  return {
+    columns,
+    rows: previewRows,
+    totalSheetRows: totalRows,
+  };
+}
+
 function getSheetTopRowLines(
   sheet: XLSX.WorkSheet,
   maxRows = 22,
@@ -608,6 +706,14 @@ function getSheetTopRowLines(
 
 export type SheetTitleMatchStatus = 'exact' | 'misspelled' | 'condensed' | 'unrecognized';
 
+export interface SheetDivisionDetection {
+  divisionId: string | null;
+  divisionName: string | null;
+  matchedLine: string;
+  confidence: 'high' | 'medium' | 'none';
+  reason: string;
+}
+
 export interface SheetTopTitleClassification {
   sheetName: string;
   detectedTitleRaw: string;
@@ -621,6 +727,7 @@ export interface SheetTopTitleClassification {
   defaultIncluded: boolean;
   reason: string;
   topLinesPreview: string[];
+  detectedDivision?: SheetDivisionDetection;
 }
 
 export const CANONICAL_STATEMENT_TITLES: Record<StatementType, string> = {
@@ -864,6 +971,398 @@ function scoreTitleAgainstTarget(
   };
 }
 
+function normalizeDivisionSearchText(raw: string): { text: string; tokens: string[] } {
+  const text = raw
+    .toLowerCase()
+    .replace(/[\/&.,:;()\-–—_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const tokens = text ? text.split(' ').filter(Boolean) : [];
+  return { text, tokens };
+}
+
+function hasFuzzyToken(tokens: string[], target: string, maxEdits?: number): boolean {
+  const effectiveMax = maxEdits ?? (target.length >= 6 ? 2 : 1);
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok === target) return true;
+    if (target.length < 4) continue;
+    const allowedEdits =
+      target.length >= 6 ? effectiveMax : Math.min(effectiveMax, 1);
+    if (Math.abs(tok.length - target.length) > allowedEdits) continue;
+    const dist = damerauLevenshtein(tok, target);
+    if (dist <= allowedEdits) {
+      if (allowedEdits <= 1) return true;
+      if (tok[0] === target[0] || tokenSimilarity(tok, target) >= 0.65) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function isCityKeywordToken(tok: string): boolean {
+  if (!tok) return false;
+  if (
+    tok === 'city' ||
+    tok === 'cty' ||
+    tok === 'ciy' ||
+    tok === 'cit' ||
+    tok === 'ct' ||
+    tok === 'ctiy' ||
+    tok === 'citty' ||
+    tok === 'ciyt' ||
+    tok === 'cyty' ||
+    tok === 'sity'
+  ) {
+    return true;
+  }
+  return tok.length >= 3 && tok.length <= 6 && damerauLevenshtein(tok, 'city') <= 1;
+}
+
+function isPlaceTokenMatch(tok: string, place: string): boolean {
+  if (!tok) return false;
+  if (tok === place) return true;
+  if (place.length < 5) return false;
+  const maxEdits = place.length >= 6 ? 2 : 1;
+  if (Math.abs(tok.length - place.length) > maxEdits) return false;
+  const dist = damerauLevenshtein(tok, place);
+  if (dist <= 1) return true;
+  if (dist <= 2 && place.length >= 6 && tok.length >= 4) {
+    return tok[0] === place[0] || tokenSimilarity(tok, place) >= 0.65;
+  }
+  return false;
+}
+
+function hasAdjacentCityMatch(tokens: string[], place: string): boolean {
+  const citySuffixes = ['city', 'citty', 'ctiy', 'ciyt', 'cyty', 'cty', 'ciy', 'cit'];
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    // Handle concatenated forms like "iloilocity", "iloilocty", "iloilcty"
+    for (const suf of citySuffixes) {
+      if (tok.length > suf.length + 2 && tok.endsWith(suf)) {
+        const prefix = tok.slice(0, tok.length - suf.length);
+        if (isPlaceTokenMatch(prefix, place)) return true;
+      }
+    }
+    // "<place> <city>" (with typos in either or both, e.g., "Iloilo Cty", "Iloil City", "Iloil Cty")
+    if (isPlaceTokenMatch(tok, place)) {
+      if (i + 1 < tokens.length && isCityKeywordToken(tokens[i + 1])) {
+        return true;
+      }
+    }
+    // "City [of] <place>" (e.g., "City of Iloilo", "Cty of Iloil")
+    if (isCityKeywordToken(tok)) {
+      if (i + 1 < tokens.length && isPlaceTokenMatch(tokens[i + 1], place)) {
+        return true;
+      }
+      if (
+        i + 2 < tokens.length &&
+        tokens[i + 1] === 'of' &&
+        isPlaceTokenMatch(tokens[i + 2], place)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function resolveDivisionByIdOrFallback(
+  divisions: Division[],
+  preferredId: string,
+  fallbackKeywords: string[]
+): Division | null {
+  const byId = divisions.find((d) => d.id === preferredId);
+  if (byId) return byId;
+  for (const kw of fallbackKeywords) {
+    const found = divisions.find((d) => d.name.toLowerCase().includes(kw));
+    if (found) return found;
+  }
+  return null;
+}
+
+function matchSpecificDivisionInText(
+  rawText: string,
+  divisions: Division[]
+): Division | null {
+  const { text, tokens } = normalizeDivisionSearchText(rawText);
+  if (!text || tokens.length === 0) return null;
+
+  // Never misclassify "Regional Office ..." as a province/city division
+  if (
+    /\breg[ia]onal\s+off[ia]ce\b/.test(text) &&
+    !hasFuzzyToken(tokens, 'division', 2) &&
+    !/\bsdo\b/.test(text)
+  ) {
+    return null;
+  }
+
+  // 1. Disambiguate cities first so "Iloilo City" / "Iloilo Cty" / "Iloil City" NEVER match "Iloilo Division",
+  // and "Roxas City" NEVER matches "Capiz Division".
+  if (hasAdjacentCityMatch(tokens, 'iloilo')) {
+    return resolveDivisionByIdOrFallback(divisions, 'iloilo-city-div', ['iloilo city']);
+  }
+
+  if (hasAdjacentCityMatch(tokens, 'passi') || hasFuzzyToken(tokens, 'passi')) {
+    return resolveDivisionByIdOrFallback(divisions, 'passi-city-div', ['passi']);
+  }
+
+  if (hasAdjacentCityMatch(tokens, 'roxas') || hasFuzzyToken(tokens, 'roxas')) {
+    return resolveDivisionByIdOrFallback(divisions, 'roxas-div', ['roxas']);
+  }
+
+  // 2. Other Region VI province divisions
+  if (hasFuzzyToken(tokens, 'guimaras')) {
+    return resolveDivisionByIdOrFallback(divisions, 'guimaras-div', ['guimaras']);
+  }
+  if (hasFuzzyToken(tokens, 'antique')) {
+    return resolveDivisionByIdOrFallback(divisions, 'antique-div', ['antique']);
+  }
+  if (hasFuzzyToken(tokens, 'aklan')) {
+    return resolveDivisionByIdOrFallback(divisions, 'aklan-div', ['aklan']);
+  }
+  if (hasFuzzyToken(tokens, 'capiz')) {
+    return resolveDivisionByIdOrFallback(divisions, 'capiz-div', ['capiz']);
+  }
+
+  // 3. Province Division of Iloilo (only reached when Iloilo City & Passi did not match)
+  if (hasFuzzyToken(tokens, 'iloilo')) {
+    return resolveDivisionByIdOrFallback(divisions, 'iloilo-div', ['iloilo division', 'iloilo']);
+  }
+
+  // 4. Custom divisions (longest normalized name first so city variants beat base names)
+  const customDivs = divisions
+    .filter((d) => !d.isDefault)
+    .map((d) => {
+      const stripped = normalizeDivisionSearchText(d.name)
+        .text.replace(/\b(?:schools?\s+division\s+(?:office\s+)?of|division\s+of|division)\b/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return { div: d, core: stripped };
+    })
+    .filter((entry) => entry.core.length >= 3)
+    .sort((a, b) => b.core.length - a.core.length);
+
+  for (const { div, core } of customDivs) {
+    if (` ${text} `.includes(` ${core} `)) {
+      return div;
+    }
+  }
+
+  return null;
+}
+
+function isSkippableDivisionContextLine(raw: string): boolean {
+  const low = raw.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!low || low.length < 3) return true;
+  if (/^\d{4}$/.test(low) || /^[\d,.\-–—()₱$%]+$/.test(low)) return true;
+  if (
+    /^(?:as\s+(?:at|of)\b|for\s+the\s+(?:calendar\s+)?year\b|\(with\s+compa|all\s+funds\b|fund\s*:|regular\s+agency\s+fund|in\s+philippine\s+peso|annex\s+[a-z0-9]|appendix\s+[a-z0-9]|particulars\b|account\s+(?:title|code|name)|uacs\b)/i.test(
+      low
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\b(?:statement\s+of\s+(?:financial\s+(?:position|performance)|cash\s+flows|changes\s+in\s+net|comparison\s+of\s+budget)|balance\s+sheet)\b/i.test(
+      low
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isExplicitRegionalOfficeLine(raw: string): boolean {
+  const { text, tokens } = normalizeDivisionSearchText(raw);
+  if (!text) return false;
+  const hasRegionalWord =
+    hasFuzzyToken(tokens, 'regional') || /\bregl\b/.test(text);
+  const hasOfficeWord = hasFuzzyToken(tokens, 'office');
+  if (hasRegionalWord && hasOfficeWord) {
+    return (
+      /\b(?:vi|6|no\s+vi|no\s+6|western\s+visayas|deped|department\s+of\s+education)\b/.test(
+        text
+      ) || text === 'regional office'
+    );
+  }
+  if (/\b(?:deped\s+)?ro\s*(?:no\s*)?(?:vi|6)\b/.test(text)) {
+    return true;
+  }
+  return false;
+}
+
+function isRegionViFallbackLine(raw: string): boolean {
+  const { text, tokens } = normalizeDivisionSearchText(raw);
+  if (!text) return false;
+  if (/\breg[ia]on\s*(?:no\s*)?(?:vi|6)\b/.test(text)) return true;
+  if (hasFuzzyToken(tokens, 'western') && hasFuzzyToken(tokens, 'visayas')) return true;
+  return false;
+}
+
+/**
+ * Inspects the top header area of a worksheet (around the statement title) to classify
+ * which DepEd Region VI Office/Division the sheet belongs to (e.g., Regional Office VI,
+ * Iloilo Division vs. Iloilo City Division, Roxas Division, Capiz Division, Antique, etc.).
+ */
+export function detectDivisionFromSheet(
+  sheet: XLSX.WorkSheet,
+  sheetName: string,
+  divisions: Division[] = INITIAL_DIVISIONS,
+  fileName = ''
+): SheetDivisionDetection {
+  const effectiveDivisions = divisions.length > 0 ? divisions : INITIAL_DIVISIONS;
+  const topLines = getSheetTopRowLines(sheet, 22, 25);
+  const inspectionHint = inspectPositionWorksheet(sheet, sheetName, '2025', '2024');
+  const titleCutoffRow =
+    inspectionHint.headerRowIndex >= 0
+      ? Math.min(20, inspectionHint.headerRowIndex + 1)
+      : 16;
+
+  const headerLines = topLines.filter((l) => l.rowIndex < titleCutoffRow);
+  const candidates: string[] = [];
+  const seen = new Set<string>();
+  const pushCand = (raw: string) => {
+    const clean = raw.replace(/\s+/g, ' ').trim();
+    if (!clean || isSkippableDivisionContextLine(clean)) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push(clean);
+  };
+
+  for (const line of headerLines) {
+    pushCand(line.rowText);
+    if (line.cells.length > 1) {
+      for (const cell of line.cells) {
+        pushCand(cell);
+      }
+    }
+  }
+
+  // Tier 1: Explicit Division Header lines (e.g., "SCHOOLS DIVISION OF ILOILO", "DIVISION OF ILOILO CITY", "Iloilo Division")
+  for (const cand of candidates) {
+    const { tokens } = normalizeDivisionSearchText(cand);
+    const divTokenIdx = tokens.findIndex((t) => hasFuzzyToken([t], 'division', 2));
+    const hasDivisionKeyword = divTokenIdx >= 0 || /\bsdo\b/i.test(cand);
+    if (!hasDivisionKeyword) continue;
+
+    // Extract the division portion after "Division [Office] [of] ..." (works even if "division" has a typo)
+    let targetSlice = '';
+    if (divTokenIdx >= 0 && divTokenIdx < tokens.length - 1) {
+      let startIdx = divTokenIdx + 1;
+      if (startIdx < tokens.length && hasFuzzyToken([tokens[startIdx]], 'office', 1)) {
+        startIdx++;
+      }
+      if (startIdx < tokens.length && tokens[startIdx] === 'of') {
+        startIdx++;
+      }
+      if (startIdx < tokens.length) {
+        targetSlice = tokens.slice(startIdx).join(' ');
+      }
+    }
+    if (!targetSlice) {
+      const sdoMatch = cand.match(/\bsdo[\s\-:]+(.+)$/i);
+      targetSlice = sdoMatch?.[1] || cand;
+    }
+
+    const matched =
+      matchSpecificDivisionInText(targetSlice, effectiveDivisions) ||
+      matchSpecificDivisionInText(cand, effectiveDivisions);
+    if (matched) {
+      return {
+        divisionId: matched.id,
+        divisionName: matched.name,
+        matchedLine: cand,
+        confidence: 'high',
+        reason: `Classified as ${matched.name} from header "${cand}".`,
+      };
+    }
+  }
+
+  // Tier 2: Explicit Regional Office header (e.g., "Department of Education Regional Office No. VI")
+  // Checked BEFORE standalone city/address lines so RO VI sheets listing "Duran St., Iloilo City" stay Regional Office VI.
+  const roDiv = resolveDivisionByIdOrFallback(effectiveDivisions, 'ro-vi', [
+    'regional office',
+    'region vi',
+  ]);
+  if (roDiv) {
+    for (const cand of candidates) {
+      if (isExplicitRegionalOfficeLine(cand)) {
+        return {
+          divisionId: roDiv.id,
+          divisionName: roDiv.name,
+          matchedLine: cand,
+          confidence: 'high',
+          reason: `Classified as ${roDiv.name} from header "${cand}".`,
+        };
+      }
+    }
+  }
+
+  // Tier 3: Standalone division/city/province line (e.g., "Iloilo City", "Roxas City", "Province of Antique")
+  for (const cand of candidates) {
+    const matched = matchSpecificDivisionInText(cand, effectiveDivisions);
+    if (matched) {
+      return {
+        divisionId: matched.id,
+        divisionName: matched.name,
+        matchedLine: cand,
+        confidence: 'medium',
+        reason: `Classified as ${matched.name} from top header "${cand}".`,
+      };
+    }
+  }
+
+  // Tier 4: Region VI / Western Visayas header with no specific division named -> Regional Office VI
+  if (roDiv) {
+    for (const cand of candidates) {
+      if (isRegionViFallbackLine(cand)) {
+        return {
+          divisionId: roDiv.id,
+          divisionName: roDiv.name,
+          matchedLine: cand,
+          confidence: 'medium',
+          reason: `Classified as ${roDiv.name} from regional header "${cand}".`,
+        };
+      }
+    }
+  }
+
+  // Tier 5: Fallback to sheet tab name or file name if header lines omitted entity context
+  for (const source of [sheetName, fileName]) {
+    if (!source) continue;
+    const matched = matchSpecificDivisionInText(source, effectiveDivisions);
+    if (matched) {
+      return {
+        divisionId: matched.id,
+        divisionName: matched.name,
+        matchedLine: source,
+        confidence: 'medium',
+        reason: `Classified as ${matched.name} from "${source}".`,
+      };
+    }
+    if (roDiv && (isExplicitRegionalOfficeLine(source) || isRegionViFallbackLine(source))) {
+      return {
+        divisionId: roDiv.id,
+        divisionName: roDiv.name,
+        matchedLine: source,
+        confidence: 'medium',
+        reason: `Classified as ${roDiv.name} from "${source}".`,
+      };
+    }
+  }
+
+  return {
+    divisionId: null,
+    divisionName: null,
+    matchedLine: '',
+    confidence: 'none',
+    reason: 'No specific office or division identified in sheet headers.',
+  };
+}
+
 /**
  * Inspects the top title area of a worksheet (before line items/tables) to classify which
  * Financial Statement it represents, whether it is Detailed vs. Condensed, and whether its
@@ -871,8 +1370,11 @@ function scoreTitleAgainstTarget(
  */
 export function classifyWorksheetFromTopTitle(
   sheet: XLSX.WorkSheet,
-  sheetName: string
+  sheetName: string,
+  divisions: Division[] = INITIAL_DIVISIONS,
+  fileName = ''
 ): SheetTopTitleClassification {
+  const detectedDivision = detectDivisionFromSheet(sheet, sheetName, divisions, fileName);
   const topLines = getSheetTopRowLines(sheet, 22, 25);
   const topLinesPreview = topLines.slice(0, 8).map((l) => l.rowText);
 
@@ -1050,6 +1552,7 @@ export function classifyWorksheetFromTopTitle(
           ? 'Condensed Balance Sheet skipped automatically — detailed sheets are used instead.'
           : `Found "${balanceCand.raw}" — confirm if this represents "DETAILED STATEMENT OF FINANCIAL POSITION".`,
         topLinesPreview,
+        detectedDivision,
       };
     }
 
@@ -1066,6 +1569,7 @@ export function classifyWorksheetFromTopTitle(
       defaultIncluded: false,
       reason: 'No Financial Statement title recognized in the top rows of this sheet.',
       topLinesPreview,
+      detectedDivision,
     };
   }
 
@@ -1084,6 +1588,7 @@ export function classifyWorksheetFromTopTitle(
       reason:
         'Condensed sheet skipped automatically — detailed sheets are used instead (condensed reports are generated automatically from the database).',
       topLinesPreview,
+      detectedDivision,
     };
   }
 
@@ -1111,6 +1616,7 @@ export function classifyWorksheetFromTopTitle(
       ? `Title spelling differs from "${bestMatch.spec.canonicalTitle}" — please confirm before importing.`
       : `Detected ${STATEMENT_DISPLAY_NAMES[bestMatch.spec.statementType]} from top-of-sheet title.`,
     topLinesPreview,
+    detectedDivision,
   };
 }
 
@@ -1119,7 +1625,9 @@ export function classifyWorksheetFromTopTitle(
  * Enforces Detailed-over-Condensed precedence and skips Condensed/duplicate sheets by default.
  */
 export function classifyWorkbookSheets(
-  workbook: XLSX.WorkBook
+  workbook: XLSX.WorkBook,
+  divisions: Division[] = INITIAL_DIVISIONS,
+  fileName = ''
 ): SheetTopTitleClassification[] {
   const rawList = workbook.SheetNames.map((name) => {
     const sheet = workbook.Sheets[name];
@@ -1139,7 +1647,7 @@ export function classifyWorkbookSheets(
         topLinesPreview: [],
       };
     }
-    return classifyWorksheetFromTopTitle(sheet, name);
+    return classifyWorksheetFromTopTitle(sheet, name, divisions, fileName);
   });
 
   // Check per StatementType whether an explicitly detailed sheet exists

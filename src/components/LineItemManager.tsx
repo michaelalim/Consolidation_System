@@ -1,7 +1,31 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { LineItemDefinition, SubsectionType } from '../types/fs';
+import {
+  HierarchyMetaStore,
+  HierarchyNodeLevel,
+  HierarchyNodeUpdate,
+  LineItemDefinition,
+  StatementType,
+  SubsectionType,
+} from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
-import { Plus, Trash2, Search, SlidersHorizontal, RotateCcw, Pencil, X, Check } from 'lucide-react';
+import {
+  getGroupMetaKey,
+  getSubgroupMetaKey,
+  getSubsectionMetaKey,
+} from '../utils/hierarchyMeta';
+import {
+  Plus,
+  Trash2,
+  Search,
+  SlidersHorizontal,
+  RotateCcw,
+  Pencil,
+  X,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CornerDownRight,
+} from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { StatementSwitcherBar } from './StatementSwitcherBar';
@@ -13,8 +37,20 @@ interface LineItemManagerProps {
   onUpdateLineItem: (id: string, updates: Omit<LineItemDefinition, 'id' | 'order'>) => void;
   onDeleteLineItem: (id: string) => void;
   onResetDefaultItems: () => void;
+  hierarchyMeta?: HierarchyMetaStore;
+  onUpdateHierarchyNode?: (update: HierarchyNodeUpdate) => void;
   selectedStatement?: FinancialStatementType;
   onSelectStatement?: (stmt: FinancialStatementType) => void;
+}
+
+interface HierarchyModalTarget {
+  level: HierarchyNodeLevel;
+  statementType: StatementType;
+  oldSubsection: string;
+  oldGroup?: string;
+  oldSubgroup?: string;
+  name: string;
+  uacs?: string;
 }
 
 export const LineItemManager: React.FC<LineItemManagerProps> = ({
@@ -23,6 +59,8 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
   onUpdateLineItem,
   onDeleteLineItem,
   onResetDefaultItems,
+  hierarchyMeta = {},
+  onUpdateHierarchyNode,
   selectedStatement: controlledStatement,
   onSelectStatement,
 }) => {
@@ -32,6 +70,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubsectionFilter, setSelectedSubsectionFilter] = useState<string>('all');
   const [uacsFilter, setUacsFilter] = useState<'all' | 'assigned' | 'unassigned'>('all');
+  const [expandedSubsections, setExpandedSubsections] = useState<Record<string, boolean>>({});
 
   // Form states for adding new line item
   const [name, setName] = useState('');
@@ -50,9 +89,16 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
   const [itemToDelete, setItemToDelete] = useState<LineItemDefinition | null>(null);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
 
-  // Inline quick UACS editing state
-  const [inlineUacsItemId, setInlineUacsItemId] = useState<string | null>(null);
+  // Inline quick UACS editing state (supports grandfather/father/subgroup/child keys)
+  const [inlineUacsKey, setInlineUacsKey] = useState<string | null>(null);
   const [inlineUacsValue, setInlineUacsValue] = useState('');
+
+  // Edit Hierarchy Node (Grandfather / Father / Sub-Group) modal state
+  const [editingHierarchyNode, setEditingHierarchyNode] = useState<HierarchyModalTarget | null>(
+    null
+  );
+  const [editNodeName, setEditNodeName] = useState('');
+  const [editNodeUacs, setEditNodeUacs] = useState('');
 
   // Edit Line Item modal state
   const [editingItem, setEditingItem] = useState<LineItemDefinition | null>(null);
@@ -256,36 +302,200 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
     return Array.from(set);
   }, [editActiveSubsection, editActiveGroup, statementLineItems]);
 
-  const uacsAssignedCount = useMemo(
-    () => statementLineItems.filter((item) => Boolean(item.uacs && item.uacs.trim())).length,
-    [statementLineItems]
-  );
+  // Build complete ordered COA hierarchy tree (Grandfather -> Father -> Sub-Group -> Child Item)
+  const hierarchyTree = useMemo(() => {
+    const sorted = [...statementLineItems].sort((a, b) => a.order - b.order);
+    type SubGroupNode = {
+      type: 'subgroup';
+      name: string;
+      metaKey: string;
+      uacs?: string;
+      items: LineItemDefinition[];
+    };
+    type DirectItemNode = {
+      type: 'item';
+      item: LineItemDefinition;
+    };
+    type GroupNode = {
+      name: string;
+      metaKey: string;
+      uacs?: string;
+      children: Array<SubGroupNode | DirectItemNode>;
+    };
+    type SubsectionNode = {
+      name: string;
+      metaKey: string;
+      uacs?: string;
+      groups: GroupNode[];
+    };
 
-  const filteredItems = useMemo(() => {
+    const subNodes: SubsectionNode[] = [];
+    const subMap = new Map<string, SubsectionNode>();
+
+    sorted.forEach((item) => {
+      const stmt = item.statementType || selectedStatement;
+      const subName = item.subsection || 'General';
+      let subNode = subMap.get(subName);
+      if (!subNode) {
+        const metaKey = getSubsectionMetaKey(stmt, subName);
+        subNode = {
+          name: subName,
+          metaKey,
+          uacs: hierarchyMeta[metaKey]?.uacs,
+          groups: [],
+        };
+        subMap.set(subName, subNode);
+        subNodes.push(subNode);
+      }
+
+      const grpName = item.group || 'General';
+      let grpNode = subNode.groups.find((g) => g.name === grpName);
+      if (!grpNode) {
+        const metaKey = getGroupMetaKey(stmt, subName, grpName);
+        grpNode = {
+          name: grpName,
+          metaKey,
+          uacs: hierarchyMeta[metaKey]?.uacs,
+          children: [],
+        };
+        subNode.groups.push(grpNode);
+      }
+
+      const sgrpName = item.subgroup?.trim();
+      if (sgrpName) {
+        let sgrpNode = grpNode.children.find(
+          (c): c is SubGroupNode => c.type === 'subgroup' && c.name === sgrpName
+        );
+        if (!sgrpNode) {
+          const metaKey = getSubgroupMetaKey(stmt, subName, grpName, sgrpName);
+          sgrpNode = {
+            type: 'subgroup',
+            name: sgrpName,
+            metaKey,
+            uacs: hierarchyMeta[metaKey]?.uacs,
+            items: [],
+          };
+          grpNode.children.push(sgrpNode);
+        }
+        sgrpNode.items.push(item);
+      } else {
+        grpNode.children.push({ type: 'item', item });
+      }
+    });
+
+    return subNodes;
+  }, [statementLineItems, hierarchyMeta, selectedStatement]);
+
+  const { totalHierarchyAccounts, uacsAssignedCount } = useMemo(() => {
+    let total = 0;
+    let assigned = 0;
+    hierarchyTree.forEach((sub) => {
+      total += 1;
+      if (sub.uacs && sub.uacs.trim()) assigned += 1;
+      sub.groups.forEach((grp) => {
+        total += 1;
+        if (grp.uacs && grp.uacs.trim()) assigned += 1;
+        grp.children.forEach((child) => {
+          if (child.type === 'subgroup') {
+            total += 1;
+            if (child.uacs && child.uacs.trim()) assigned += 1;
+            child.items.forEach((it) => {
+              total += 1;
+              if (it.uacs && it.uacs.trim()) assigned += 1;
+            });
+          } else {
+            total += 1;
+            if (child.item.uacs && child.item.uacs.trim()) assigned += 1;
+          }
+        });
+      });
+    });
+    return { totalHierarchyAccounts: total, uacsAssignedCount: assigned };
+  }, [hierarchyTree]);
+
+  const filteredTree = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     const qAlpha = q.replace(/[^a-z0-9]/g, '');
-    return statementLineItems.filter((item) => {
-      const uacsLower = (item.uacs || '').toLowerCase();
+
+    const matchesNode = (nodeName: string, nodeUacs?: string) => {
+      if (!q) return true;
+      const nameMatch = nodeName.toLowerCase().includes(q);
+      const uacsLower = (nodeUacs || '').toLowerCase();
       const uacsAlpha = uacsLower.replace(/[^a-z0-9]/g, '');
-      const matchesSearch =
-        !q ||
-        item.name.toLowerCase().includes(q) ||
-        item.group.toLowerCase().includes(q) ||
-        (item.subgroup && item.subgroup.toLowerCase().includes(q)) ||
-        (uacsLower && (uacsLower.includes(q) || (qAlpha !== '' && uacsAlpha.includes(qAlpha))));
-      const matchesFilter =
-        selectedSubsectionFilter === 'all' || item.subsection === selectedSubsectionFilter;
-      const hasUacs = Boolean(item.uacs && item.uacs.trim());
-      const matchesUacsFilter =
-        uacsFilter === 'all' ||
-        (uacsFilter === 'assigned' && hasUacs) ||
-        (uacsFilter === 'unassigned' && !hasUacs);
-      return matchesSearch && matchesFilter && matchesUacsFilter;
-    });
-  }, [statementLineItems, searchQuery, selectedSubsectionFilter, uacsFilter]);
+      const uacsMatch =
+        Boolean(uacsLower) &&
+        (uacsLower.includes(q) || (qAlpha !== '' && uacsAlpha.includes(qAlpha)));
+      return nameMatch || uacsMatch;
+    };
+
+    const matchesUacsState = (nodeUacs?: string) => {
+      const hasUacs = Boolean(nodeUacs && nodeUacs.trim());
+      if (uacsFilter === 'assigned') return hasUacs;
+      if (uacsFilter === 'unassigned') return !hasUacs;
+      return true;
+    };
+
+    return hierarchyTree
+      .filter((sub) => selectedSubsectionFilter === 'all' || sub.name === selectedSubsectionFilter)
+      .map((sub) => {
+        const subSearchHit = matchesNode(sub.name, sub.uacs);
+        const subUacsHit = matchesUacsState(sub.uacs);
+
+        const nextGroups = sub.groups
+          .map((grp) => {
+            const grpSearchHit = matchesNode(grp.name, grp.uacs);
+            const grpUacsHit = matchesUacsState(grp.uacs);
+
+            const nextChildren = grp.children
+              .map((child) => {
+                if (child.type === 'item') {
+                  const it = child.item;
+                  const itemSearchHit =
+                    subSearchHit || grpSearchHit || matchesNode(it.name, it.uacs);
+                  const itemUacsHit = matchesUacsState(it.uacs);
+                  return itemSearchHit && itemUacsHit ? child : null;
+                }
+
+                const sgrpSearchHit =
+                  subSearchHit || grpSearchHit || matchesNode(child.name, child.uacs);
+                const sgrpUacsHit = matchesUacsState(child.uacs);
+
+                const nextSubItems = child.items.filter((it) => {
+                  const itemSearchHit = sgrpSearchHit || matchesNode(it.name, it.uacs);
+                  const itemUacsHit = matchesUacsState(it.uacs);
+                  return itemSearchHit && itemUacsHit;
+                });
+
+                if (nextSubItems.length > 0 || (sgrpSearchHit && sgrpUacsHit && child.items.length === 0) || (sgrpSearchHit && sgrpUacsHit && uacsFilter !== 'all')) {
+                  return { ...child, items: nextSubItems };
+                }
+                return null;
+              })
+              .filter((c): c is NonNullable<typeof c> => c !== null);
+
+            if (
+              nextChildren.length > 0 ||
+              ((subSearchHit || grpSearchHit) && grpUacsHit && uacsFilter !== 'all')
+            ) {
+              return { ...grp, children: nextChildren };
+            }
+            return null;
+          })
+          .filter((g): g is NonNullable<typeof g> => g !== null);
+
+        if (nextGroups.length > 0 || (subSearchHit && subUacsHit && uacsFilter !== 'all')) {
+          return { ...sub, groups: nextGroups };
+        }
+        return null;
+      })
+      .filter((s): s is NonNullable<typeof s> => s !== null);
+  }, [hierarchyTree, searchQuery, selectedSubsectionFilter, uacsFilter]);
 
   useEffect(() => {
     setSelectedSubsectionFilter('all');
+    setExpandedSubsections({});
+    setInlineUacsKey(null);
+    setInlineUacsValue('');
     const defaultSub: SubsectionType =
       selectedStatement === 'cash_flows'
         ? 'Cash Flows from Operating Activities'
@@ -402,7 +612,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
     setEditIsContra(Boolean(item.isContra));
   };
 
-  const handleSaveInlineUacs = (item: LineItemDefinition) => {
+  const handleSaveInlineUacsForItem = (item: LineItemDefinition) => {
     const trimmedUacs = inlineUacsValue.trim() || undefined;
     onUpdateLineItem(item.id, {
       name: item.name,
@@ -416,8 +626,47 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       parentItemId: item.parentItemId,
       isCustom: item.isCustom,
     });
-    setInlineUacsItemId(null);
+    setInlineUacsKey(null);
     setInlineUacsValue('');
+  };
+
+  const handleSaveInlineUacsForHierarchy = (target: HierarchyModalTarget) => {
+    const trimmedUacs = inlineUacsValue.trim() || undefined;
+    onUpdateHierarchyNode?.({
+      level: target.level,
+      statementType: target.statementType,
+      oldSubsection: target.oldSubsection,
+      oldGroup: target.oldGroup,
+      oldSubgroup: target.oldSubgroup,
+      newName: target.name,
+      uacs: trimmedUacs,
+    });
+    setInlineUacsKey(null);
+    setInlineUacsValue('');
+  };
+
+  const openHierarchyEditModal = (target: HierarchyModalTarget) => {
+    setEditingHierarchyNode(target);
+    setEditNodeName(target.name);
+    setEditNodeUacs(target.uacs || '');
+  };
+
+  const handleSaveHierarchyModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingHierarchyNode) return;
+    const trimmedName = editNodeName.trim();
+    if (!trimmedName) return;
+
+    onUpdateHierarchyNode?.({
+      level: editingHierarchyNode.level,
+      statementType: editingHierarchyNode.statementType,
+      oldSubsection: editingHierarchyNode.oldSubsection,
+      oldGroup: editingHierarchyNode.oldGroup,
+      oldSubgroup: editingHierarchyNode.oldSubgroup,
+      newName: trimmedName,
+      uacs: editNodeUacs.trim() || undefined,
+    });
+    setEditingHierarchyNode(null);
   };
 
   const handleSaveEdit = (e: React.FormEvent) => {
@@ -709,7 +958,13 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
           <SlidersHorizontal className="w-4 h-4 text-th-muted shrink-0 hidden sm:block" />
           <select
             value={selectedSubsectionFilter}
-            onChange={(e) => setSelectedSubsectionFilter(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSelectedSubsectionFilter(val);
+              if (val !== 'all') {
+                setExpandedSubsections((prev) => ({ ...prev, [val]: true }));
+              }
+            }}
             className="min-w-0 max-w-full flex-1 sm:flex-none px-3.5 py-2.5 text-sm font-semibold bg-th-input border border-th-border-strong text-th-text rounded-lg focus:outline-hidden focus:ring-2 focus:ring-th-accent"
           >
             <option value="all">All Classifications ({statementLineItems.length})</option>
@@ -726,149 +981,657 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
             aria-label="Filter by UACS assignment"
             className="min-w-0 max-w-full flex-1 sm:flex-none px-3.5 py-2.5 text-sm font-semibold bg-th-input border border-th-border-strong text-th-text rounded-lg focus:outline-hidden focus:ring-2 focus:ring-th-accent"
           >
-            <option value="all">All UACS ({uacsAssignedCount}/{statementLineItems.length})</option>
+            <option value="all">All UACS ({uacsAssignedCount}/{totalHierarchyAccounts})</option>
             <option value="assigned">With UACS ({uacsAssignedCount})</option>
             <option value="unassigned">
-              No UACS Yet ({statementLineItems.length - uacsAssignedCount})
+              No UACS Yet ({totalHierarchyAccounts - uacsAssignedCount})
             </option>
           </select>
         </div>
       </div>
 
-      {/* Items List Table */}
+      {/* Indented COA Hierarchy Catalog */}
       <div className="civic-card overflow-hidden">
         <div className="px-4 sm:px-6 py-3.5 border-b border-th-border bg-th-table-head flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-th-table-head-fg uppercase tracking-wider">
-          <span>Account Title / Line Item &amp; UACS</span>
-          <span>Classification &amp; Actions</span>
+          <span>Account Hierarchy (Classification → Group → Sub-Group → Line Item) &amp; UACS</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                const allCollapsed =
+                  filteredTree.length > 0 &&
+                  filteredTree.every((sub) => !expandedSubsections[sub.name]);
+                if (allCollapsed) {
+                  const next: Record<string, boolean> = {};
+                  filteredTree.forEach((sub) => {
+                    next[sub.name] = true;
+                  });
+                  setExpandedSubsections(next);
+                } else {
+                  setExpandedSubsections({});
+                }
+              }}
+              className="text-[11px] font-semibold normal-case tracking-normal underline decoration-dotted underline-offset-2 opacity-85 hover:opacity-100 cursor-pointer"
+            >
+              {filteredTree.length > 0 &&
+              filteredTree.every((sub) => !expandedSubsections[sub.name])
+                ? 'Expand All'
+                : 'Collapse All'}
+            </button>
+            <span>Actions</span>
+          </div>
         </div>
 
-        <div className="divide-y divide-th-border max-h-[600px] overflow-y-auto">
-          {filteredItems.length === 0 ? (
+        <div className="divide-y divide-th-border max-h-[720px] overflow-y-auto">
+          {filteredTree.length === 0 ? (
             <div className="p-8 text-center text-sm text-th-muted">
-              No line items match your search.
+              No accounts match your search.
             </div>
           ) : (
-            filteredItems.map((item) => {
-              const isEditingInlineUacs = inlineUacsItemId === item.id;
+            filteredTree.map((sub) => {
+              const isSubCollapsed =
+                !expandedSubsections[sub.name] && !searchQuery.trim();
+              const isEditingSubUacs = inlineUacsKey === sub.metaKey;
+              const subTarget: HierarchyModalTarget = {
+                level: 'subsection',
+                statementType: selectedStatement,
+                oldSubsection: sub.name,
+                name: sub.name,
+                uacs: sub.uacs,
+              };
+
               return (
-                <div
-                  key={item.id}
-                  className="group px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-th-subtle transition-colors text-sm"
-                >
-                  <div className="pr-4 min-w-0 flex-1">
-                    <div className="font-medium text-th-text flex items-center gap-2 flex-wrap">
-                      <span className="text-base font-semibold">{item.name}</span>
-                      {item.uacs && !isEditingInlineUacs && (
+                <React.Fragment key={sub.metaKey}>
+                  {/* Level 0: Grandfather (Classification / Subsection) */}
+                  <div className="group px-4 sm:px-6 py-3 bg-th-subtle/75 border-l-4 border-l-th-primary flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-th-subtle transition-colors">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
-                          onClick={() => {
-                            setInlineUacsItemId(item.id);
-                            setInlineUacsValue(item.uacs || '');
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-mono font-bold text-th-accent-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong px-2 py-0.5 rounded-md cursor-pointer transition-colors"
-                          title="Click to edit UACS code"
+                          onClick={() =>
+                            setExpandedSubsections((prev) => ({
+                              ...prev,
+                              [sub.name]: !prev[sub.name],
+                            }))
+                          }
+                          className="inline-flex items-center gap-2 text-left rounded hover:bg-th-surface/80 px-1 py-0.5 -ml-1 text-th-text cursor-pointer"
+                          title={isSubCollapsed ? 'Expand classification' : 'Collapse classification'}
                         >
-                          <span>UACS {item.uacs}</span>
+                          {isSubCollapsed ? (
+                            <ChevronRight className="w-4 h-4 shrink-0" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 shrink-0" />
+                          )}
+                          <span className="text-sm sm:text-base font-bold text-th-text">
+                            {sub.name}
+                          </span>
                         </button>
-                      )}
-                      {item.isContra && (
-                        <span className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded font-semibold">
-                          Contra Account
+                        <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-th-primary/15 text-th-text border border-th-border">
+                          Classification
                         </span>
-                      )}
-                      {item.isCustom && (
-                        <span className="text-xs text-th-text bg-th-subtle border border-th-border-strong px-2 py-0.5 rounded font-semibold">
-                          Custom
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-th-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span>
-                        {item.group} {item.subgroup ? `· ${item.subgroup}` : ''}
-                      </span>
-                      {!item.uacs && !isEditingInlineUacs && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setInlineUacsItemId(item.id);
-                            setInlineUacsValue('');
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-th-muted hover:text-th-accent-text underline decoration-dotted underline-offset-2 cursor-pointer opacity-85 sm:opacity-60 sm:group-hover:opacity-100 transition-opacity"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Add UACS</span>
-                        </button>
-                      )}
-                    </div>
-
-                    {isEditingInlineUacs && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <input
-                          type="text"
-                          value={inlineUacsValue}
-                          onChange={(e) => setInlineUacsValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleSaveInlineUacs(item);
-                            } else if (e.key === 'Escape') {
-                              setInlineUacsItemId(null);
+                        {sub.uacs && !isEditingSubUacs && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlineUacsKey(sub.metaKey);
+                              setInlineUacsValue(sub.uacs || '');
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-mono font-bold text-th-accent-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                            title="Click to edit UACS code"
+                          >
+                            <span>UACS {sub.uacs}</span>
+                          </button>
+                        )}
+                        {!sub.uacs && !isEditingSubUacs && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlineUacsKey(sub.metaKey);
                               setInlineUacsValue('');
-                            }
-                          }}
-                          placeholder="Enter UACS (e.g. 10101010)"
-                          autoFocus
-                          className="w-full sm:w-56 min-w-0 px-2.5 py-1.5 text-xs sm:text-sm font-mono font-semibold bg-th-input border-2 border-th-accent text-th-text rounded-lg focus:outline-hidden"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleSaveInlineUacs(item)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Save UACS</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setInlineUacsItemId(null);
-                            setInlineUacsValue('');
-                          }}
-                          className="px-2.5 py-1.5 text-xs font-semibold bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle rounded-lg cursor-pointer"
-                        >
-                          Cancel
-                        </button>
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-th-muted hover:text-th-accent-text underline decoration-dotted underline-offset-2 cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Add UACS</span>
+                          </button>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(item)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-primary hover:text-th-primary-fg border-2 border-th-border-strong rounded-xl shadow-2xs transition-all cursor-pointer opacity-80 sm:opacity-35 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-                      title={`Modify line item: ${item.name}`}
-                    >
-                      <Pencil className="w-4 h-4" />
-                      <span>Modify</span>
-                    </button>
+                      {isEditingSubUacs && (
+                        <div className="mt-2 pl-6 flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={inlineUacsValue}
+                            onChange={(e) => setInlineUacsValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSaveInlineUacsForHierarchy(subTarget);
+                              } else if (e.key === 'Escape') {
+                                setInlineUacsKey(null);
+                                setInlineUacsValue('');
+                              }
+                            }}
+                            placeholder="Enter UACS (e.g. 10100000)"
+                            autoFocus
+                            className="w-full sm:w-56 min-w-0 px-2.5 py-1.5 text-xs sm:text-sm font-mono font-semibold bg-th-input border-2 border-th-accent text-th-text rounded-lg focus:outline-hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveInlineUacsForHierarchy(subTarget)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Save UACS</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlineUacsKey(null);
+                              setInlineUacsValue('');
+                            }}
+                            className="px-2.5 py-1.5 text-xs font-semibold bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle rounded-lg cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
-                    <span className="text-sm font-medium text-th-muted hidden sm:inline">
-                      {item.subsection}
-                    </span>
-                    {!((selectedStatement === 'net_assets' || selectedStatement === 'budget_comparison') && !item.isCustom) && (
+                    <div className="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
                       <button
                         type="button"
-                        onClick={() => setItemToDelete(item)}
-                        className="min-w-[40px] min-h-[40px] flex items-center justify-center text-th-muted hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-colors cursor-pointer"
-                        title={`Delete line item: ${item.name}`}
-                        aria-label={`Delete line item: ${item.name}`}
+                        onClick={() => openHierarchyEditModal(subTarget)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-bold text-th-text bg-th-surface hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg shadow-2xs transition-colors cursor-pointer"
+                        title={`Modify classification: ${sub.name}`}
                       >
-                        <Trash2 className="w-5 h-5" />
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Modify</span>
                       </button>
-                    )}
+                    </div>
                   </div>
-                </div>
+
+                  {/* Groups & Descendants */}
+                  {!isSubCollapsed &&
+                    sub.groups.map((grp) => {
+                      const isEditingGrpUacs = inlineUacsKey === grp.metaKey;
+                      const grpTarget: HierarchyModalTarget = {
+                        level: 'group',
+                        statementType: selectedStatement,
+                        oldSubsection: sub.name,
+                        oldGroup: grp.name,
+                        name: grp.name,
+                        uacs: grp.uacs,
+                      };
+
+                      return (
+                        <React.Fragment key={grp.metaKey}>
+                          {/* Level 1: Father (Account Group) */}
+                          <div className="group pl-8 sm:pl-12 pr-4 sm:pr-6 py-2.5 bg-th-subtle/30 border-l-4 border-l-th-border-strong flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-th-subtle/55 transition-colors">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <CornerDownRight className="w-3.5 h-3.5 text-th-muted shrink-0" />
+                                <span className="text-sm font-bold text-th-text">
+                                  {grp.name}
+                                </span>
+                                <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-th-surface text-th-muted border border-th-border">
+                                  Account Group
+                                </span>
+                                {grp.uacs && !isEditingGrpUacs && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setInlineUacsKey(grp.metaKey);
+                                      setInlineUacsValue(grp.uacs || '');
+                                    }}
+                                    className="inline-flex items-center gap-1 text-xs font-mono font-bold text-th-accent-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                                    title="Click to edit UACS code"
+                                  >
+                                    <span>UACS {grp.uacs}</span>
+                                  </button>
+                                )}
+                                {!grp.uacs && !isEditingGrpUacs && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setInlineUacsKey(grp.metaKey);
+                                      setInlineUacsValue('');
+                                    }}
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-th-muted hover:text-th-accent-text underline decoration-dotted underline-offset-2 cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                    <span>Add UACS</span>
+                                  </button>
+                                )}
+                              </div>
+
+                              {isEditingGrpUacs && (
+                                <div className="mt-2 pl-5 flex flex-wrap items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={inlineUacsValue}
+                                    onChange={(e) => setInlineUacsValue(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleSaveInlineUacsForHierarchy(grpTarget);
+                                      } else if (e.key === 'Escape') {
+                                        setInlineUacsKey(null);
+                                        setInlineUacsValue('');
+                                      }
+                                    }}
+                                    placeholder="Enter UACS (e.g. 10101000)"
+                                    autoFocus
+                                    className="w-full sm:w-56 min-w-0 px-2.5 py-1.5 text-xs sm:text-sm font-mono font-semibold bg-th-input border-2 border-th-accent text-th-text rounded-lg focus:outline-hidden"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveInlineUacsForHierarchy(grpTarget)}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Save UACS</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setInlineUacsKey(null);
+                                      setInlineUacsValue('');
+                                    }}
+                                    className="px-2.5 py-1.5 text-xs font-semibold bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle rounded-lg cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0 pl-5 sm:pl-0">
+                              <button
+                                type="button"
+                                onClick={() => openHierarchyEditModal(grpTarget)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-bold text-th-text bg-th-surface hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg shadow-2xs transition-colors cursor-pointer"
+                                title={`Modify account group: ${grp.name}`}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Modify</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Sub-Groups & Direct Leaf Line Items */}
+                          {grp.children.map((child) => {
+                            if (child.type === 'subgroup') {
+                              const isEditingSgrpUacs = inlineUacsKey === child.metaKey;
+                              const sgrpTarget: HierarchyModalTarget = {
+                                level: 'subgroup',
+                                statementType: selectedStatement,
+                                oldSubsection: sub.name,
+                                oldGroup: grp.name,
+                                oldSubgroup: child.name,
+                                name: child.name,
+                                uacs: child.uacs,
+                              };
+
+                              return (
+                                <React.Fragment key={child.metaKey}>
+                                  {/* Level 2: Sub-Group */}
+                                  <div className="group pl-12 sm:pl-20 pr-4 sm:pr-6 py-2.5 bg-th-surface flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-th-subtle/40 transition-colors">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <CornerDownRight className="w-3.5 h-3.5 text-th-muted/80 shrink-0" />
+                                        <span className="text-sm font-semibold text-th-text">
+                                          {child.name}
+                                        </span>
+                                        <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-th-subtle text-th-muted border border-th-border">
+                                          Sub-Group
+                                        </span>
+                                        {child.uacs && !isEditingSgrpUacs && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setInlineUacsKey(child.metaKey);
+                                              setInlineUacsValue(child.uacs || '');
+                                            }}
+                                            className="inline-flex items-center gap-1 text-xs font-mono font-bold text-th-accent-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                                            title="Click to edit UACS code"
+                                          >
+                                            <span>UACS {child.uacs}</span>
+                                          </button>
+                                        )}
+                                        {!child.uacs && !isEditingSgrpUacs && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setInlineUacsKey(child.metaKey);
+                                              setInlineUacsValue('');
+                                            }}
+                                            className="inline-flex items-center gap-1 text-xs font-semibold text-th-muted hover:text-th-accent-text underline decoration-dotted underline-offset-2 cursor-pointer"
+                                          >
+                                            <Plus className="w-3 h-3" />
+                                            <span>Add UACS</span>
+                                          </button>
+                                        )}
+                                      </div>
+
+                                      {isEditingSgrpUacs && (
+                                        <div className="mt-2 pl-5 flex flex-wrap items-center gap-2">
+                                          <input
+                                            type="text"
+                                            value={inlineUacsValue}
+                                            onChange={(e) => setInlineUacsValue(e.target.value)}
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                handleSaveInlineUacsForHierarchy(sgrpTarget);
+                                              } else if (e.key === 'Escape') {
+                                                setInlineUacsKey(null);
+                                                setInlineUacsValue('');
+                                              }
+                                            }}
+                                            placeholder="Enter UACS (e.g. 10101010)"
+                                            autoFocus
+                                            className="w-full sm:w-56 min-w-0 px-2.5 py-1.5 text-xs sm:text-sm font-mono font-semibold bg-th-input border-2 border-th-accent text-th-text rounded-lg focus:outline-hidden"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleSaveInlineUacsForHierarchy(sgrpTarget)
+                                            }
+                                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
+                                          >
+                                            <Check className="w-3.5 h-3.5" />
+                                            <span>Save UACS</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setInlineUacsKey(null);
+                                              setInlineUacsValue('');
+                                            }}
+                                            className="px-2.5 py-1.5 text-xs font-semibold bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle rounded-lg cursor-pointer"
+                                          >
+                                            Cancel
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center gap-2 shrink-0 pl-5 sm:pl-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => openHierarchyEditModal(sgrpTarget)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-bold text-th-text bg-th-surface hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg shadow-2xs transition-colors cursor-pointer"
+                                        title={`Modify sub-group: ${child.name}`}
+                                      >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                        <span>Modify</span>
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Level 3: Child Line Items under Sub-Group */}
+                                  {child.items.map((item) => {
+                                    const itemKey = `item::${item.id}`;
+                                    const isEditingInlineUacs = inlineUacsKey === itemKey;
+                                    return (
+                                      <div
+                                        key={item.id}
+                                        className="group pl-16 sm:pl-28 pr-4 sm:pr-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-th-subtle transition-colors text-sm"
+                                      >
+                                        <div className="min-w-0 flex-1">
+                                          <div className="font-medium text-th-text flex items-center gap-2 flex-wrap">
+                                            <span
+                                              className="w-1.5 h-1.5 rounded-full bg-th-muted/70 shrink-0"
+                                              aria-hidden="true"
+                                            />
+                                            <span className="text-sm sm:text-base font-medium">
+                                              {item.name}
+                                            </span>
+                                            {item.uacs && !isEditingInlineUacs && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setInlineUacsKey(itemKey);
+                                                  setInlineUacsValue(item.uacs || '');
+                                                }}
+                                                className="inline-flex items-center gap-1 text-xs font-mono font-bold text-th-accent-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                                                title="Click to edit UACS code"
+                                              >
+                                                <span>UACS {item.uacs}</span>
+                                              </button>
+                                            )}
+                                            {!item.uacs && !isEditingInlineUacs && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setInlineUacsKey(itemKey);
+                                                  setInlineUacsValue('');
+                                                }}
+                                                className="inline-flex items-center gap-1 text-xs font-semibold text-th-muted hover:text-th-accent-text underline decoration-dotted underline-offset-2 cursor-pointer"
+                                              >
+                                                <Plus className="w-3 h-3" />
+                                                <span>Add UACS</span>
+                                              </button>
+                                            )}
+                                            {item.isContra && (
+                                              <span className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded font-semibold">
+                                                Contra Account
+                                              </span>
+                                            )}
+                                            {item.isCustom && (
+                                              <span className="text-xs text-th-text bg-th-subtle border border-th-border-strong px-2 py-0.5 rounded font-semibold">
+                                                Custom
+                                              </span>
+                                            )}
+                                          </div>
+
+                                          {isEditingInlineUacs && (
+                                            <div className="mt-2 pl-3.5 flex flex-wrap items-center gap-2">
+                                              <input
+                                                type="text"
+                                                value={inlineUacsValue}
+                                                onChange={(e) => setInlineUacsValue(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    handleSaveInlineUacsForItem(item);
+                                                  } else if (e.key === 'Escape') {
+                                                    setInlineUacsKey(null);
+                                                    setInlineUacsValue('');
+                                                  }
+                                                }}
+                                                placeholder="Enter UACS (e.g. 10101010)"
+                                                autoFocus
+                                                className="w-full sm:w-56 min-w-0 px-2.5 py-1.5 text-xs sm:text-sm font-mono font-semibold bg-th-input border-2 border-th-accent text-th-text rounded-lg focus:outline-hidden"
+                                              />
+                                              <button
+                                                type="button"
+                                                onClick={() => handleSaveInlineUacsForItem(item)}
+                                                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
+                                              >
+                                                <Check className="w-3.5 h-3.5" />
+                                                <span>Save UACS</span>
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setInlineUacsKey(null);
+                                                  setInlineUacsValue('');
+                                                }}
+                                                className="px-2.5 py-1.5 text-xs font-semibold bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle rounded-lg cursor-pointer"
+                                              >
+                                                Cancel
+                                              </button>
+                                            </div>
+                                          )}
+                                        </div>
+
+                                        <div className="flex items-center gap-2 shrink-0 pl-3.5 sm:pl-0">
+                                          <button
+                                            type="button"
+                                            onClick={() => openEditModal(item)}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-bold text-th-text bg-th-surface hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg shadow-2xs transition-colors cursor-pointer"
+                                            title={`Modify line item: ${item.name}`}
+                                          >
+                                            <Pencil className="w-3.5 h-3.5" />
+                                            <span>Modify</span>
+                                          </button>
+
+                                          {!(
+                                            (selectedStatement === 'net_assets' ||
+                                              selectedStatement === 'budget_comparison') &&
+                                            !item.isCustom
+                                          ) && (
+                                            <button
+                                              type="button"
+                                              onClick={() => setItemToDelete(item)}
+                                              className="min-w-[34px] min-h-[34px] flex items-center justify-center text-th-muted hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                                              title={`Delete line item: ${item.name}`}
+                                              aria-label={`Delete line item: ${item.name}`}
+                                            >
+                                              <Trash2 className="w-4 h-4" />
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </React.Fragment>
+                              );
+                            }
+
+                            // Level 2/3: Child Line Item directly under Father (no Sub-Group)
+                            const item = child.item;
+                            const itemKey = `item::${item.id}`;
+                            const isEditingInlineUacs = inlineUacsKey === itemKey;
+                            return (
+                              <div
+                                key={item.id}
+                                className="group pl-12 sm:pl-20 pr-4 sm:pr-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-th-subtle transition-colors text-sm"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-medium text-th-text flex items-center gap-2 flex-wrap">
+                                    <span
+                                      className="w-1.5 h-1.5 rounded-full bg-th-muted/70 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span className="text-sm sm:text-base font-medium">
+                                      {item.name}
+                                    </span>
+                                    {item.uacs && !isEditingInlineUacs && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setInlineUacsKey(itemKey);
+                                          setInlineUacsValue(item.uacs || '');
+                                        }}
+                                        className="inline-flex items-center gap-1 text-xs font-mono font-bold text-th-accent-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                                        title="Click to edit UACS code"
+                                      >
+                                        <span>UACS {item.uacs}</span>
+                                      </button>
+                                    )}
+                                    {!item.uacs && !isEditingInlineUacs && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setInlineUacsKey(itemKey);
+                                          setInlineUacsValue('');
+                                        }}
+                                        className="inline-flex items-center gap-1 text-xs font-semibold text-th-muted hover:text-th-accent-text underline decoration-dotted underline-offset-2 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                        <span>Add UACS</span>
+                                      </button>
+                                    )}
+                                    {item.isContra && (
+                                      <span className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded font-semibold">
+                                        Contra Account
+                                      </span>
+                                    )}
+                                    {item.isCustom && (
+                                      <span className="text-xs text-th-text bg-th-subtle border border-th-border-strong px-2 py-0.5 rounded font-semibold">
+                                        Custom
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {isEditingInlineUacs && (
+                                    <div className="mt-2 pl-3.5 flex flex-wrap items-center gap-2">
+                                      <input
+                                        type="text"
+                                        value={inlineUacsValue}
+                                        onChange={(e) => setInlineUacsValue(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleSaveInlineUacsForItem(item);
+                                          } else if (e.key === 'Escape') {
+                                            setInlineUacsKey(null);
+                                            setInlineUacsValue('');
+                                          }
+                                        }}
+                                        placeholder="Enter UACS (e.g. 10101010)"
+                                        autoFocus
+                                        className="w-full sm:w-56 min-w-0 px-2.5 py-1.5 text-xs sm:text-sm font-mono font-semibold bg-th-input border-2 border-th-accent text-th-text rounded-lg focus:outline-hidden"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSaveInlineUacsForItem(item)}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Save UACS</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setInlineUacsKey(null);
+                                          setInlineUacsValue('');
+                                        }}
+                                        className="px-2.5 py-1.5 text-xs font-semibold bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle rounded-lg cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0 pl-3.5 sm:pl-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(item)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-bold text-th-text bg-th-surface hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg shadow-2xs transition-colors cursor-pointer"
+                                    title={`Modify line item: ${item.name}`}
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    <span>Modify</span>
+                                  </button>
+
+                                  {!(
+                                    (selectedStatement === 'net_assets' ||
+                                      selectedStatement === 'budget_comparison') &&
+                                    !item.isCustom
+                                  ) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setItemToDelete(item)}
+                                      className="min-w-[34px] min-h-[34px] flex items-center justify-center text-th-muted hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                                      title={`Delete line item: ${item.name}`}
+                                      aria-label={`Delete line item: ${item.name}`}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </React.Fragment>
+                      );
+                    })}
+                </React.Fragment>
               );
             })
           )}
@@ -1160,6 +1923,88 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
                 <button
                   type="submit"
                   disabled={!editName.trim()}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
+                >
+                  <Check className="w-4 h-4" />
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Modify Grandfather / Father / Sub-Group Modal */}
+      {editingHierarchyNode && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+          <div className="w-full max-w-lg bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 bg-th-subtle border-b border-th-border flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-th-primary text-th-primary-fg border border-th-border-strong">
+                  <Pencil className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-th-text">
+                    Modify{' '}
+                    {editingHierarchyNode.level === 'subsection'
+                      ? 'Classification'
+                      : editingHierarchyNode.level === 'group'
+                      ? 'Account Group'
+                      : 'Sub-Group'}
+                  </h3>
+                  <p className="text-xs text-th-muted mt-0.5">
+                    Update the account title or assign a UACS code. Renaming updates all nested accounts under it.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingHierarchyNode(null)}
+                className="p-1.5 rounded-lg text-th-muted hover:text-th-text hover:bg-th-surface border border-transparent hover:border-th-border-strong cursor-pointer"
+                aria-label="Close modify dialog"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveHierarchyModal} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-bold text-th-text mb-1.5">
+                  Account Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editNodeName}
+                  onChange={(e) => setEditNodeName(e.target.value)}
+                  placeholder="Enter account title"
+                  className="w-full px-3.5 py-2.5 text-sm font-semibold bg-th-input border border-th-border-strong rounded-lg text-th-text focus:outline-hidden focus:ring-2 focus:ring-th-accent focus:border-th-accent"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-th-text mb-1.5">
+                  UACS Code (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editNodeUacs}
+                  onChange={(e) => setEditNodeUacs(e.target.value)}
+                  placeholder="e.g. 10101000"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono font-semibold bg-th-input border border-th-border-strong rounded-lg text-th-text focus:outline-hidden focus:ring-2 focus:ring-th-accent focus:border-th-accent"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-th-border">
+                <button
+                  type="button"
+                  onClick={() => setEditingHierarchyNode(null)}
+                  className="px-4 py-2 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong rounded-xl cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!editNodeName.trim()}
                   className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
                 >
                   <Check className="w-4 h-4" />

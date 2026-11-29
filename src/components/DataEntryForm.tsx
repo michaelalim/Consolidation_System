@@ -101,6 +101,7 @@ interface DataEntryFormProps {
   divisions: Division[];
   lineItems: LineItemDefinition[];
   selectedDivisionId: string;
+  onSelectDivision?: (divisionId: string) => void;
   selectedYear: string;
   dataStore: FinancialDataStore;
   aggregationStore?: AggregationMetadataStore;
@@ -136,6 +137,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   divisions,
   lineItems,
   selectedDivisionId,
+  onSelectDivision,
   selectedYear,
   dataStore,
   aggregationStore,
@@ -452,6 +454,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
 
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const skipNextSaveMsgClearRef = useRef(false);
 
   // Confirmation for discarding staged entries
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
@@ -461,7 +464,11 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
   useEffect(() => {
     setActiveDropdownRowId(null);
-    setSaveSuccessMsg(null);
+    if (skipNextSaveMsgClearRef.current) {
+      skipNextSaveMsgClearRef.current = false;
+    } else {
+      setSaveSuccessMsg(null);
+    }
     setIsDiscardConfirmOpen(false);
   }, [batchKey]);
 
@@ -907,14 +914,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   }, [encodableStatementLineItems, topSelectedItemId]);
 
   // [live_edit] Side-by-side / floating Live FS preview state & virtual store overlay (closed by default)
-  const [isLiveEditOpen, setIsLiveEditOpen] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('deped_ro6_live_edit_enabled_v2');
-      return saved === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [isLiveEditOpen, setIsLiveEditOpen] = useState<boolean>(false);
 
   const [liveEditWindowMode, setLiveEditWindowMode] = useState<LiveEditWindowMode>(() => {
     try {
@@ -924,14 +924,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
       return 'docked';
     }
   });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('deped_ro6_live_edit_enabled_v2', String(isLiveEditOpen));
-    } catch {
-      // ignore storage errors
-    }
-  }, [isLiveEditOpen]);
 
   useEffect(() => {
     try {
@@ -2609,6 +2601,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         statementType={selectedStatement}
         workbook={positionImportModal.workbook}
         fileName={positionImportModal.fileName}
+        divisions={divisions}
         divisionId={selectedDivisionId}
         divisionName={currentDivision?.name || 'Selected Division'}
         selectedYear={selectedYear}
@@ -2618,10 +2611,15 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         onClose={() =>
           setPositionImportModal({ isOpen: false, workbook: null, fileName: '' })
         }
-        onStageToBatch={(targetYear, entries, targetStatement) => {
+        onStageToBatch={(targetYear, entries, targetStatement, targetDivisionId) => {
+          const effectiveDivisionId = targetDivisionId || selectedDivisionId;
+          const effectiveDivName =
+            divisions.find((d) => d.id === effectiveDivisionId)?.name ||
+            currentDivision?.name ||
+            effectiveDivisionId;
           const effectiveStmt: FinancialStatementType =
             (targetStatement as FinancialStatementType | undefined) || selectedStatement;
-          const targetBatchKey = `${selectedYear}::${selectedDivisionId}::${effectiveStmt}`;
+          const targetBatchKey = `${selectedYear}::${effectiveDivisionId}::${effectiveStmt}`;
           const importedEntries: StagedEntry[] = entries.map((entry, idx) => ({
             id: `import-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
             lineItemId: entry.lineItemId,
@@ -2641,6 +2639,9 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               [targetBatchKey]: nextRows,
             };
           });
+          if (effectiveDivisionId !== selectedDivisionId) {
+            onSelectDivision?.(effectiveDivisionId);
+          }
           if (effectiveStmt !== selectedStatement) {
             setSelectedStatement(effectiveStmt);
           }
@@ -2652,26 +2653,31 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               ? ` (Note: extracted from FY ${targetYear} column — active workspace is FY ${selectedYear})`
               : '';
           setUploadFeedback({
-            message: `Loaded ${importedEntries.length} row${importedEntries.length === 1 ? '' : 's'} into ${stmtLabel} Batch Table (${matchedCount} matched, ${unmatchedCount} need review)${yearNote}.`,
+            message: `Loaded ${importedEntries.length} row${importedEntries.length === 1 ? '' : 's'} into ${stmtLabel} for ${effectiveDivName} (${matchedCount} matched, ${unmatchedCount} need review)${yearNote}.`,
             isError: false,
           });
           setTimeout(() => setUploadFeedback(null), 8000);
         }}
-        onSaveYearsDirectly={(savesByYear, unmatchedToStage, targetStatement) => {
+        onSaveYearsDirectly={(savesByYear, unmatchedToStage, targetStatement, targetDivisionId) => {
+          const effectiveDivisionId = targetDivisionId || selectedDivisionId;
+          const effectiveDivName =
+            divisions.find((d) => d.id === effectiveDivisionId)?.name ||
+            currentDivision?.name ||
+            effectiveDivisionId;
           const effectiveStmt: FinancialStatementType =
             (targetStatement as FinancialStatementType | undefined) || selectedStatement;
           let totalSaved = 0;
           const yearSummaries: string[] = [];
           savesByYear.forEach(({ year, entries, aggregationRecords }) => {
             if (entries.length > 0) {
-              onSaveBatchAmounts(year, selectedDivisionId, entries, aggregationRecords);
+              onSaveBatchAmounts(year, effectiveDivisionId, entries, aggregationRecords);
               totalSaved += entries.length;
               yearSummaries.push(`FY ${year} (${entries.length})`);
             }
           });
 
           if (unmatchedToStage && unmatchedToStage.length > 0 && effectiveStmt !== 'budget_comparison') {
-            const targetBatchKey = `${selectedYear}::${selectedDivisionId}::${effectiveStmt}`;
+            const targetBatchKey = `${selectedYear}::${effectiveDivisionId}::${effectiveStmt}`;
             const stagedUnmatched: StagedEntry[] = unmatchedToStage.map((entry, idx) => ({
               id: `import-unmatched-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
               lineItemId: '',
@@ -2690,18 +2696,28 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             });
           }
 
+          if (effectiveDivisionId !== selectedDivisionId) {
+            skipNextSaveMsgClearRef.current = true;
+            onSelectDivision?.(effectiveDivisionId);
+          }
+
           if (totalSaved > 0) {
             const extraUnmatched =
               unmatchedToStage && unmatchedToStage.length > 0
                 ? ` ${unmatchedToStage.length} unmatched item(s) loaded into Batch Table for manual selection.`
                 : '';
             setSaveSuccessMsg(
-              `Imported & saved ${STATEMENT_DISPLAY_NAMES[effectiveStmt]} for ${currentDivision?.name}: ${yearSummaries.join(', ')}.${extraUnmatched}`
+              `Imported & saved ${STATEMENT_DISPLAY_NAMES[effectiveStmt]} for ${effectiveDivName}: ${yearSummaries.join(', ')}.${extraUnmatched}`
             );
             setTimeout(() => setSaveSuccessMsg(null), 6000);
           }
         }}
-        onSaveMultiStatementWorkbook={(items: MultiStatementSaveItem[], unmatchedByStatement) => {
+        onSaveMultiStatementWorkbook={(items: MultiStatementSaveItem[], unmatchedByStatement, targetDivisionId) => {
+          const effectiveDivisionId = targetDivisionId || selectedDivisionId;
+          const effectiveDivName =
+            divisions.find((d) => d.id === effectiveDivisionId)?.name ||
+            currentDivision?.name ||
+            effectiveDivisionId;
           let totalSaved = 0;
           const statementSummaries = new Map<string, string[]>();
           let touchedBudgetComparison = false;
@@ -2710,7 +2726,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             if (item.entries.length > 0) {
               onSaveBatchAmounts(
                 item.year,
-                selectedDivisionId,
+                effectiveDivisionId,
                 item.entries,
                 item.aggregationRecords
               );
@@ -2724,13 +2740,13 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             if (item.statementType === 'budget_comparison') {
               touchedBudgetComparison = true;
               if (item.budgetNotes && Object.keys(item.budgetNotes).length > 0) {
-                const existingNotes = loadBudgetComparisonNotes(item.year, selectedDivisionId);
-                saveBudgetComparisonNotes(item.year, selectedDivisionId, {
+                const existingNotes = loadBudgetComparisonNotes(item.year, effectiveDivisionId);
+                saveBudgetComparisonNotes(item.year, effectiveDivisionId, {
                   ...existingNotes,
                   ...item.budgetNotes,
                 });
               }
-              onBudgetDraftChange?.(`${item.year}::${selectedDivisionId}`, null);
+              onBudgetDraftChange?.(`${item.year}::${effectiveDivisionId}`, null);
             }
           });
 
@@ -2747,7 +2763,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                 const list = unmatchedByStatement[stmt];
                 if (!list || list.length === 0) return;
                 totalUnmatched += list.length;
-                const targetBatchKey = `${selectedYear}::${selectedDivisionId}::${stmt}`;
+                const targetBatchKey = `${selectedYear}::${effectiveDivisionId}::${stmt}`;
                 const currRows = nextMap[targetBatchKey] ?? [];
                 const nonBlankPrev = currRows.filter(
                   (r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim()
@@ -2767,6 +2783,11 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             });
           }
 
+          if (effectiveDivisionId !== selectedDivisionId) {
+            skipNextSaveMsgClearRef.current = true;
+            onSelectDivision?.(effectiveDivisionId);
+          }
+
           if (totalSaved > 0 || touchedBudgetComparison) {
             const parts: string[] = [];
             statementSummaries.forEach((yrList, stmtName) => {
@@ -2777,7 +2798,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
                 ? ` ${totalUnmatched} unmatched item(s) staged into their respective Batch Tables for review.`
                 : '';
             setSaveSuccessMsg(
-              `Imported & saved for ${currentDivision?.name}: ${parts.join(' · ')}.${extraUnmatched}`
+              `Imported & saved for ${effectiveDivName}: ${parts.join(' · ')}.${extraUnmatched}`
             );
             setTimeout(() => setSaveSuccessMsg(null), 8000);
           }

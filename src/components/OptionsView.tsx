@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Division, LineItemDefinition, FinancialDataStore } from '../types/fs';
+import { Division, LineItemDefinition, FinancialDataStore, HierarchyMetaStore, HierarchyNodeUpdate } from '../types/fs';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { DataBankView } from './DataBankView';
 import { DivisionManager } from './DivisionManager';
@@ -24,6 +24,8 @@ interface OptionsViewProps {
   onUpdateLineItem: (id: string, updates: Omit<LineItemDefinition, 'id' | 'order'>) => void;
   onDeleteLineItem: (id: string) => void;
   onResetLineItems: () => void;
+  hierarchyMeta?: HierarchyMetaStore;
+  onUpdateHierarchyNode?: (update: HierarchyNodeUpdate) => void;
   selectedYear: string;
   onSelectYear: (year: string) => void;
   dataStore: FinancialDataStore;
@@ -51,6 +53,8 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   onUpdateLineItem,
   onDeleteLineItem,
   onResetLineItems,
+  hierarchyMeta,
+  onUpdateHierarchyNode,
   selectedYear,
   onSelectYear,
   dataStore,
@@ -215,6 +219,8 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             onUpdateLineItem={onUpdateLineItem}
             onDeleteLineItem={onDeleteLineItem}
             onResetDefaultItems={onResetLineItems}
+            hierarchyMeta={hierarchyMeta}
+            onUpdateHierarchyNode={onUpdateHierarchyNode}
             selectedStatement={selectedStatement}
             onSelectStatement={onSelectStatement}
           />

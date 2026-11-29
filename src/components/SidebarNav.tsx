@@ -7,6 +7,7 @@ import {
   Sun,
   Moon,
   X,
+  Info,
 } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
@@ -214,6 +215,31 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               );
             })}
           </div>
+        </div>
+
+        {/* About & User Guide placed directly below Text Size */}
+        <div className="pt-2 border-t border-white/10">
+          <button
+            type="button"
+            onClick={() => {
+              onTabChange('about');
+              onCloseMobile();
+            }}
+            className={`w-full min-h-[38px] px-3 py-1.5 rounded-lg text-left flex items-center gap-2.5 transition-colors duration-150 cursor-pointer ${
+              activeTab === 'about'
+                ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                : 'text-th-primary-fg/85 hover:bg-white/10 hover:text-th-primary-fg'
+            }`}
+          >
+            <Info
+              className={`w-4 h-4 shrink-0 ${
+                activeTab === 'about' ? 'text-th-accent-fg' : 'text-th-primary-fg/75'
+              }`}
+            />
+            <span className="text-xs font-semibold leading-snug truncate">
+              About &amp; User Guide
+            </span>
+          </button>
         </div>
       </div>
     </div>

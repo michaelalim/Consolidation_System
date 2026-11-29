@@ -59,6 +59,24 @@ export interface LineItemDefinition {
   isCustom?: boolean;
 }
 
+export type HierarchyNodeLevel = 'subsection' | 'group' | 'subgroup';
+
+export interface HierarchyNodeMeta {
+  uacs?: string;
+}
+
+export type HierarchyMetaStore = Record<string, HierarchyNodeMeta>;
+
+export interface HierarchyNodeUpdate {
+  level: HierarchyNodeLevel;
+  statementType: StatementType;
+  oldSubsection: string;
+  oldGroup?: string;
+  oldSubgroup?: string;
+  newName: string;
+  uacs?: string;
+}
+
 export interface Division {
   id: string;
   name: string;
