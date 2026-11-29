@@ -1,0 +1,53 @@
+{
+  "name": "deped-ro6-fs-desktop",
+  "version": "1.0.0",
+  "description": "Standalone desktop Application (.exe / .app) packager for DepEd Region VI Financial Statement System",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix .. run build && electron .",
+    "build:win": "npm --prefix .. run build && electron-builder --win portable nsis",
+    "build:mac": "npm --prefix .. run build && electron-builder --mac dir zip",
+    "build:linux": "npm --prefix .. run build && electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ph.gov.deped.ro6.fs",
+    "productName": "DepEd Region VI Financial Statements",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json",
+      {
+        "from": "../dist",
+        "to": "dist",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../public",
+        "to": "public",
+        "filter": ["pwa-512x512.png", "deped-logo.svg"]
+      }
+    ],
+    "win": {
+      "icon": "../public/pwa-512x512.png",
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    },
+    "mac": {
+      "icon": "../public/pwa-512x512.png",
+      "category": "public.app-category.finance",
+      "target": [
+        "dir",
+        "zip"
+      ]
+    }
+  }
+}
