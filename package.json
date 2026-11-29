@@ -9,10 +9,11 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "desktop:app": "node desktop/create-shortcut.cjs",
-    "desktop:start": "npm --prefix desktop install && npm --prefix desktop start",
-    "desktop:win": "npm --prefix desktop install && npm --prefix desktop run build:win",
-    "desktop:mac": "npm --prefix desktop install && npm --prefix desktop run build:mac"
+    "desktop:ensure-root": "node -e \"if (!require('fs').existsSync('node_modules/vite')) require('child_process').execSync('npm install', { stdio: 'inherit' })\"",
+    "desktop:app": "npm run desktop:ensure-root && node desktop/create-shortcut.cjs",
+    "desktop:start": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop start",
+    "desktop:win": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop run build:win",
+    "desktop:mac": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop run build:mac"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
