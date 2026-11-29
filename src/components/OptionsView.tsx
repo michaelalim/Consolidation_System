@@ -5,13 +5,14 @@ import { DataBankView } from './DataBankView';
 import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
-import { Database, Building2, Sliders, RotateCcw, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type } from 'lucide-react';
+import { Database, Building2, Sliders, RotateCcw, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type, Download, ClipboardCopy, Terminal, FolderDown, Laptop, ExternalLink } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
 import { TipsButton } from './TipsButton';
 import { useTheme } from '../context/ThemeContext';
 import { COLOR_THEMES, TextScaleMode } from '../types/theme';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
-export type OptionsSubTab = 'databank' | 'divisions' | 'lineItems' | 'transfer' | 'theme';
+export type OptionsSubTab = 'databank' | 'divisions' | 'lineItems' | 'transfer' | 'theme' | 'download';
 
 interface OptionsViewProps {
   initialSubTab?: OptionsSubTab;
@@ -74,6 +75,8 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   }, [initialSubTab]);
 
   const [isResetBenchmarkModalOpen, setIsResetBenchmarkModalOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const { isInstallable, isInIframe, install } = usePWAInstall();
   const {
     mode,
     isDark,
@@ -87,6 +90,18 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   } = useTheme();
   const activeTheme = COLOR_THEMES.find((t) => t.id === themeId) ?? COLOR_THEMES[0];
   const activeTonalHex = isDark ? activeTheme.tonalAccent.dark : activeTheme.tonalAccent.light;
+
+  const handleCopySnippet = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => {
+        setCopiedKey((curr) => (curr === key ? null : curr));
+      }, 2000);
+    } catch {
+      // Clipboard blocked in restricted frame
+    }
+  };
 
   return (
     <div className="w-full space-y-6">
@@ -186,6 +201,19 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           >
             <Palette className="w-4 h-4" />
             <span>Display &amp; Theme</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab('download')}
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+              subTab === 'download'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary'
+                : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
+            }`}
+          >
+            <Download className="w-4 h-4" />
+            <span>Download &amp; Run App</span>
           </button>
         </div>
       </div>
@@ -575,6 +603,280 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               </div>
             </div>
 
+          </div>
+        )}
+
+        {subTab === 'download' && (
+          <div className="civic-card p-5 sm:p-7 space-y-6 transition-colors">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-th-border">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="p-2.5 bg-th-primary text-th-primary-fg rounded-xl shrink-0">
+                  <FolderDown className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-th-accent text-th-accent-fg text-[11px] font-bold uppercase tracking-wide mb-1.5">
+                    Primary Way to Download &amp; Run
+                  </div>
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-th-text">
+                    Download from GitHub &amp; Run on Your Computer
+                  </h3>
+                  <p className="text-xs sm:text-sm text-th-muted mt-1 leading-relaxed max-w-3xl">
+                    Follow these steps first if you downloaded this project from GitHub (ZIP or <code className="font-mono text-th-text">git clone</code>) and want to run it locally or package a standalone <code className="font-mono text-th-text">.exe</code> / <code className="font-mono text-th-text">.app</code> file.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Step-by-Step Primary GitHub Guide */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Step 1 */}
+              <div className="p-4 sm:p-5 rounded-xl bg-th-subtle/50 border border-th-border space-y-3">
+                <div className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                    <h4 className="text-sm sm:text-base font-bold text-th-text">
+                      Get the GitHub Folder &amp; Install Node.js
+                    </h4>
+                    <p className="text-xs sm:text-sm text-th-muted leading-relaxed">
+                      Install <strong className="text-th-text">Node.js (v22 or newer)</strong> from <strong className="text-th-text">nodejs.org</strong>. On GitHub, click <strong className="text-th-text">Code → Download ZIP</strong> and unzip the folder—or run:
+                    </p>
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-th-surface border border-th-border-strong flex items-center justify-between gap-2">
+                  <code className="text-xs font-mono text-th-text break-all">
+                    git clone https://github.com/michaelalim/Revamped-version.git
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopySnippet(
+                        'git clone https://github.com/michaelalim/Revamped-version.git',
+                        'clone'
+                      )
+                    }
+                    className="px-2.5 py-1.5 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    {copiedKey === 'clone' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardCopy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Step 2 */}
+              <div className="p-4 sm:p-5 rounded-xl bg-th-subtle/50 border border-th-border space-y-3">
+                <div className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <div className="min-w-0 space-y-1.5">
+                    <h4 className="text-sm sm:text-base font-bold text-th-text">
+                      Open a Terminal Inside the Unzipped Folder
+                    </h4>
+                    <ul className="text-xs sm:text-sm text-th-muted space-y-1 leading-relaxed">
+                      <li>
+                        <strong className="text-th-text">Windows:</strong> Open the unzipped folder, click the top folder address bar, type <code className="font-mono text-th-text bg-th-surface px-1.5 py-0.5 rounded border border-th-border">cmd</code>, and press <strong className="text-th-text">Enter</strong>.
+                      </li>
+                      <li>
+                        <strong className="text-th-text">Mac:</strong> Right-click the unzipped folder → <strong className="text-th-text">Services → New Terminal at Folder</strong> (or open Terminal and <code className="font-mono text-th-text">cd</code> into it).
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 3 */}
+              <div className="p-4 sm:p-5 rounded-xl bg-th-subtle/50 border border-th-border space-y-3">
+                <div className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                    <h4 className="text-sm sm:text-base font-bold text-th-text">
+                      Install Packages &amp; Start the App (First Time Setup)
+                    </h4>
+                    <p className="text-xs sm:text-sm text-th-muted leading-relaxed">
+                      Run this command once to install everything and start the app, then open <strong className="text-th-text font-mono">http://localhost:3000</strong> in Chrome, Edge, or Safari:
+                    </p>
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-th-surface border border-th-border-strong flex items-center justify-between gap-2">
+                  <code className="text-xs font-mono text-th-text break-all">
+                    npm install &amp;&amp; npm run dev
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySnippet('npm install && npm run dev', 'dev')}
+                    className="px-2.5 py-1.5 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    {copiedKey === 'dev' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardCopy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="text-xs text-th-muted leading-relaxed">
+                  Always open <strong className="font-mono text-th-text">http://localhost:3000</strong> (not the <code className="font-mono">10.x / 192.168.x</code> Network IP) if you want Chrome&apos;s Install button, or run <code className="font-mono text-th-text">npm run desktop:start</code> to open straight in a standalone desktop window.
+                </p>
+              </div>
+
+              {/* Step 4 */}
+              <div className="p-4 sm:p-5 rounded-xl bg-th-subtle/50 border border-th-border space-y-3">
+                <div className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                    4
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                    <h4 className="text-sm sm:text-base font-bold text-th-text">
+                      Create a Desktop App Icon (No Batch Window!)
+                    </h4>
+                    <p className="text-xs sm:text-sm text-th-muted leading-relaxed">
+                      <strong className="text-th-text">Fastest (0 MB download, 1 second):</strong> Creates a real DepEd icon on your Desktop that opens in its own standalone window with zero terminal or <code className="font-mono text-th-text">.bat</code> window:
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/70 dark:border-emerald-800 flex items-center justify-between gap-2">
+                  <code className="text-xs font-mono font-bold text-th-text">
+                    npm run desktop:app
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySnippet('npm run desktop:app', 'app')}
+                    className="px-2.5 py-1.5 rounded-md bg-th-surface hover:bg-th-subtle-hover border border-th-border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    {copiedKey === 'app' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardCopy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <p className="text-xs text-th-muted leading-relaxed">
+                  Or build a full offline Electron <code className="font-mono text-th-text">.exe</code> / <code className="font-mono text-th-text">.app</code> into <code className="font-mono text-th-text">desktop/release/</code> (requires downloading ~110 MB Electron binary):
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="p-2.5 rounded-lg bg-th-surface border border-th-border-strong space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
+                        Windows (.exe)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopySnippet('npm run desktop:win', 'win')}
+                        className="px-2 py-1 rounded bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedKey === 'win' ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <ClipboardCopy className="w-3 h-3" />
+                        )}
+                        <span>{copiedKey === 'win' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <code className="block text-[11px] font-mono text-th-text">
+                      npm run desktop:win
+                    </code>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-th-surface border border-th-border-strong space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
+                        macOS (.app)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopySnippet('npm run desktop:mac', 'mac')}
+                        className="px-2 py-1 rounded bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedKey === 'mac' ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <ClipboardCopy className="w-3 h-3" />
+                        )}
+                        <span>{copiedKey === 'mac' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <code className="block text-[11px] font-mono text-th-text">
+                      npm run desktop:mac
+                    </code>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Secondary Option: Browser Install */}
+            <div className="p-4 sm:p-5 rounded-xl bg-th-subtle/35 border border-th-border flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <div className="p-2 rounded-lg bg-th-surface border border-th-border text-th-accent-text shrink-0">
+                  <Laptop className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-sm font-bold text-th-text flex items-center gap-2 flex-wrap">
+                    <span>Alternative: Install Straight From Your Browser (No Terminal Needed)</span>
+                  </div>
+                  <p className="text-xs text-th-muted leading-relaxed">
+                    Already viewing the live app in Chrome, Edge, or Safari? Click <strong className="text-th-text">Install Desktop App</strong> in the bottom-left sidebar for visual step-by-step instructions to create an offline Desktop or Mac Dock app icon.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {isInstallable && (
+                  <button
+                    type="button"
+                    onClick={() => void install()}
+                    className="min-h-[38px] px-4 py-2 rounded-xl bg-th-accent text-th-accent-fg hover:bg-th-accent-hover text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Install Now</span>
+                  </button>
+                )}
+                {isInIframe && (
+                  <a
+                    href={typeof window !== 'undefined' ? window.location.href : '/'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[38px] px-3.5 py-2 rounded-xl bg-th-surface border border-th-border-strong hover:bg-th-subtle-hover text-xs font-bold text-th-text inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open in New Tab</span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-th-muted">
+              <Terminal className="w-4 h-4 shrink-0 text-th-accent-text" />
+              <span>
+                Tip: After the first <code className="font-mono text-th-text">npm install</code>, you only need <code className="font-mono text-th-text">npm run dev</code> (or your packaged <code className="font-mono text-th-text">.exe</code> / <code className="font-mono text-th-text">.app</code>) to open the app anytime.
+              </span>
+            </div>
           </div>
         )}
       </div>

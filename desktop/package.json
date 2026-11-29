@@ -11,8 +11,8 @@
     "build:linux": "npm --prefix .. run build && electron-builder --linux AppImage"
   },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "ph.gov.deped.ro6.fs",

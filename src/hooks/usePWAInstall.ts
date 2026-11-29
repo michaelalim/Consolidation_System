@@ -11,12 +11,16 @@ export function usePWAInstall() {
   const [isIOS, setIsIOS] = useState(false);
   const [isMacOS, setIsMacOS] = useState(false);
   const [isInIframe, setIsInIframe] = useState(false);
+  const [isSecureContext, setIsSecureContext] = useState(true);
+  const [currentHost, setCurrentHost] = useState('');
 
   useEffect(() => {
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
+    setIsSecureContext(window.isSecureContext);
+    setCurrentHost(window.location.host);
 
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
@@ -65,6 +69,8 @@ export function usePWAInstall() {
     isIOS,
     isMacOS,
     isInIframe,
+    isSecureContext,
+    currentHost,
     install,
   };
 }

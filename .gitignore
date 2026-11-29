@@ -1,4 +1,8 @@
 node_modules/
+desktop/node_modules/
+desktop/release/
+desktop/deped-icon.ico
+desktop/launch-hidden.vbs
 build/
 dist/
 coverage/
@@ -6,3 +10,4 @@ coverage/
 *.log
 .env*
 !.env.example
+

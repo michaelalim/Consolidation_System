@@ -22,10 +22,19 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 type GuidePlatform = 'windows' | 'mac' | 'ios' | 'zip';
 
 export const PWAInstallButton: React.FC = () => {
-  const { isInstallable, isInstalled, isIOS, isMacOS, isInIframe, install } = usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    isIOS,
+    isMacOS,
+    isInIframe,
+    isSecureContext,
+    currentHost,
+    install,
+  } = usePWAInstall();
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<GuidePlatform>('windows');
-  const [copiedCmd, setCopiedCmd] = useState<'win' | 'mac' | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState<'shortcut' | 'win' | 'mac' | null>(null);
 
   useEffect(() => {
     if (isIOS) {
@@ -49,7 +58,7 @@ export const PWAInstallButton: React.FC = () => {
     setShowGuideModal(true);
   };
 
-  const handleCopyCommand = async (cmd: string, target: 'win' | 'mac') => {
+  const handleCopyCommand = async (cmd: string, target: 'shortcut' | 'win' | 'mac') => {
     try {
       await navigator.clipboard.writeText(cmd);
       setCopiedCmd(target);
@@ -148,6 +157,57 @@ export const PWAInstallButton: React.FC = () => {
                             Full Browser Tab
                           </span>
                         </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Not Secure LAN IP Helper (e.g. 10.x.x.x:3000 instead of localhost:3000) */}
+              {!isSecureContext && !isInIframe && (
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400/70 space-y-3">
+                  <div className="flex items-start gap-3">
+                    <span className="w-7 h-7 rounded-full bg-amber-500 text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                      !
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="text-sm font-bold text-amber-950 dark:text-amber-100">
+                        Why Chrome says &ldquo;Not secure&rdquo; and hides the Install button
+                      </div>
+                      <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                        You opened the app using a network number (<code className="font-mono font-bold">{currentHost || 'IP:3000'}</code>). Chrome only shows the automatic <strong className="font-bold">Install</strong> button on <code className="font-mono font-bold">localhost:3000</code> or <code className="font-mono font-bold">https://</code> websites!
+                      </p>
+                      <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                        <div>
+                          <strong className="font-bold">Fix 1 (Same Computer):</strong> Open{' '}
+                          <a
+                            href="http://localhost:3000"
+                            className="underline font-mono font-bold text-amber-950 dark:text-amber-100"
+                          >
+                            http://localhost:3000
+                          </a>{' '}
+                          instead — Chrome trusts <code className="font-mono">localhost</code> and the Install icon will appear!
+                        </div>
+                        <div>
+                          <strong className="font-bold">Fix 2 (Works Right Here):</strong> Click <strong className="font-bold">⋮</strong> (top-right) → <strong className="font-bold">Cast, save, and share</strong> → <strong className="font-bold">Create shortcut…</strong> → check <strong className="font-bold">Open as window</strong> → <strong className="font-bold">Create</strong>!
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <a
+                          href="http://localhost:3000"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg shadow-xs transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                          <span>Switch to localhost:3000</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPlatform('zip')}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-th-surface hover:bg-th-subtle border border-amber-500/60 text-th-text rounded-lg transition-colors cursor-pointer"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+                          <span>Or Build Real .exe / .app</span>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -253,7 +313,7 @@ export const PWAInstallButton: React.FC = () => {
                             <span>↻</span>
                           </div>
                           <div className="flex-1 text-[11px] font-mono text-th-muted truncate px-2 bg-th-surface rounded py-0.5 border border-th-border">
-                            https://deped-ro6-fs.web.app
+                            http://localhost:3000
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <span className="px-2.5 py-1 rounded bg-th-accent text-th-accent-fg text-[11px] font-bold inline-flex items-center gap-1 ring-2 ring-th-accent/35">
@@ -263,8 +323,8 @@ export const PWAInstallButton: React.FC = () => {
                             <span className="text-th-muted font-bold text-sm px-1">⋮</span>
                           </div>
                         </div>
-                        <p className="text-[11px] text-th-muted">
-                          <strong className="text-th-text">Can&apos;t find the icon?</strong> Click the three dots <strong className="text-th-text">⋮</strong> → <strong className="text-th-text">Cast, save, and share</strong> (or <strong className="text-th-text">Apps</strong>) → <strong className="text-th-text">Install page as app…</strong>
+                        <p className="text-[11px] text-th-muted leading-relaxed">
+                          <strong className="text-th-text">Can&apos;t find the Install icon?</strong> Click the three dots <strong className="text-th-text">⋮</strong> → <strong className="text-th-text">Cast, save, and share</strong> → <strong className="text-th-text">Create shortcut…</strong> → tick <strong className="text-th-text">Open as window</strong> (works on any URL, even <code className="font-mono">Not secure</code>!). Or make sure you opened <code className="font-mono text-th-text">http://localhost:3000</code>.
                         </p>
                       </div>
                     </div>
@@ -519,80 +579,115 @@ export const PWAInstallButton: React.FC = () => {
                   </div>
 
                   {/* Step 2 */}
-                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-2.5">
+                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-3">
                     <div className="flex items-start gap-3">
                       <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
                         2
                       </span>
                       <div>
                         <h4 className="text-sm font-bold text-th-text">
-                          Copy &amp; paste ONE command for your computer
+                          Easiest: Create a Desktop App Icon in 1 Second (No Big Download!)
                         </h4>
-                        <p className="text-xs text-th-muted mt-0.5">
-                          Press Enter and wait a minute while it builds your standalone app.
+                        <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
+                          Paste this command and press Enter. It builds a clickable <strong className="text-th-text">DepEd Region VI Financial Statements</strong> icon on your Desktop (Windows) or <code className="font-mono text-th-text">.app</code> (Mac) with no black batch window!
                         </p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="p-3 rounded-xl bg-th-surface border border-th-border-strong space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
-                            For Windows (.exe)
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleCopyCommand('npm install && npm run desktop:win', 'win')
-                            }
-                            className="px-2 py-1 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            {copiedCmd === 'win' ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-600" />
-                                <span>Copied!</span>
-                              </>
-                            ) : (
-                              <>
-                                <ClipboardCopy className="w-3 h-3" />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                        <code className="block text-[11px] font-mono bg-th-subtle px-2.5 py-2 rounded-lg text-th-text break-all">
-                          npm install &amp;&amp; npm run desktop:win
-                        </code>
+                    <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/70 dark:border-emerald-800 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-900 dark:text-emerald-200">
+                          Recommended (Windows &amp; Mac · 0 MB Extra Download)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopyCommand('npm install && npm run desktop:app', 'shortcut')
+                          }
+                          className="px-2 py-1 rounded-md bg-th-surface hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedCmd === 'shortcut' ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-600" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <ClipboardCopy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
                       </div>
+                      <code className="block text-[11px] font-mono bg-th-surface px-2.5 py-2 rounded-lg text-th-text break-all">
+                        npm install &amp;&amp; npm run desktop:app
+                      </code>
+                    </div>
 
-                      <div className="p-3 rounded-xl bg-th-surface border border-th-border-strong space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
-                            For Mac (.app)
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleCopyCommand('npm install && npm run desktop:mac', 'mac')
-                            }
-                            className="px-2 py-1 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            {copiedCmd === 'mac' ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-600" />
-                                <span>Copied!</span>
-                              </>
-                            ) : (
-                              <>
-                                <ClipboardCopy className="w-3 h-3" />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
+                    <div className="pt-1 space-y-2">
+                      <div className="text-[11px] font-bold text-th-muted">
+                        Or build a full offline installer into <code className="font-mono text-th-text">desktop/release/</code> (requires good internet for ~110 MB download):
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="p-3 rounded-xl bg-th-surface border border-th-border-strong space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
+                              Windows (.exe)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopyCommand('npm install && npm run desktop:win', 'win')
+                              }
+                              className="px-2 py-1 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              {copiedCmd === 'win' ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                  <span>Copied!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ClipboardCopy className="w-3 h-3" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <code className="block text-[11px] font-mono bg-th-subtle px-2.5 py-2 rounded-lg text-th-text break-all">
+                            npm install &amp;&amp; npm run desktop:win
+                          </code>
                         </div>
-                        <code className="block text-[11px] font-mono bg-th-subtle px-2.5 py-2 rounded-lg text-th-text break-all">
-                          npm install &amp;&amp; npm run desktop:mac
-                        </code>
+
+                        <div className="p-3 rounded-xl bg-th-surface border border-th-border-strong space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
+                              Mac (.app)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopyCommand('npm install && npm run desktop:mac', 'mac')
+                              }
+                              className="px-2 py-1 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              {copiedCmd === 'mac' ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                  <span>Copied!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ClipboardCopy className="w-3 h-3" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <code className="block text-[11px] font-mono bg-th-subtle px-2.5 py-2 rounded-lg text-th-text break-all">
+                            npm install &amp;&amp; npm run desktop:mac
+                          </code>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -604,10 +699,10 @@ export const PWAInstallButton: React.FC = () => {
                     </span>
                     <div>
                       <h4 className="text-sm font-bold text-th-text">
-                        Open <code className="font-mono">desktop/release/</code> and double-click your new app!
+                        Double-click your new Desktop app icon!
                       </h4>
                       <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
-                        You will find <strong className="text-th-text">DepEd Region VI Financial Statements.exe</strong> (Windows) or <strong className="text-th-text">DepEd Region VI Financial Statements.app</strong> (Mac). You can move it to your Desktop or Applications folder and delete the old batch file!
+                        With <code className="font-mono text-th-text">desktop:app</code>, the <strong className="text-th-text">DepEd Region VI Financial Statements</strong> icon appears straight on your Desktop! (If you used <code className="font-mono text-th-text">desktop:win</code> or <code className="font-mono text-th-text">desktop:mac</code>, open <code className="font-mono text-th-text">desktop/release/</code> to find your <code className="font-mono text-th-text">.exe</code> or <code className="font-mono text-th-text">.app</code>.)
                       </p>
                     </div>
                   </div>
