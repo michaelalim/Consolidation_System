@@ -1,0 +1,100 @@
+name: Build Desktop Installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  CSC_IDENTITY_AUTO_DISCOVERY: false
+
+jobs:
+  build-windows:
+    name: Build Windows Installer (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install root dependencies
+        run: npm install
+
+      - name: Install desktop packager dependencies
+        run: npm --prefix desktop install
+
+      - name: Build Windows Setup & Portable .exe
+        run: npm --prefix desktop run build:win
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: desktop/release/*.exe
+
+  build-macos:
+    name: Build macOS Installer (.dmg / .zip)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install root dependencies
+        run: npm install
+
+      - name: Install desktop packager dependencies
+        run: npm --prefix desktop install
+
+      - name: Build macOS .dmg and .zip
+        run: npm --prefix desktop run build:mac
+
+      - name: Upload macOS installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-installers
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.zip
+
+  publish-release:
+    name: Publish Installers to GitHub Releases
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Download built installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('DepEd RO6 Financial Statements {0}', github.ref_name) || 'DepEd RO6 Financial Statements — Latest Desktop Installer' }}
+          make_latest: true
+          body: |
+            ### Pre-Built Desktop Installers (No Node.js or Terminal Required)
+
+            - **Windows (`DepEd-RO6-Financial-Statements-Setup-1.0.0.exe`)**: Standard Windows setup wizard that installs into `C:\Program Files\DepEd Region VI Financial Statements\` and adds Desktop & Start Menu shortcuts.
+            - **Windows Portable (`DepEd-RO6-Financial-Statements-Portable-1.0.0.exe`)**: Single-file portable app you can run from any folder or USB drive.
+            - **macOS (`.dmg` / `.zip`)**: Drag the app into your `Applications` folder.
+
+            > **Note on Windows SmartScreen / Application Control:** Because this community build is not commercially EV code-signed, Windows SmartScreen may ask *"Windows protected your PC"* — click **More info → Run anyway**. If your Windows 11 PC has strict **Smart App Control** blocking unsigned `.exe` installers, open the hosted web app in Google Chrome or Microsoft Edge and click **Install Desktop App** instead.
+          files: |
+            release-assets/**/*

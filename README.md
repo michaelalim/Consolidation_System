@@ -70,19 +70,37 @@ src/
 └── components/                 # Data Entry, Excel Import, Draft FS, Divisional/Consolidated/Matrix views, Options, PWAInstallButton
 desktop/
 ├── main.cjs                    # Electron entry serving dist/ via persistent app:// protocol
-└── package.json                # Electron Builder config for Windows (.exe) & macOS (.app / .zip)
+├── create-shortcut.cjs         # Zero-download Desktop shortcut / macOS .app generator
+├── launch-app.cjs              # Standalone app window server launcher
+└── package.json                # Electron Builder config for Windows Setup.exe (Program Files) & macOS .dmg
+.github/
+└── workflows/build-desktop.yml # Cloud builder for Windows (.exe) & macOS (.dmg/.zip) GitHub Releases
 ```
 
 ---
 
-## How to Download from GitHub & Run Locally (Primary)
+## How to Download & Install (Primary)
 
-### Prerequisites
+### Option A: Download the Ready-Made Installer (Recommended — No Terminal Needed)
+1. **Build in the Cloud (Automatic on GitHub)**:
+   - Push/sync your changes to the **`main`** branch on GitHub *(or open the repository's **[Actions → Build Desktop Installers](https://github.com/michaelalim/Revamped-version/actions/workflows/build-desktop.yml)** tab and click **Run workflow**)*.
+   - Wait **~3 minutes** for GitHub Actions to finish building the Windows and macOS installers in the cloud — **no Node.js or Command Prompt is needed on your computer**.
+2. **Download & Run the Setup Wizard**:
+   - Open **[GitHub Releases](https://github.com/michaelalim/Revamped-version/releases/latest)** and download the installer for your device:
+   - **Windows**: `DepEd-RO6-Financial-Statements-Setup-1.0.0.exe` — double-click to run the setup wizard, accept the Windows Administrator prompt, and install directly into **`C:\Program Files\DepEd Region VI Financial Statements\`** with Desktop & Start Menu shortcuts.
+   - **macOS**: `DepEd-RO6-Financial-Statements-1.0.0-*.dmg` — open and drag the app into **Applications**.
+3. **Note on Windows SmartScreen & Smart App Control**:
+   - **Windows SmartScreen**: Because this community installer is not commercially EV code-signed, Windows may show *"Windows protected your PC"* — click **More info → Run anyway**.
+   - **Strict Windows 11 Smart App Control**: If your laptop's security policy blocks all unsigned `.exe` and `.node` binaries even after downloading, open the live web app (**`https://ais-pre-goopf3mzrtfplx75npp7go-1017767059581.asia-east1.run.app`**) in **Google Chrome** or **Microsoft Edge** and click **Install Desktop App** in the sidebar instead — browser-installed desktop apps run with zero Windows blocks.
+
+### Option B: Run or Package Manually from Source Code (GitHub ZIP / Clone)
+
+#### Prerequisites
 - **Node.js 22+** and `npm` (download from [nodejs.org](https://nodejs.org/))
 
-### Step-by-Step Setup
+#### Step-by-Step Setup
 1. **Download from GitHub**:
-   - Click **Code → Download ZIP** on GitHub and unzip the folder, **or** clone via Git:
+   - Click **Code → Download ZIP** on GitHub and unzip the folder into a user folder (such as `Downloads` or `Documents`), **or** clone via Git:
      ```bash
      git clone https://github.com/michaelalim/Revamped-version.git
      cd Revamped-version
@@ -97,18 +115,17 @@ desktop/
    ```
    Then open **`http://localhost:3000`** in Chrome, Edge, or Safari *(use `localhost:3000` rather than the `10.x`/`192.168.x` Network IP if you want Chrome's **Install** icon; or in Chrome click `⋮ → Cast, save, and share → Create shortcut…` and tick **Open as window**)*.
    *(Or run `npm run desktop:start` to build and launch directly inside a desktop window.)*
-4. **Create a Desktop Application Icon (No Batch Window)**:
+4. **Create a Desktop Application Icon or Build Installers Locally**:
    - **Fastest (0 MB extra download):** Creates a clickable Desktop shortcut (Windows `.lnk` + hidden server / macOS `.app`) that opens in a standalone app window:
      ```bash
      npm run desktop:app
      ```
-   - **Full Standalone Electron Installer (`.exe` / `.app` into `desktop/release/`):**
+   - **Full Standalone Electron Installer (`Setup.exe` / `.dmg` into `desktop/release/`):**
      ```bash
      npm run desktop:start   # Build and open locally in Electron
-     npm run desktop:win     # Package Windows portable .exe & installer into desktop/release/
-     npm run desktop:mac     # Package macOS .app bundle & zip into desktop/release/
+     npm run desktop:win     # Package Windows Setup.exe (Program Files installer) & Portable .exe
+     npm run desktop:mac     # Package macOS .dmg & .zip
      ```
-     *Note: If `electron` hits `ECONNRESET` or `EPERM` while downloading from GitHub on Windows, delete `desktop\node_modules` (`rmdir /s /q desktop\node_modules`), set a mirror (`set ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`), and re-run—or use `npm run desktop:app` instead.*
 5. **Type-check & Build Web Bundle**:
    ```bash
    npm run lint
@@ -144,4 +161,5 @@ desktop/
 - Upgraded **COA Line Items** (`LineItemManager.tsx`, `hierarchyMeta.ts`) into an indented 4-level hierarchy tree (Classification → Account Group → Sub-Group → Line Item) where every account level supports inline UACS assignment and title editing via `Modify`.
 - Wired **Install Desktop App** (`PWAInstallButton.tsx`) and `OfflineIndicator` into `SidebarNav.tsx` and `App.tsx` with a visual, Grade 7-friendly picture guide (Windows Chrome/Edge, macOS Safari/Chrome, iPad/iPhone, and ZIP-to-`.exe`/`.app` instructions plus a 4-step app usage cheat sheet), updated `desktop/main.cjs` to serve `dist/` over a persistent `app://deped-ro6.local/` custom protocol, and added `desktop:start`, `desktop:win`, and `desktop:mac` scripts in root `package.json`.
 - Added **Download & Run App** (`OptionsView.tsx`) in Settings as the primary GitHub download & local run guide (with one-click copyable commands for `git clone`, `npm install && npm run dev`, `npm run desktop:win`, and `npm run desktop:mac`), alongside the updated `README.md` GitHub setup instructions.
+- Configured per-machine Windows NSIS Setup Wizard (`desktop/package.json`) installing into `C:\Program Files\DepEd Region VI Financial Statements\` with Desktop/Start Menu shortcuts and macOS `.dmg`/`.zip` targets, automated via `.github/workflows/build-desktop.yml` to publish directly to GitHub Releases on `main` pushes or `v*` tags, with SmartScreen and Smart App Control browser-install guidance across `README.md`, `Install Desktop App`, and Settings.
 

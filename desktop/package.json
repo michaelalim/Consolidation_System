@@ -6,8 +6,8 @@
   "private": true,
   "scripts": {
     "start": "npm --prefix .. run build && electron .",
-    "build:win": "npm --prefix .. run build && electron-builder --win portable nsis",
-    "build:mac": "npm --prefix .. run build && electron-builder --mac dir zip",
+    "build:win": "npm --prefix .. run build && electron-builder --win nsis portable",
+    "build:mac": "npm --prefix .. run build && electron-builder --mac dmg zip",
     "build:linux": "npm --prefix .. run build && electron-builder --linux AppImage"
   },
   "devDependencies": {
@@ -36,18 +36,41 @@
     ],
     "win": {
       "icon": "../public/pwa-512x512.png",
+      "requestedExecutionLevel": "asInvoker",
       "target": [
-        "portable",
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
       ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DepEd Region VI Financial Statements",
+      "artifactName": "DepEd-RO6-Financial-Statements-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "DepEd-RO6-Financial-Statements-Portable-${version}.${ext}"
     },
     "mac": {
       "icon": "../public/pwa-512x512.png",
       "category": "public.app-category.finance",
       "target": [
-        "dir",
+        "dmg",
         "zip"
       ]
+    },
+    "dmg": {
+      "artifactName": "DepEd-RO6-Financial-Statements-${version}-${arch}.${ext}"
     }
   }
 }

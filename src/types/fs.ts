@@ -59,7 +59,7 @@ export interface LineItemDefinition {
   isCustom?: boolean;
 }
 
-export type HierarchyNodeLevel = 'subsection' | 'group' | 'subgroup';
+export type HierarchyNodeLevel = 'section' | 'subsection' | 'group' | 'subgroup';
 
 export interface HierarchyNodeMeta {
   uacs?: string;
@@ -70,6 +70,7 @@ export type HierarchyMetaStore = Record<string, HierarchyNodeMeta>;
 export interface HierarchyNodeUpdate {
   level: HierarchyNodeLevel;
   statementType: StatementType;
+  oldSection?: string;
   oldSubsection: string;
   oldGroup?: string;
   oldSubgroup?: string;

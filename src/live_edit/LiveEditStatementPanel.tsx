@@ -64,14 +64,14 @@ interface LiveEditStatementPanelProps {
   onClose: () => void;
 }
 
-const STORAGE_KEY_SIDE_WIDTH = 'deped_ro6_live_edit_side_width_v2';
+const STORAGE_KEY_SIDE_WIDTH = 'deped_ro6_live_edit_side_width_v3';
 const STORAGE_KEY_FLOATING_RECT = 'deped_ro6_live_edit_floating_rect_v1';
 const STORAGE_KEY_FONT_SIZE = 'deped_ro6_live_edit_font_size_v2';
 
-const DEFAULT_SIDE_WIDTH = 520;
-const MIN_SIDE_WIDTH = 320;
+const DEFAULT_SIDE_WIDTH = 340;
+const MIN_SIDE_WIDTH = 240;
 const MIN_DATA_ENTRY_WIDTH = 480;
-const PREFERRED_DATA_ENTRY_MAX_WIDTH = 860;
+const LIVE_PREVIEW_DEFAULT_RATIO = 0.25;
 
 const DEFAULT_DOCKED_HEIGHT = 520;
 const MIN_DOCKED_HEIGHT = 220;
@@ -1466,9 +1466,9 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
         </div>
       )}
 
-      <div className="p-2.5 sm:p-3.5 bg-th-subtle/40 overflow-y-auto flex-1 min-h-0">
+      <div className="p-2.5 sm:p-3 bg-th-subtle/40 overflow-y-auto flex-1 min-h-0">
         <div
-          className="bg-white text-slate-950 p-4 sm:p-5 rounded-xl border border-slate-300 shadow-xs font-['Public_Sans',sans-serif] leading-relaxed min-h-full"
+          className="bg-white text-slate-950 p-3 sm:p-3.5 rounded-xl border border-slate-300 shadow-xs font-['Public_Sans',sans-serif] leading-relaxed min-h-full"
           style={{ fontSize: `${fontSizePx}px` }}
         >
           <div className="text-center mb-4 pb-3 border-b border-slate-200 space-y-0.5">
@@ -1606,7 +1606,14 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     return () => observer.disconnect();
   }, [windowMode, isDesktopXl]);
 
-  // Automatically expand Live Statement Preview width into extra side whitespace when the screen widens
+  const computeDefaultSideWidth = (parentW: number) => {
+    const available = Math.max(0, parentW - 20);
+    const maxAllowed = Math.max(MIN_SIDE_WIDTH, available - MIN_DATA_ENTRY_WIDTH);
+    const targetWidth = Math.round(available * LIVE_PREVIEW_DEFAULT_RATIO);
+    return clamp(targetWidth, MIN_SIDE_WIDTH, maxAllowed);
+  };
+
+  // Keep a 75:25 ratio (Quick Add & Saved Balances : Live Statement Preview) unless manually resized
   useEffect(() => {
     if (windowMode !== 'docked' || !isDesktopXl) {
       prevParentWidthRef.current = null;
@@ -1618,37 +1625,13 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     const updateForParentWidth = (parentW: number) => {
       if (parentW <= 0) return;
       const maxAllowed = Math.max(MIN_SIDE_WIDTH, parentW - MIN_DATA_ENTRY_WIDTH - 20);
-      const prevW = prevParentWidthRef.current;
-
-      if (prevW === null) {
-        prevParentWidthRef.current = parentW;
-        if (!hasManualSideWidth) {
-          const fillWidth = Math.max(
-            DEFAULT_SIDE_WIDTH,
-            parentW - PREFERRED_DATA_ENTRY_MAX_WIDTH - 20
-          );
-          setSideWidth(clamp(Math.round(fillWidth), MIN_SIDE_WIDTH, maxAllowed));
-        } else {
-          setSideWidth((prev) => clamp(prev, MIN_SIDE_WIDTH, maxAllowed));
-        }
-        return;
-      }
-
-      const delta = parentW - prevW;
       prevParentWidthRef.current = parentW;
-      if (Math.abs(delta) < 2) return;
 
-      setSideWidth((prev) => {
-        if (delta > 0) {
-          const remainingForEntry = parentW - prev - 20;
-          if (remainingForEntry > PREFERRED_DATA_ENTRY_MAX_WIDTH) {
-            const extraWhitespace = remainingForEntry - PREFERRED_DATA_ENTRY_MAX_WIDTH;
-            return clamp(Math.round(prev + extraWhitespace), MIN_SIDE_WIDTH, maxAllowed);
-          }
-          return clamp(prev, MIN_SIDE_WIDTH, maxAllowed);
-        }
-        return clamp(prev, MIN_SIDE_WIDTH, maxAllowed);
-      });
+      if (!hasManualSideWidth) {
+        setSideWidth(computeDefaultSideWidth(parentW));
+      } else {
+        setSideWidth((prev) => clamp(prev, MIN_SIDE_WIDTH, maxAllowed));
+      }
     };
 
     updateForParentWidth(parentEl.clientWidth);
@@ -1723,9 +1706,7 @@ export const LiveEditStatementPanel: React.FC<LiveEditStatementPanelProps> = ({
     }
     const parentW = dockedAsideRef.current?.parentElement?.clientWidth;
     if (parentW && parentW > 0) {
-      const maxAllowed = Math.max(MIN_SIDE_WIDTH, parentW - MIN_DATA_ENTRY_WIDTH - 20);
-      const fillWidth = Math.max(DEFAULT_SIDE_WIDTH, parentW - PREFERRED_DATA_ENTRY_MAX_WIDTH - 20);
-      setSideWidth(clamp(Math.round(fillWidth), MIN_SIDE_WIDTH, maxAllowed));
+      setSideWidth(computeDefaultSideWidth(parentW));
     } else {
       setSideWidth(DEFAULT_SIDE_WIDTH);
     }

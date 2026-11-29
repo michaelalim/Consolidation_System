@@ -10,6 +10,7 @@ import {
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import {
   getGroupMetaKey,
+  getSectionMetaKey,
   getSubgroupMetaKey,
   getSubsectionMetaKey,
 } from '../utils/hierarchyMeta';
@@ -46,6 +47,7 @@ interface LineItemManagerProps {
 interface HierarchyModalTarget {
   level: HierarchyNodeLevel;
   statementType: StatementType;
+  oldSection?: string;
   oldSubsection: string;
   oldGroup?: string;
   oldSubgroup?: string;
@@ -143,6 +145,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
   const groupSuggestionsBySubsection: Record<SubsectionType, string[]> = {
     'Current Assets': [
       'Cash and Cash Equivalents',
+      'Investments',
       'Receivables',
       'Inventories',
       'Other Current Assets',
@@ -323,6 +326,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       children: Array<SubGroupNode | DirectItemNode>;
     };
     type SubsectionNode = {
+      section: LineItemDefinition['section'];
       name: string;
       metaKey: string;
       uacs?: string;
@@ -339,6 +343,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       if (!subNode) {
         const metaKey = getSubsectionMetaKey(stmt, subName);
         subNode = {
+          section: item.section,
           name: subName,
           metaKey,
           uacs: hierarchyMeta[metaKey]?.uacs,
@@ -386,9 +391,53 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
     return subNodes;
   }, [statementLineItems, hierarchyMeta, selectedStatement]);
 
+  const getPositionSectionLabel = (sec: string) => {
+    if (sec === 'ASSETS') return 'Assets';
+    if (sec === 'LIABILITIES') return 'Liabilities';
+    if (sec === 'EQUITY') return 'Net Assets/Equity';
+    return sec;
+  };
+
+  const positionSectionNodes = useMemo(() => {
+    if (selectedStatement !== 'position') return [];
+    const map = new Map<
+      string,
+      {
+        sectionKey: string;
+        name: string;
+        metaKey: string;
+        uacs?: string;
+        subsections: typeof hierarchyTree;
+      }
+    >();
+    hierarchyTree.forEach((sub) => {
+      const secKey = sub.section || 'ASSETS';
+      let secNode = map.get(secKey);
+      if (!secNode) {
+        const metaKey = getSectionMetaKey('position', secKey);
+        secNode = {
+          sectionKey: secKey,
+          name: getPositionSectionLabel(secKey),
+          metaKey,
+          uacs: hierarchyMeta[metaKey]?.uacs,
+          subsections: [],
+        };
+        map.set(secKey, secNode);
+      }
+      secNode.subsections.push(sub);
+    });
+    return Array.from(map.values());
+  }, [hierarchyTree, hierarchyMeta, selectedStatement]);
+
   const { totalHierarchyAccounts, uacsAssignedCount } = useMemo(() => {
     let total = 0;
     let assigned = 0;
+    if (selectedStatement === 'position') {
+      positionSectionNodes.forEach((sec) => {
+        total += 1;
+        if (sec.uacs && sec.uacs.trim()) assigned += 1;
+      });
+    }
     hierarchyTree.forEach((sub) => {
       total += 1;
       if (sub.uacs && sub.uacs.trim()) assigned += 1;
@@ -411,7 +460,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       });
     });
     return { totalHierarchyAccounts: total, uacsAssignedCount: assigned };
-  }, [hierarchyTree]);
+  }, [hierarchyTree, positionSectionNodes, selectedStatement]);
 
   const filteredTree = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -438,7 +487,12 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
     return hierarchyTree
       .filter((sub) => selectedSubsectionFilter === 'all' || sub.name === selectedSubsectionFilter)
       .map((sub) => {
-        const subSearchHit = matchesNode(sub.name, sub.uacs);
+        const secMetaKey = getSectionMetaKey(selectedStatement, sub.section);
+        const secUacs = hierarchyMeta[secMetaKey]?.uacs;
+        const secSearchHit =
+          selectedStatement === 'position' &&
+          matchesNode(getPositionSectionLabel(sub.section), secUacs);
+        const subSearchHit = secSearchHit || matchesNode(sub.name, sub.uacs);
         const subUacsHit = matchesUacsState(sub.uacs);
 
         const nextGroups = sub.groups
@@ -483,13 +537,20 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
           })
           .filter((g): g is NonNullable<typeof g> => g !== null);
 
-        if (nextGroups.length > 0 || (subSearchHit && subUacsHit && uacsFilter !== 'all')) {
+        if (
+          nextGroups.length > 0 ||
+          (subSearchHit && subUacsHit && uacsFilter !== 'all') ||
+          (selectedStatement === 'position' &&
+            matchesNode(getPositionSectionLabel(sub.section), secUacs) &&
+            matchesUacsState(secUacs) &&
+            uacsFilter !== 'all')
+        ) {
           return { ...sub, groups: nextGroups };
         }
         return null;
       })
       .filter((s): s is NonNullable<typeof s> => s !== null);
-  }, [hierarchyTree, searchQuery, selectedSubsectionFilter, uacsFilter]);
+  }, [hierarchyTree, hierarchyMeta, selectedStatement, searchQuery, selectedSubsectionFilter, uacsFilter]);
 
   useEffect(() => {
     setSelectedSubsectionFilter('all');
@@ -635,6 +696,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
     onUpdateHierarchyNode?.({
       level: target.level,
       statementType: target.statementType,
+      oldSection: target.oldSection,
       oldSubsection: target.oldSubsection,
       oldGroup: target.oldGroup,
       oldSubgroup: target.oldSubgroup,
@@ -660,6 +722,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
     onUpdateHierarchyNode?.({
       level: editingHierarchyNode.level,
       statementType: editingHierarchyNode.statementType,
+      oldSection: editingHierarchyNode.oldSection,
       oldSubsection: editingHierarchyNode.oldSubsection,
       oldGroup: editingHierarchyNode.oldGroup,
       oldSubgroup: editingHierarchyNode.oldSubgroup,
@@ -1028,7 +1091,23 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
               No accounts match your search.
             </div>
           ) : (
-            filteredTree.map((sub) => {
+            filteredTree.map((sub, subIdx) => {
+              const prevSub = subIdx > 0 ? filteredTree[subIdx - 1] : null;
+              const showSectionHeader =
+                selectedStatement === 'position' && (!prevSub || prevSub.section !== sub.section);
+              const secMetaKey = getSectionMetaKey(selectedStatement, sub.section);
+              const secUacs = hierarchyMeta[secMetaKey]?.uacs;
+              const secLabel = getPositionSectionLabel(sub.section);
+              const isEditingSecUacs = inlineUacsKey === secMetaKey;
+              const secTarget: HierarchyModalTarget = {
+                level: 'section',
+                statementType: selectedStatement,
+                oldSection: sub.section,
+                oldSubsection: sub.name,
+                name: secLabel,
+                uacs: secUacs,
+              };
+
               const isSubCollapsed =
                 !expandedSubsections[sub.name] && !searchQuery.trim();
               const isEditingSubUacs = inlineUacsKey === sub.metaKey;
@@ -1042,19 +1121,127 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
 
               return (
                 <React.Fragment key={sub.metaKey}>
+                  {showSectionHeader && (
+                    <div className="px-4 sm:px-6 py-3 bg-th-primary/10 border-l-4 border-l-th-accent flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm sm:text-base font-extrabold text-th-text">
+                            {secLabel}
+                          </span>
+                          <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-th-accent text-th-accent-fg">
+                            Major Class
+                          </span>
+                          {secUacs && !isEditingSecUacs && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInlineUacsKey(secMetaKey);
+                                setInlineUacsValue(secUacs || '');
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-mono font-bold text-th-accent-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                              title="Click to edit UACS code"
+                            >
+                              <span>UACS {secUacs}</span>
+                            </button>
+                          )}
+                          {!secUacs && !isEditingSecUacs && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInlineUacsKey(secMetaKey);
+                                setInlineUacsValue('');
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-th-muted hover:text-th-accent-text underline decoration-dotted underline-offset-2 cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>Add UACS</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {isEditingSecUacs && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <input
+                              type="text"
+                              value={inlineUacsValue}
+                              onChange={(e) => setInlineUacsValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSaveInlineUacsForHierarchy(secTarget);
+                                } else if (e.key === 'Escape') {
+                                  setInlineUacsKey(null);
+                                  setInlineUacsValue('');
+                                }
+                              }}
+                              placeholder="Enter UACS (e.g. 1000000000)"
+                              autoFocus
+                              className="w-full sm:w-56 min-w-0 px-2.5 py-1.5 text-xs sm:text-sm font-mono font-semibold bg-th-input border-2 border-th-accent text-th-text rounded-lg focus:outline-hidden"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveInlineUacsForHierarchy(secTarget)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover rounded-lg cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Save UACS</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInlineUacsKey(null);
+                                setInlineUacsValue('');
+                              }}
+                              className="px-2.5 py-1.5 text-xs font-semibold bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle rounded-lg cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openHierarchyEditModal(secTarget)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-xs font-bold text-th-text bg-th-surface hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg shadow-2xs transition-colors cursor-pointer"
+                          title={`Modify UACS for ${secLabel}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Modify</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Level 0: Grandfather (Classification / Subsection) */}
-                  <div className="group px-4 sm:px-6 py-3 bg-th-subtle/75 border-l-4 border-l-th-primary flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-th-subtle transition-colors">
+                  <div
+                    onClick={() => {
+                      if (searchQuery.trim()) return;
+                      setExpandedSubsections((prev) => ({
+                        ...prev,
+                        [sub.name]: !prev[sub.name],
+                      }));
+                    }}
+                    title={isSubCollapsed ? 'Click anywhere on row to expand' : 'Click anywhere on row to collapse'}
+                    className={`group px-4 sm:px-6 py-3 bg-th-subtle/75 border-l-4 border-l-th-primary flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-th-subtle transition-colors ${
+                      searchQuery.trim() ? '' : 'cursor-pointer'
+                    }`}
+                  >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
-                          onClick={() =>
+                          aria-expanded={!isSubCollapsed}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (searchQuery.trim()) return;
                             setExpandedSubsections((prev) => ({
                               ...prev,
                               [sub.name]: !prev[sub.name],
-                            }))
-                          }
-                          className="inline-flex items-center gap-2 text-left rounded hover:bg-th-surface/80 px-1 py-0.5 -ml-1 text-th-text cursor-pointer"
+                            }));
+                          }}
+                          className="inline-flex items-center gap-2 text-left rounded px-1 py-0.5 -ml-1 text-th-text cursor-pointer"
                           title={isSubCollapsed ? 'Expand classification' : 'Collapse classification'}
                         >
                           {isSubCollapsed ? (
@@ -1072,7 +1259,8 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
                         {sub.uacs && !isEditingSubUacs && (
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               setInlineUacsKey(sub.metaKey);
                               setInlineUacsValue(sub.uacs || '');
                             }}
@@ -1085,7 +1273,8 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
                         {!sub.uacs && !isEditingSubUacs && (
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               setInlineUacsKey(sub.metaKey);
                               setInlineUacsValue('');
                             }}
@@ -1098,7 +1287,10 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
                       </div>
 
                       {isEditingSubUacs && (
-                        <div className="mt-2 pl-6 flex flex-wrap items-center gap-2">
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-2 pl-6 flex flex-wrap items-center gap-2"
+                        >
                           <input
                             type="text"
                             value={inlineUacsValue}
@@ -1138,7 +1330,10 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex items-center gap-2 shrink-0 pl-6 sm:pl-0"
+                    >
                       <button
                         type="button"
                         onClick={() => openHierarchyEditModal(subTarget)}
@@ -1945,14 +2140,18 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
                 <div>
                   <h3 className="text-lg font-bold text-th-text">
                     Modify{' '}
-                    {editingHierarchyNode.level === 'subsection'
+                    {editingHierarchyNode.level === 'section'
+                      ? 'Major Class'
+                      : editingHierarchyNode.level === 'subsection'
                       ? 'Classification'
                       : editingHierarchyNode.level === 'group'
                       ? 'Account Group'
                       : 'Sub-Group'}
                   </h3>
                   <p className="text-xs text-th-muted mt-0.5">
-                    Update the account title or assign a UACS code. Renaming updates all nested accounts under it.
+                    {editingHierarchyNode.level === 'section'
+                      ? 'Assign or update the UACS code for this major financial statement class.'
+                      : 'Update the account title or assign a UACS code. Renaming updates all nested accounts under it.'}
                   </p>
                 </div>
               </div>
@@ -1974,10 +2173,13 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
                 <input
                   type="text"
                   required
+                  readOnly={editingHierarchyNode.level === 'section'}
                   value={editNodeName}
                   onChange={(e) => setEditNodeName(e.target.value)}
                   placeholder="Enter account title"
-                  className="w-full px-3.5 py-2.5 text-sm font-semibold bg-th-input border border-th-border-strong rounded-lg text-th-text focus:outline-hidden focus:ring-2 focus:ring-th-accent focus:border-th-accent"
+                  className={`w-full px-3.5 py-2.5 text-sm font-semibold bg-th-input border border-th-border-strong rounded-lg text-th-text focus:outline-hidden focus:ring-2 focus:ring-th-accent focus:border-th-accent ${
+                    editingHierarchyNode.level === 'section' ? 'opacity-75 cursor-not-allowed' : ''
+                  }`}
                 />
               </div>
 

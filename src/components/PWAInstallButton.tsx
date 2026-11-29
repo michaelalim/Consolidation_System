@@ -247,7 +247,7 @@ export const PWAInstallButton: React.FC = () => {
                     { id: 'windows' as const, label: 'Windows PC', icon: Monitor },
                     { id: 'mac' as const, label: 'MacBook / Mac', icon: Laptop },
                     { id: 'ios' as const, label: 'iPad / iPhone', icon: Smartphone },
-                    { id: 'zip' as const, label: 'ZIP Folder', icon: FolderOpen },
+                    { id: 'zip' as const, label: 'Setup (.exe / .dmg)', icon: FolderOpen },
                   ].map((tab) => {
                     const Icon = tab.icon;
                     const active = selectedPlatform === tab.id;
@@ -411,6 +411,18 @@ export const PWAInstallButton: React.FC = () => {
                       </div>
                     </div>
                   </div>
+
+                  <div className="p-3 rounded-xl bg-th-subtle/50 border border-th-border text-[11px] text-th-muted leading-relaxed">
+                    <strong className="text-th-text">Zero-Block Advantage:</strong> Installing through Chrome or Edge from the hosted web app works even if Windows 11 <strong className="text-th-text">Smart App Control</strong> blocks unsigned <code className="font-mono">.exe</code> files. Want a traditional <code className="font-mono">C:\Program Files\</code> installer wizard instead? Click the{' '}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPlatform('zip')}
+                      className="underline font-bold text-th-accent-text cursor-pointer"
+                    >
+                      Setup (.exe / .dmg)
+                    </button>{' '}
+                    tab above.
+                  </div>
                 </div>
               )}
 
@@ -555,12 +567,81 @@ export const PWAInstallButton: React.FC = () => {
                 </div>
               )}
 
-              {/* DOWNLOADED ZIP TO REAL .EXE / .APP STEPS */}
+              {/* DOWNLOADED ZIP / REAL .EXE / .APP INSTALLER STEPS */}
               {selectedPlatform === 'zip' && (
                 <div className="space-y-3">
+                  {/* Easiest: Download Pre-Built Installer */}
+                  <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border-2 border-emerald-400/60 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-emerald-600 text-white">
+                        Easiest · Real Setup Wizard (.exe / .dmg)
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <a
+                          href="https://github.com/michaelalim/Revamped-version/releases/latest"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5 shrink-0" />
+                          <span>Download Installer</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
+                        <a
+                          href="https://github.com/michaelalim/Revamped-version/actions/workflows/build-desktop.yml"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-th-text text-xs font-bold transition-colors"
+                        >
+                          <span>Actions</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
+                      </div>
+                    </div>
+                    <h4 className="text-sm font-bold text-th-text">
+                      Download the Ready-Made Installer (Installs into Program Files)
+                    </h4>
+                    <ol className="text-xs text-th-muted leading-relaxed space-y-1 list-decimal list-inside">
+                      <li>
+                        Push or sync these updates to your <code className="font-mono text-th-text font-semibold">main</code> branch on GitHub (or open <strong className="text-th-text">Actions → Run workflow</strong>) and wait <strong className="text-th-text">~3 minutes</strong> for GitHub&apos;s cloud builder to finish.
+                      </li>
+                      <li>
+                        Click <strong className="text-th-text">Download Installer</strong> above to get <code className="font-mono text-th-text font-semibold">DepEd-RO6-Financial-Statements-Setup-1.0.0.exe</code> (Windows) or <code className="font-mono text-th-text font-semibold">.dmg</code> (Mac)—<strong className="text-th-text">no Node.js or Command Prompt needed</strong>.
+                      </li>
+                      <li>
+                        Double-click the <code className="font-mono text-th-text">.exe</code>, accept the Windows Administrator prompt, and it installs into <code className="font-mono text-th-text">C:\Program Files\DepEd Region VI Financial Statements\</code> with Desktop &amp; Start Menu shortcuts.
+                      </li>
+                    </ol>
+                    <div className="p-2.5 rounded-lg bg-th-surface/90 border border-th-border text-[11px] text-th-muted leading-relaxed space-y-1">
+                      <div>
+                        <strong className="text-th-text">Windows SmartScreen:</strong> Because this community build is unsigned, Windows may ask &ldquo;Windows protected your PC&rdquo; — click <strong className="text-th-text">More info → Run anyway</strong>.
+                      </div>
+                      <div>
+                        <strong className="text-th-text">Strict Windows 11 Smart App Control:</strong> If your PC still blocks unsigned <code className="font-mono">.exe</code> files, open{' '}
+                        <a
+                          href="https://ais-pre-goopf3mzrtfplx75npp7go-1017767059581.asia-east1.run.app"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline font-bold text-th-accent-text"
+                        >
+                          the live web app
+                        </a>{' '}
+                        in Google Chrome or Microsoft Edge and use the{' '}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPlatform('windows')}
+                          className="underline font-bold text-th-accent-text cursor-pointer"
+                        >
+                          Windows PC
+                        </button>{' '}
+                        browser install instead (zero Windows blocks).
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="p-3.5 rounded-xl bg-th-subtle/60 border border-th-border text-xs text-th-muted leading-relaxed">
-                    <strong className="text-th-text">Why did my downloaded ZIP have a .bat file?</strong>{' '}
-                    Websites export as raw code folders first. Follow these 3 quick steps once to turn that folder into a real <strong className="text-th-text">.exe Application</strong> (Windows) or <strong className="text-th-text">.app file</strong> (Mac)!
+                    <strong className="text-th-text">Building yourself from the GitHub ZIP folder?</strong>{' '}
+                    If you downloaded the source code ZIP instead of the installer above, follow these 3 steps to package it locally:
                   </div>
 
                   {/* Step 1 */}

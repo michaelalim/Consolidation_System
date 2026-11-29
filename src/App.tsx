@@ -17,7 +17,9 @@ import {
   HierarchyNodeUpdate,
 } from './types/fs';
 import {
+  DEFAULT_HIERARCHY_META,
   getGroupMetaKey,
+  getSectionMetaKey,
   getSubgroupMetaKey,
   getSubsectionMetaKey,
 } from './utils/hierarchyMeta';
@@ -56,10 +58,12 @@ const LOCAL_STORAGE_KEY_DEFAULT_DATA_CLEARED = 'deped_ro6_default_data_removed_v
 const LOCAL_STORAGE_KEY_SEMI_EXP_MIGRATED = 'deped_ro6_semi_exp_inventory_consumption_v1';
 const LOCAL_STORAGE_KEY_PERF_LINE_ITEMS_V2 = 'deped_ro6_perf_line_items_hierarchy_v2';
 const LOCAL_STORAGE_KEY_CASH_FLOWS_LINE_ITEMS_V2 = 'deped_ro6_cash_flows_line_items_v2';
+const LOCAL_STORAGE_KEY_CASH_INV_REC_UACS_V6 = 'deped_ro6_cash_inv_rec_uacs_items_v6';
 const LOCAL_STORAGE_KEY_SELECTED_DIVISION = 'deped_ro6_selected_division_v1';
 const LOCAL_STORAGE_KEY_SELECTED_YEAR = 'deped_ro6_selected_year_v1';
 const LOCAL_STORAGE_KEY_AGGREGATION_METADATA = 'deped_ro6_aggregation_metadata_v1';
 const LOCAL_STORAGE_KEY_HIERARCHY_META = 'deped_ro6_hierarchy_meta_v1';
+const LOCAL_STORAGE_KEY_CASH_UACS_META_V2 = 'deped_ro6_cash_uacs_meta_v2';
 const SESSION_STORAGE_KEY_YEAR = 'deped_ro6_selected_year_session_v1';
 const SESSION_STORAGE_KEY_STATEMENT = 'deped_ro6_selected_statement_session_v1';
 
@@ -241,6 +245,53 @@ export default function App() {
           }
         }
 
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_CASH_INV_REC_UACS_V6) !== 'true') {
+          const currentAssetUacsDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.subsection === 'Current Assets' &&
+              i.order < 280
+          );
+          const defaultById = new Map(currentAssetUacsDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = currentAssetUacsDefaults.filter((i) => !existingItemIds.has(i.id));
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_CASH_INV_REC_UACS_V6, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
         const existingIds = new Set(parsed.map((i) => i.id));
         const missingPerf = DEFAULT_PERFORMANCE_LINE_ITEMS.filter((i) => !existingIds.has(i.id));
         const missingCashFlows = DEFAULT_CASH_FLOWS_LINE_ITEMS.filter((i) => !existingIds.has(i.id));
@@ -364,18 +415,40 @@ export default function App() {
     });
   }, []);
 
-  // Hierarchy Meta Store (UACS codes for grandfather/father/subgroup nodes)
+  // Hierarchy Meta Store (UACS codes for section/grandfather/father/subgroup nodes)
   const [hierarchyMeta, setHierarchyMeta] = useState<HierarchyMetaStore>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_KEY_HIERARCHY_META);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') return parsed;
+        if (parsed && typeof parsed === 'object') {
+          const merged: HierarchyMetaStore = { ...DEFAULT_HIERARCHY_META, ...parsed };
+          if (localStorage.getItem(LOCAL_STORAGE_KEY_CASH_UACS_META_V2) !== 'true') {
+            const curAssetsKey = getSubsectionMetaKey('position', 'Current Assets');
+            if (merged[curAssetsKey]?.uacs === '1000000000') {
+              delete merged[curAssetsKey];
+            }
+            merged[getSectionMetaKey('position', 'ASSETS')] = merged[
+              getSectionMetaKey('position', 'ASSETS')
+            ] || { uacs: '1000000000' };
+            try {
+              localStorage.setItem(LOCAL_STORAGE_KEY_CASH_UACS_META_V2, 'true');
+            } catch {
+              // ignore storage write error
+            }
+          }
+          return merged;
+        }
       }
     } catch {
       // fallback
     }
-    return {};
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY_CASH_UACS_META_V2, 'true');
+    } catch {
+      // ignore storage write error
+    }
+    return { ...DEFAULT_HIERARCHY_META };
   });
 
   // Global Confirmation Modals for Cross-Component Prompting
@@ -637,7 +710,7 @@ export default function App() {
       ...DEFAULT_NET_ASSETS_LINE_ITEMS,
       ...DEFAULT_BUDGET_COMPARISON_LINE_ITEMS,
     ]);
-    setHierarchyMeta({});
+    setHierarchyMeta({ ...DEFAULT_HIERARCHY_META });
   };
 
   const handleUpdateHierarchyNode = useCallback((update: HierarchyNodeUpdate) => {
@@ -646,7 +719,18 @@ export default function App() {
     if (!trimmedName) return;
     const trimmedUacs = update.uacs?.trim() || undefined;
 
-    if (update.level === 'subsection') {
+    if (update.level === 'section' && update.oldSection) {
+      const secKey = getSectionMetaKey(stmt, update.oldSection);
+      setHierarchyMeta((prev) => {
+        const next = { ...prev };
+        if (trimmedUacs) {
+          next[secKey] = { uacs: trimmedUacs };
+        } else {
+          delete next[secKey];
+        }
+        return next;
+      });
+    } else if (update.level === 'subsection') {
       const oldSub = update.oldSubsection;
       if (trimmedName !== oldSub) {
         setLineItems((prev) =>
