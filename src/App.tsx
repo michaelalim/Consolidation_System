@@ -59,6 +59,26 @@ const LOCAL_STORAGE_KEY_SEMI_EXP_MIGRATED = 'deped_ro6_semi_exp_inventory_consum
 const LOCAL_STORAGE_KEY_PERF_LINE_ITEMS_V2 = 'deped_ro6_perf_line_items_hierarchy_v2';
 const LOCAL_STORAGE_KEY_CASH_FLOWS_LINE_ITEMS_V2 = 'deped_ro6_cash_flows_line_items_v2';
 const LOCAL_STORAGE_KEY_CASH_INV_REC_UACS_V6 = 'deped_ro6_cash_inv_rec_uacs_items_v6';
+const LOCAL_STORAGE_KEY_INVENTORIES_UACS_V7 = 'deped_ro6_inventories_uacs_items_v7';
+const LOCAL_STORAGE_KEY_INVENTORIES_UACS_V8 = 'deped_ro6_inventories_uacs_items_v8';
+const LOCAL_STORAGE_KEY_INV_PPE_UACS_V9 = 'deped_ro6_inv_ppe_uacs_items_v9';
+const LOCAL_STORAGE_KEY_PPE_INFRA_UACS_V10 = 'deped_ro6_ppe_infra_uacs_items_v10';
+const LOCAL_STORAGE_KEY_PPE_BLDG_MACH_UACS_V11 = 'deped_ro6_ppe_bldg_mach_uacs_items_v11';
+const LOCAL_STORAGE_KEY_PPE_MACH_TRANS_UACS_V12 = 'deped_ro6_ppe_mach_trans_uacs_items_v12';
+const LOCAL_STORAGE_KEY_PPE_TRANS_FURN_LEASE_UACS_V13 = 'deped_ro6_ppe_trans_furn_lease_uacs_items_v13';
+const LOCAL_STORAGE_KEY_PPE_LEASE_HERITAGE_SC_UACS_V14 = 'deped_ro6_ppe_lease_heritage_sc_uacs_items_v14';
+const LOCAL_STORAGE_KEY_PPE_SC_BEARER_CIP_UACS_V15 = 'deped_ro6_ppe_sc_bearer_cip_uacs_items_v15';
+const LOCAL_STORAGE_KEY_INTANGIBLE_ADV_PREP_UACS_V16 = 'deped_ro6_intangible_adv_prep_uacs_items_v16';
+const LOCAL_STORAGE_KEY_OTHER_ASSETS_LIAB_PAYABLES_V17 = 'deped_ro6_other_assets_liab_payables_v17';
+const LOCAL_STORAGE_KEY_LIAB_LOANS_IAP_INTRA_UACS_V18 = 'deped_ro6_liab_loans_iap_intra_uacs_v18';
+const LOCAL_STORAGE_KEY_LIAB_TRUST_DEFERRED_EQUITY_UACS_V19 = 'deped_ro6_liab_trust_deferred_equity_uacs_v19';
+const LOCAL_STORAGE_KEY_EQUITY_UNREALIZED_PERF_TAX_UACS_V20 = 'deped_ro6_equity_unrealized_perf_tax_uacs_v20';
+const LOCAL_STORAGE_KEY_PERF_TAX_GOODS_OTHERS_UACS_V21 = 'deped_ro6_perf_tax_goods_others_uacs_v21';
+const LOCAL_STORAGE_KEY_PERF_TAX_FP_SERVICE_UACS_V22 = 'deped_ro6_perf_tax_fp_service_uacs_v22';
+const LOCAL_STORAGE_KEY_PERF_SERVICE_BUSINESS_UACS_V23 = 'deped_ro6_perf_service_business_uacs_v23';
+const LOCAL_STORAGE_KEY_PERF_BUSINESS_INCOME_UACS_V24 = 'deped_ro6_perf_business_income_uacs_v24';
+const LOCAL_STORAGE_KEY_PERF_ASSIST_SHARES_GAINS_UACS_V25 = 'deped_ro6_perf_assist_shares_gains_uacs_v25';
+const LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26 = 'deped_ro6_perf_gains_nonop_ps_uacs_v26';
 const LOCAL_STORAGE_KEY_SELECTED_DIVISION = 'deped_ro6_selected_division_v1';
 const LOCAL_STORAGE_KEY_SELECTED_YEAR = 'deped_ro6_selected_year_v1';
 const LOCAL_STORAGE_KEY_AGGREGATION_METADATA = 'deped_ro6_aggregation_metadata_v1';
@@ -287,6 +307,1035 @@ export default function App() {
 
           try {
             localStorage.setItem(LOCAL_STORAGE_KEY_CASH_INV_REC_UACS_V6, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_INVENTORIES_UACS_V7) !== 'true') {
+          const inventoryUacsDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.group === 'Inventories' &&
+              i.order >= 260 &&
+              i.order <= 350
+          );
+          const invDefaultById = new Map(inventoryUacsDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = invDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingInvIds = new Set(parsed.map((i) => i.id));
+          const missingInvItems = inventoryUacsDefaults.filter((i) => !existingInvIds.has(i.id));
+          if (missingInvItems.length > 0) {
+            const next = [...parsed];
+            missingInvItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_INVENTORIES_UACS_V7, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_INVENTORIES_UACS_V8) !== 'true') {
+          const inventorySemiExpDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.group === 'Inventories' &&
+              i.order >= 352 &&
+              i.order <= 482
+          );
+          const invDefaultById = new Map(inventorySemiExpDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = invDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingInvIds = new Set(parsed.map((i) => i.id));
+          const missingInvItems = inventorySemiExpDefaults.filter((i) => !existingInvIds.has(i.id));
+          if (missingInvItems.length > 0) {
+            const next = [...parsed];
+            missingInvItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_INVENTORIES_UACS_V8, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_INV_PPE_UACS_V9) !== 'true') {
+          const invPpeUacsDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 490 &&
+              i.order <= 710
+          );
+          const defaultById = new Map(invPpeUacsDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = invPpeUacsDefaults.filter((i) => !existingItemIds.has(i.id));
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_INV_PPE_UACS_V9, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PPE_INFRA_UACS_V10) !== 'true') {
+          const ppeInfraUacsDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 720 &&
+              i.order <= 820
+          );
+          const defaultById = new Map(ppeInfraUacsDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = ppeInfraUacsDefaults.filter((i) => !existingItemIds.has(i.id));
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PPE_INFRA_UACS_V10, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PPE_BLDG_MACH_UACS_V11) !== 'true') {
+          const ppeBldgMachUacsDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 830 &&
+              i.order <= 1012
+          );
+          const defaultById = new Map(ppeBldgMachUacsDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = ppeBldgMachUacsDefaults.filter((i) => !existingItemIds.has(i.id));
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PPE_BLDG_MACH_UACS_V11, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PPE_MACH_TRANS_UACS_V12) !== 'true') {
+          const ppeMachTransUacsDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 1020 &&
+              i.order <= 1198
+          );
+          const defaultById = new Map(ppeMachTransUacsDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = ppeMachTransUacsDefaults.filter((i) => !existingItemIds.has(i.id));
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PPE_MACH_TRANS_UACS_V12, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PPE_TRANS_FURN_LEASE_UACS_V13) !== 'true') {
+          const ppeTransFurnLeaseDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 1199 &&
+              i.order <= 1273.03
+          );
+          const defaultById = new Map(ppeTransFurnLeaseDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = ppeTransFurnLeaseDefaults.filter((i) => !existingItemIds.has(i.id));
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PPE_TRANS_FURN_LEASE_UACS_V13, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PPE_LEASE_HERITAGE_SC_UACS_V14) !== 'true') {
+          const ppeLeaseHeritageScDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 1273.04 &&
+              i.order <= 1275.17
+          );
+          const defaultById = new Map(ppeLeaseHeritageScDefaults.map((i) => [i.id, i]));
+          const movedHeritageIds = new Set([
+            'heritage_historical_buildings',
+            'acc_dep_historical_buildings',
+            'heritage_other_assets',
+            'acc_dep_other_heritage',
+          ]);
+
+          const migratedMovedItems: LineItemDefinition[] = [];
+          parsed = parsed
+            .map((item) => {
+              const def = defaultById.get(item.id);
+              if (!def) return item;
+              const updated: LineItemDefinition = {
+                ...item,
+                name: def.name,
+                group: def.group,
+                subgroup: def.subgroup,
+                order: def.order,
+                uacs: item.uacs || def.uacs,
+                isContra: def.isContra,
+                parentItemId: def.parentItemId,
+              };
+              if (movedHeritageIds.has(item.id)) {
+                migratedMovedItems.push(updated);
+              }
+              return updated;
+            })
+            .filter((item) => !movedHeritageIds.has(item.id));
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const itemsToInsert = [
+            ...migratedMovedItems,
+            ...ppeLeaseHeritageScDefaults.filter(
+              (i) => !existingItemIds.has(i.id) && !movedHeritageIds.has(i.id)
+            ),
+          ].sort((a, b) => a.order - b.order);
+
+          if (itemsToInsert.length > 0) {
+            const next = [...parsed];
+            itemsToInsert.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PPE_LEASE_HERITAGE_SC_UACS_V14, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PPE_SC_BEARER_CIP_UACS_V15) !== 'true') {
+          const ppeScBearerCipDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 1275.18 &&
+              i.order <= 1280
+          );
+          const defaultById = new Map(ppeScBearerCipDefaults.map((i) => [i.id, i]));
+          const movedCipIds = new Set([
+            'cip_infrastructure_assets',
+            'cip_buildings_structures',
+          ]);
+
+          const migratedMovedCip: LineItemDefinition[] = [];
+          parsed = parsed
+            .map((item) => {
+              const def = defaultById.get(item.id);
+              if (!def) return item;
+              const updated: LineItemDefinition = {
+                ...item,
+                name: def.name,
+                group: def.group,
+                subgroup: def.subgroup,
+                order: def.order,
+                uacs: item.uacs || def.uacs,
+                isContra: def.isContra,
+                parentItemId: def.parentItemId,
+              };
+              if (movedCipIds.has(item.id)) {
+                migratedMovedCip.push(updated);
+              }
+              return updated;
+            })
+            .filter((item) => !movedCipIds.has(item.id));
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const itemsToInsert = [
+            ...migratedMovedCip,
+            ...ppeScBearerCipDefaults.filter(
+              (i) => !existingItemIds.has(i.id) && !movedCipIds.has(i.id)
+            ),
+          ].sort((a, b) => a.order - b.order);
+
+          if (itemsToInsert.length > 0) {
+            const next = [...parsed];
+            itemsToInsert.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PPE_SC_BEARER_CIP_UACS_V15, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_INTANGIBLE_ADV_PREP_UACS_V16) !== 'true') {
+          const intangibleAdvPrepDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              ((i.order >= 550 && i.order <= 604) || (i.order >= 1412 && i.order <= 1439.04))
+          );
+          const defaultById = new Map(intangibleAdvPrepDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = intangibleAdvPrepDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_INTANGIBLE_ADV_PREP_UACS_V16, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_OTHER_ASSETS_LIAB_PAYABLES_V17) !== 'true') {
+          const otherAssetsLiabPayablesDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              ((i.order >= 605 && i.order <= 640.5) || (i.order >= 1439.11 && i.order <= 1488))
+          );
+          const defaultById = new Map(otherAssetsLiabPayablesDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = otherAssetsLiabPayablesDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_OTHER_ASSETS_LIAB_PAYABLES_V17, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_LIAB_LOANS_IAP_INTRA_UACS_V18) !== 'true') {
+          const liabLoansIapIntraDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 1488.1 &&
+              i.order <= 1600
+          );
+          const defaultById = new Map(liabLoansIapIntraDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = liabLoansIapIntraDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_LIAB_LOANS_IAP_INTRA_UACS_V18, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_LIAB_TRUST_DEFERRED_EQUITY_UACS_V19) !== 'true') {
+          const trustDeferredEquityDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              i.order >= 1610 &&
+              i.order <= 1650
+          );
+          const defaultById = new Map(trustDeferredEquityDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = trustDeferredEquityDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_LIAB_TRUST_DEFERRED_EQUITY_UACS_V19, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_EQUITY_UNREALIZED_PERF_TAX_UACS_V20) !== 'true') {
+          const posUnrealizedDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) => (i.statementType || 'position') === 'position' && i.order === 1660
+          );
+          const perfTaxDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1001 && i.order <= 1001.312
+          );
+          const perfDefaultById = new Map(perfTaxDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const next = [...parsed];
+
+          posUnrealizedDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+
+          perfTaxDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order)
+            .forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+
+          parsed = next;
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_EQUITY_UNREALIZED_PERF_TAX_UACS_V20, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_TAX_GOODS_OTHERS_UACS_V21) !== 'true') {
+          const perfTaxGoodsOthersDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1001.313 && i.order <= 1001.405
+          );
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfTaxGoodsOthersDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_TAX_GOODS_OTHERS_UACS_V21, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_TAX_FP_SERVICE_UACS_V22) !== 'true') {
+          const perfTaxFpServiceDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1001.410 && i.order <= 1006.32
+          );
+          const perfDefaultById = new Map(perfTaxFpServiceDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfTaxFpServiceDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_TAX_FP_SERVICE_UACS_V22, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_SERVICE_BUSINESS_UACS_V23) !== 'true') {
+          const perfServiceBusinessDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1006.33 && i.order <= 1012.11
+          );
+          const perfDefaultById = new Map(perfServiceBusinessDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfServiceBusinessDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_SERVICE_BUSINESS_UACS_V23, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_BUSINESS_INCOME_UACS_V24) !== 'true') {
+          const perfBusinessIncomeDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1012.12 && i.order <= 1014.99
+          );
+          const perfDefaultById = new Map(perfBusinessIncomeDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfBusinessIncomeDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_BUSINESS_INCOME_UACS_V24, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_ASSIST_SHARES_GAINS_UACS_V25) !== 'true') {
+          const perfAssistSharesGainsDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) =>
+              (i.order >= 1015.01 && i.order <= 1016.90) ||
+              (i.order >= 1501 && i.order <= 1507)
+          );
+          const perfDefaultById = new Map(perfAssistSharesGainsDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfAssistSharesGainsDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_ASSIST_SHARES_GAINS_UACS_V25, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26) !== 'true') {
+          const perfGainsNonOpPsDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) =>
+              (i.order >= 1016.91 && i.order <= 1017) ||
+              (i.order >= 1101 && i.order <= 1107) ||
+              (i.order >= 1601.1 && i.order <= 1603)
+          );
+          const perfDefaultById = new Map(perfGainsNonOpPsDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfGainsNonOpPsDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26, 'true');
           } catch {
             // ignore storage write error
           }

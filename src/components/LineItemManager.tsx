@@ -167,7 +167,12 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       'Financial Assistance/Subsidy from NGAs, LGUs, GOCCs',
       'Less: Financial Assistance/Subsidy to NGAs, LGUs, GOCCs',
     ],
-    'Other Non-Operating Income': ['Sale of Assets', 'Gains'],
+    'Other Non-Operating Income': [
+      'Sale of Assets',
+      'Reversal of Impairment Loss',
+      'Miscellaneous Income',
+      'Gains',
+    ],
     'Losses': ['Losses'],
     'Cash Flows from Operating Activities': [
       'Receipt of Notice of Cash Allocation',
@@ -228,6 +233,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       'Balance at End of Period',
     ],
     'Non-Current Assets': [
+      'Investment Property',
       'Property, Plant and Equipment',
       'Heritage Assets',
       'Biological Assets',
@@ -239,10 +245,12 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       'Inter-Agency Payables',
       'Intra-Agency Payables',
       'Trust Liabilities',
+      'Deferred Credits/Unearned Revenue',
+      'Provisions',
       'Other Payables',
     ],
     'Non-Current Liabilities': ['Non-Current Payables'],
-    'Net Assets/Equity': ['Government Equity'],
+    'Net Assets/Equity': ['Government Equity', 'Intermediate Accounts', 'Unrealized Gain/(Loss)'],
     'Receipts': ['RECEIPTS'],
     'Payments': ['PAYMENTS'],
   };
