@@ -374,6 +374,7 @@ interface ImportReviewRowProps {
   onUpdateManualRowName: (rowId: string, value: string) => void;
   onUpdateManualRowAmount: (rowId: string, targetId: string, rawInput: string) => void;
   onBlurManualRowAmount: (rowId: string, targetId: string) => void;
+  onResetRowAmount: (rowId: string, targetId: string) => void;
   onSelectLineItem: (rowId: string, lineItemId: string) => void;
   onDropdownOpenChange: (rowId: string, open: boolean) => void;
   onToggleRememberAlias: (rowId: string, checked: boolean) => void;
@@ -409,6 +410,7 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
   onUpdateManualRowName,
   onUpdateManualRowAmount,
   onBlurManualRowAmount,
+  onResetRowAmount,
   onSelectLineItem,
   onDropdownOpenChange,
   onToggleRememberAlias,
@@ -718,65 +720,32 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
           </div>
         )}
         {isDup && dupInfo && (
-          <div className="rounded-lg bg-amber-500/15 border border-amber-500/40 px-2.5 py-2 text-sm font-bold text-amber-900 dark:text-amber-200 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-            <span className="inline-flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>
-                Duplicate with{' '}
-                {dupInfo.peers.map((peer, idx) => (
-                  <React.Fragment key={peer.rowId}>
-                    {idx > 0 && ', '}
-                    <button
-                      type="button"
-                      onClick={() => onJumpToRow(peer.rowId)}
-                      className="underline decoration-amber-500/70 underline-offset-2 hover:text-amber-700 dark:hover:text-amber-100 cursor-pointer font-extrabold"
-                    >
-                      {peer.rowId.startsWith('manual-row-')
-                        ? 'Manual Line'
-                        : `Excel Row ${peer.excelRowNumber}${
-                            peer.sourceColLetter && peer.sourceColLetter !== '?'
-                              ? ` (${peer.sourceColLetter})`
-                              : ''
-                          }`}
-                    </button>
-                  </React.Fragment>
-                ))}
-              </span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              Same account as{' '}
+              {dupInfo.peers.map((peer, idx) => (
+                <React.Fragment key={peer.rowId}>
+                  {idx > 0 && ', '}
+                  <button
+                    type="button"
+                    onClick={() => onJumpToRow(peer.rowId)}
+                    className="underline decoration-amber-500/70 underline-offset-2 hover:text-th-text cursor-pointer font-bold"
+                  >
+                    {peer.rowId.startsWith('manual-row-') ? 'an added line' : `Row ${peer.excelRowNumber}`}
+                  </button>
+                </React.Fragment>
+              ))}
             </span>
-            <span className="text-xs font-mono tabular-nums font-semibold text-amber-950 dark:text-amber-100">
-              — Total if aggregated:{' '}
-              {enabledTargets
-                .map((t) => {
-                  const combined =
-                    (row.amountsByTargetId[t.id] ?? 0) +
-                    dupInfo.peers.reduce(
-                      (s, p) => s + (p.amountsByTargetId[t.id] ?? 0),
-                      0
-                    );
-                  return `FY ${t.targetYear}: ₱${formatAccounting(combined)}`;
-                })
-                .join(' · ')}
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => onAcceptDuplicateGroup(row.selectedLineItemId)}
-                className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer transition-colors"
-                title="Accept this duplication and aggregate all matching rows together"
-              >
-                <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>Accept &amp; Aggregate</span>
-              </button>
-              {showCompareDupButton && (
-                <button
-                  type="button"
-                  onClick={onShowDuplicatesFilter}
-                  className="text-xs px-2 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 text-amber-950 dark:text-amber-100 font-bold cursor-pointer transition-colors"
-                >
-                  Compare Side-by-Side
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => onAcceptDuplicateGroup(row.selectedLineItemId)}
+              className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer transition-colors"
+              title="Add these rows together into one amount"
+            >
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>Combine</span>
+            </button>
           </div>
         )}
         {isAcceptedDup && acceptedDupInfo && (
@@ -959,29 +928,52 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
             key={target.id}
             className="min-w-0 text-right pt-1 space-y-0.5"
           >
-            {isManualRow ? (
-              <input
-                type="text"
-                value={manualRawText}
-                onChange={(e) =>
-                  onUpdateManualRowAmount(row.rowId, target.id, e.target.value)
-                }
-                onBlur={() => onBlurManualRowAmount(row.rowId, target.id)}
-                placeholder="0.00"
-                aria-label={`FY ${target.targetYear} amount`}
-                className="w-full px-2.5 py-1.5 text-right font-mono text-base font-bold text-th-text bg-th-input border-2 border-th-border-strong rounded-xl focus:outline-none focus:border-th-accent tabular-nums"
-              />
-            ) : (
-              <div
-                className={`font-mono text-base font-bold tabular-nums whitespace-nowrap pt-1 ${
-                  val === null || val === undefined || isZeroVal
-                    ? 'text-th-muted'
-                    : 'text-th-text'
-                }`}
-              >
-                {val !== null && val !== undefined ? formatAccounting(val) : '—'}
-              </div>
-            )}
+            {(() => {
+              const original = row.originalAmountsByTargetId?.[target.id];
+              const hasOriginal = row.originalAmountsByTargetId !== undefined && target.id in (row.originalAmountsByTargetId || {});
+              const isChanged =
+                hasOriginal && Math.abs((original ?? 0) - (val ?? 0)) >= 0.005;
+              return (
+                <>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={manualRawText}
+                    onChange={(e) => onUpdateManualRowAmount(row.rowId, target.id, e.target.value)}
+                    onBlur={() => onBlurManualRowAmount(row.rowId, target.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
+                    placeholder="0.00"
+                    title="Click to change this amount"
+                    aria-label={`FY ${target.targetYear} amount for ${row.rawName || 'this row'}`}
+                    className={`w-full px-2.5 py-1.5 text-right font-mono text-base font-bold tabular-nums rounded-xl border-2 transition-colors focus:outline-none focus:border-th-accent focus:bg-th-input ${
+                      isChanged
+                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-th-text'
+                        : isManualRow
+                        ? 'bg-th-input border-th-border-strong text-th-text'
+                        : `bg-transparent border-dashed border-th-border hover:border-th-border-strong hover:bg-th-input ${
+                            val === null || val === undefined || isZeroVal ? 'text-th-muted' : 'text-th-text'
+                          }`
+                    }`}
+                  />
+                  {isChanged && (
+                    <div className="flex items-center justify-end gap-2 text-xs text-amber-800 dark:text-amber-300 whitespace-nowrap">
+                      <span className="font-mono tabular-nums">
+                        Excel: {original !== null && original !== undefined ? formatAccounting(original) : '—'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onResetRowAmount(row.rowId, target.id)}
+                        className="font-bold underline underline-offset-2 hover:text-th-text cursor-pointer"
+                      >
+                        Undo
+                      </button>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
             {rowDbDiff && (
               <div className="text-xs font-mono font-semibold text-amber-800 dark:text-amber-300 tabular-nums whitespace-nowrap">
                 DB: ₱{formatAccounting(rowDbDiff.databaseAmount)}
@@ -2972,21 +2964,48 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       setManualAmountTextByKey((prev) => ({ ...prev, [cellKey]: rawInput }));
       const parsedVal = rawInput.trim() === '' ? null : parseNumberInput(rawInput);
       setRows((prev) =>
-        prev.map((r) =>
-          r.rowId === rowId
-            ? {
-                ...r,
-                amountsByTargetId: {
-                  ...r.amountsByTargetId,
-                  [targetId]: parsedVal,
-                },
-              }
-            : r
-        )
+        prev.map((r) => {
+          if (r.rowId !== rowId) return r;
+          const isUploaded = !r.rowId.startsWith('manual-row-');
+          const keepOriginal =
+            isUploaded && !(r.originalAmountsByTargetId && targetId in r.originalAmountsByTargetId);
+          return {
+            ...r,
+            amountsByTargetId: {
+              ...r.amountsByTargetId,
+              [targetId]: parsedVal,
+            },
+            originalAmountsByTargetId: keepOriginal
+              ? { ...(r.originalAmountsByTargetId || {}), [targetId]: r.amountsByTargetId[targetId] ?? null }
+              : r.originalAmountsByTargetId,
+          };
+        })
       );
     },
     []
   );
+
+  /** Put an uploaded amount back to the value read from Excel. */
+  const handleResetRowAmount = useCallback((rowId: string, targetId: string) => {
+    const cellKey = `${rowId}::${targetId}`;
+    setManualAmountTextByKey((prev) => {
+      if (!(cellKey in prev)) return prev;
+      const next = { ...prev };
+      delete next[cellKey];
+      return next;
+    });
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.rowId !== rowId || !r.originalAmountsByTargetId || !(targetId in r.originalAmountsByTargetId)) return r;
+        const { [targetId]: original, ...restOriginals } = r.originalAmountsByTargetId;
+        return {
+          ...r,
+          amountsByTargetId: { ...r.amountsByTargetId, [targetId]: original ?? null },
+          originalAmountsByTargetId: restOriginals,
+        };
+      })
+    );
+  }, []);
 
   const handleBlurManualRowAmount = useCallback((rowId: string, targetId: string) => {
     const cellKey = `${rowId}::${targetId}`;
@@ -4506,7 +4525,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       }`}
                     >
                       <FileText className="w-3.5 h-3.5 shrink-0" />
-                      <span>Draft Financial Statement</span>
+                      <span>Preview statement</span>
                     </button>
                     <button
                       type="button"
@@ -4518,7 +4537,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       }`}
                     >
                       <ListChecks className="w-3.5 h-3.5 shrink-0" />
-                      <span>Add / Edit Line Items</span>
+                      <span>Edit accounts &amp; amounts</span>
                     </button>
                   </div>
 
@@ -5082,7 +5101,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5 shrink-0" />
-                    <span>Draft Financial Statement</span>
+                    <span>Preview statement</span>
                   </button>
                   <button
                     type="button"
@@ -5094,7 +5113,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     }`}
                   >
                     <ListChecks className="w-3.5 h-3.5 shrink-0" />
-                    <span>Add / Edit Line Items ({stats.total})</span>
+                    <span>Edit accounts &amp; amounts ({stats.total})</span>
                   </button>
                 </div>
 
@@ -5130,7 +5149,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-800 dark:text-amber-200 font-bold text-xs cursor-pointer"
                       >
                         <AlertTriangle className="w-3 h-3 shrink-0" />
-                        <span>{duplicateLineItemIds.size} dup</span>
+                        <span>{duplicateLineItemIds.size} repeated</span>
                       </button>
                     </>
                   )}
@@ -5157,24 +5176,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 <button
                   type="button"
                   onClick={() => setIsColumnSettingsOpen((prev) => !prev)}
-                  title="Details don't match your file? Click to preview the Excel sheet and change which columns or row are used."
-                  className="text-xs sm:text-sm text-th-muted hover:text-th-text transition-colors cursor-pointer flex items-center gap-1.5 min-w-0"
-                >
-                  <span className="font-semibold text-th-text truncate max-w-[165px]" title={selectedSheetName}>
-                    {selectedSheetName || 'Sheet'}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="whitespace-nowrap">
-                    {enabledTargets.length > 0
-                      ? enabledTargets.map((t) => `FY ${t.targetYear} (${t.colLetter})`).join(', ')
-                      : 'No columns'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsColumnSettingsOpen((prev) => !prev)}
-                  title="Click if you want to change which Excel column or starting row the data comes from"
+                  title={`Reading sheet "${selectedSheetName || 'Sheet'}", ${
+                    enabledTargets.length > 0
+                      ? enabledTargets.map((t) => `FY ${t.targetYear} from column ${t.colLetter}`).join(', ')
+                      : 'no year columns yet'
+                  }. Click to change which columns or starting row are used.`}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isColumnSettingsOpen
                       ? 'bg-th-accent/12 text-th-text border-th-accent'
@@ -5646,13 +5652,20 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               }
 
               return (
-                <section className="space-y-2.5">
+                <section
+                  className={`space-y-2.5 ${
+                    step3ViewMode === 'accounts'
+                      ? 'sticky -top-5 z-20 bg-th-surface rounded-xl shadow-md'
+                      : ''
+                  }`}
+                >
                   {hasPositionIssue ? (
                     <div className="rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/35 px-3.5 py-2.5 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100">
                           <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
-                          <span>Balance Sheet Audit Check</span>
+                          <span>Balance Sheet check</span>
+                          <span className="font-medium text-amber-800/80 dark:text-amber-200/70">· updates as you edit</span>
                         </div>
                         <button
                           type="button"
@@ -5665,30 +5678,37 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       </div>
 
                       <div className="divide-y divide-amber-300/60 dark:divide-amber-800/60">
-                        {auditDiscrepancies.map((d) => {
-                          const isActive = activeDiscrepancy?.id === d.id;
+                        {/* One line per year: every problem for that year, and one button */}
+                        {Object.values(
+                          auditDiscrepancies.reduce(
+                            (acc, d) => {
+                              const k = `${d.yearLabel}|${d.colLetter}`;
+                              (acc[k] ||= { key: k, label: d.yearLabel, items: [] as typeof auditDiscrepancies }).items.push(d);
+                              return acc;
+                            },
+                            {} as Record<string, { key: string; label: string; items: typeof auditDiscrepancies }>
+                          )
+                        ).map((g) => {
+                          const isActive = g.items.some((d) => activeDiscrepancy?.id === d.id);
                           return (
                             <div
-                              key={d.id}
-                              className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
+                              key={g.key}
+                              className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm"
                             >
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-amber-950 dark:text-amber-100 min-w-0">
-                                <span className="font-bold whitespace-nowrap">
-                                  {d.yearLabel} ({d.colLetter})
-                                </span>
-                                <span aria-hidden="true" className="opacity-50">·</span>
-                                <span className="font-medium">{d.shortMessage}</span>
+                                <span className="font-bold whitespace-nowrap">{g.label}:</span>
+                                <span className="font-medium">{g.items.map((d) => d.shortMessage).join(' · ')}</span>
                               </div>
                               <button
                                 type="button"
-                                onClick={() => handleReviewDiscrepancy(d)}
+                                onClick={() => handleReviewDiscrepancy(g.items[0])}
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
                                   isActive
                                     ? 'bg-amber-600 text-white border-amber-600'
                                     : 'bg-th-surface hover:bg-th-subtle-hover text-th-text border-amber-400 dark:border-amber-700'
                                 }`}
                               >
-                                <span>{isActive ? 'Inspecting in Statement' : 'Review Line Items'}</span>
+                                <span>{isActive ? 'Showing in statement' : 'Show where'}</span>
                                 <ArrowRight className="w-3 h-3" />
                               </button>
                             </div>
@@ -5898,30 +5918,37 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       </div>
 
                       <div className="divide-y divide-amber-300/60 dark:divide-amber-800/60">
-                        {auditDiscrepancies.map((d) => {
-                          const isActive = activeDiscrepancy?.id === d.id;
+                        {/* One line per year: every problem for that year, and one button */}
+                        {Object.values(
+                          auditDiscrepancies.reduce(
+                            (acc, d) => {
+                              const k = `${d.yearLabel}|${d.colLetter}`;
+                              (acc[k] ||= { key: k, label: d.yearLabel, items: [] as typeof auditDiscrepancies }).items.push(d);
+                              return acc;
+                            },
+                            {} as Record<string, { key: string; label: string; items: typeof auditDiscrepancies }>
+                          )
+                        ).map((g) => {
+                          const isActive = g.items.some((d) => activeDiscrepancy?.id === d.id);
                           return (
                             <div
-                              key={d.id}
-                              className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
+                              key={g.key}
+                              className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm"
                             >
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-amber-950 dark:text-amber-100 min-w-0">
-                                <span className="font-bold whitespace-nowrap">
-                                  {d.yearLabel} ({d.colLetter})
-                                </span>
-                                <span aria-hidden="true" className="opacity-50">·</span>
-                                <span className="font-medium">{d.shortMessage}</span>
+                                <span className="font-bold whitespace-nowrap">{g.label}:</span>
+                                <span className="font-medium">{g.items.map((d) => d.shortMessage).join(' · ')}</span>
                               </div>
                               <button
                                 type="button"
-                                onClick={() => handleReviewDiscrepancy(d)}
+                                onClick={() => handleReviewDiscrepancy(g.items[0])}
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
                                   isActive
                                     ? 'bg-amber-600 text-white border-amber-600'
                                     : 'bg-th-surface hover:bg-th-subtle-hover text-th-text border-amber-400 dark:border-amber-700'
                                 }`}
                               >
-                                <span>{isActive ? 'Inspecting in Statement' : 'Review Line Items'}</span>
+                                <span>{isActive ? 'Showing in statement' : 'Show where'}</span>
                                 <ArrowRight className="w-3 h-3" />
                               </button>
                             </div>
@@ -6524,112 +6551,88 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             {step3ViewMode === 'accounts' &&
               (duplicateGroups.length > 0 ||
                 (filterMode === 'duplicates' && activePendingDupRowIds.size > 0)) && (
-              <div className="rounded-xl bg-amber-500/10 dark:bg-amber-500/12 border-2 border-amber-500/50 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
+              <div className="rounded-xl bg-amber-500/10 dark:bg-amber-500/12 border border-amber-500/50 px-4 py-3 space-y-3">
+                <div className="flex items-start gap-2.5">
                   <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                  <div className="text-sm leading-relaxed min-w-0">
-                    {duplicateGroups.length > 0 ? (
-                      <>
-                        <span className="font-bold text-amber-900 dark:text-amber-200">
-                          {duplicateGroups.length === 1
-                            ? 'Duplicate official account detected:'
-                            : `${duplicateGroups.length} duplicate official accounts detected:`}
-                        </span>{' '}
-                        <span className="text-th-text font-medium">
-                          Accept the duplication to aggregate them with an audit note, or skip/reassign individual rows below:
-                        </span>
-                        <div className="flex flex-col gap-2 mt-2">
-                          {duplicateGroups.map((grp) => {
-                            const combinedSummary = enabledTargets
-                              .map((t) => {
-                                const sum = grp.rows.reduce(
-                                  (acc, r) => acc + (r.amountsByTargetId[t.id] ?? 0),
-                                  0
-                                );
-                                return `FY ${t.targetYear}: ₱${formatAccounting(sum)}`;
-                              })
-                              .join(' · ');
-                            return (
-                              <div key={grp.lineItemId} className="flex flex-wrap items-center gap-2 text-sm">
-                                {duplicateGroups.length > 1 && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-900 dark:text-amber-200 text-xs font-extrabold">
-                                    #{grp.groupNumber}
-                                  </span>
-                                )}
-                                <span className="font-bold text-th-text">{grp.officialName}:</span>
-                                {grp.rows.map((r, idx) => (
-                                  <React.Fragment key={r.rowId}>
-                                    {idx > 0 && <span className="text-th-muted">&amp;</span>}
-                                    <button
-                                      type="button"
-                                      onClick={() => jumpToAccountRow(r.rowId)}
-                                      className="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-900 dark:text-amber-200 font-bold text-xs cursor-pointer transition-colors"
-                                    >
-                                      {r.rowId.startsWith('manual-row-')
-                                        ? 'Manual Line'
-                                        : `Row ${r.excelRowNumber}${
-                                            r.sourceColLetter && r.sourceColLetter !== '?'
-                                              ? ` (${r.sourceColLetter})`
-                                              : ''
-                                          }`}
-                                    </button>
-                                  </React.Fragment>
-                                ))}
-                                {combinedSummary && (
-                                  <span className="text-xs font-mono tabular-nums font-bold text-amber-900 dark:text-amber-200">
-                                    (Combined: {combinedSummary})
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => handleAcceptDuplicateGroup(grp.lineItemId)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors shadow-2xs"
-                                >
-                                  <Check className="w-3.5 h-3.5 shrink-0" />
-                                  <span>Accept &amp; Aggregate</span>
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-bold text-amber-900 dark:text-amber-200">
-                          Reclassifying duplicate row:
-                        </span>{' '}
-                        <span className="text-th-text font-medium">
-                          Select the proper official account below (or Skip). Once assigned to a unique account, it will be cleared from Duplicates automatically.
-                        </span>
-                      </>
-                    )}
-                  </div>
+                  {duplicateGroups.length > 0 ? (
+                    <div className="min-w-0">
+                      <div className="text-base font-bold text-th-text">
+                        {duplicateGroups.length === 1
+                          ? '1 account appears more than once in your file'
+                          : `${duplicateGroups.length} accounts appear more than once in your file`}
+                      </div>
+                      <div className="text-sm text-th-muted">
+                        Click <strong className="text-th-text">Combine</strong> to add the rows together, or click a row
+                        number to change its account.
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="min-w-0">
+                      <div className="text-base font-bold text-th-text">Choose a different account for this row</div>
+                      <div className="text-sm text-th-muted">
+                        Pick the right account below, or untick Include. It leaves this list once it no longer repeats
+                        another row.
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div className="shrink-0 flex flex-wrap items-center gap-2">
+
+                {duplicateGroups.length > 0 && (
+                  <ul className="divide-y divide-amber-500/25 rounded-lg bg-th-surface/70 border border-amber-500/30">
+                    {duplicateGroups.map((grp) => (
+                      <li key={grp.lineItemId} className="px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <span className="font-bold text-th-text min-w-0">{grp.officialName}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 text-sm text-th-muted">
+                          {grp.rows.map((r) => (
+                            <button
+                              key={r.rowId}
+                              type="button"
+                              onClick={() => jumpToAccountRow(r.rowId)}
+                              title="Go to this row"
+                              className="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-amber-900 dark:text-amber-200 font-bold text-xs cursor-pointer transition-colors"
+                            >
+                              {r.rowId.startsWith('manual-row-') ? 'Added line' : `Row ${r.excelRowNumber}`}
+                            </button>
+                          ))}
+                        </span>
+                        <span className="text-xs text-th-muted font-mono tabular-nums">
+                          {enabledTargets
+                            .map((t) => {
+                              const sum = grp.rows.reduce((acc, r) => acc + (r.amountsByTargetId[t.id] ?? 0), 0);
+                              return `FY ${t.targetYear} ₱${formatAccounting(sum)}`;
+                            })
+                            .join(' · ')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleAcceptDuplicateGroup(grp.lineItemId)}
+                          className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer transition-colors"
+                        >
+                          <Check className="w-4 h-4 shrink-0" />
+                          <span>Combine</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
                   {duplicateGroups.length > 1 && (
                     <button
                       type="button"
                       onClick={handleAcceptAllDuplicateGroups}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Check className="w-4 h-4 shrink-0" />
-                      <span>Accept All ({duplicateGroups.length})</span>
+                      <span>Combine all ({duplicateGroups.length})</span>
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={() =>
-                      setFilterMode((prev) => (prev === 'duplicates' ? 'all' : 'duplicates'))
-                    }
-                    className={`px-3.5 py-2 min-h-[40px] rounded-xl text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                      filterMode === 'duplicates'
-                        ? 'bg-th-surface hover:bg-th-subtle border-2 border-th-border-strong text-th-text'
-                        : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-xs'
-                    }`}
+                    onClick={() => setFilterMode((prev) => (prev === 'duplicates' ? 'all' : 'duplicates'))}
+                    className="px-3.5 py-2 min-h-[40px] rounded-xl text-sm font-bold transition-colors cursor-pointer whitespace-nowrap bg-th-surface hover:bg-th-subtle border border-th-border-strong text-th-text"
                   >
-                    {filterMode === 'duplicates'
-                      ? `Show All ${stats.total} Rows`
-                      : `Compare ${duplicateRowCount} Duplicates Side-by-Side`}
+                    {filterMode === 'duplicates' ? `Show all ${stats.total} rows` : `Show only these ${duplicateRowCount} rows`}
                   </button>
                 </div>
               </div>
@@ -7025,11 +7028,20 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             ) : (
               (() => {
                 const gridCols = `104px minmax(200px, 1.15fr) minmax(250px, 1.35fr) ${enabledTargets
-                  .map(() => 'minmax(128px, 0.72fr)')
+                  .map(() => 'minmax(176px, 0.8fr)')
                   .join(' ')}`;
-                const minTableWidthPx = 640 + enabledTargets.length * 136;
+                const minTableWidthPx = 640 + enabledTargets.length * 184;
 
                 return (
+                  <div className="space-y-2">
+                  <p className="flex items-center gap-2 text-sm text-th-muted">
+                    <Pencil className="w-4 h-4 shrink-0 text-th-accent-text" />
+                    <span>
+                      To fix a row, click its <strong className="text-th-text">account</strong> or any{' '}
+                      <strong className="text-th-text">amount</strong> and change it. Changed amounts turn yellow;
+                      click <strong className="text-th-text">Undo</strong> to go back to the Excel value.
+                    </span>
+                  </p>
                   <div className="border-2 border-th-border-strong rounded-2xl overflow-hidden bg-th-surface shadow-xs">
                     <div className="overflow-x-auto">
                       <div className="w-full" style={{ minWidth: `${minTableWidthPx}px` }}>
@@ -7114,6 +7126,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                                 onUpdateManualRowName={handleUpdateManualRowName}
                                 onUpdateManualRowAmount={handleUpdateManualRowAmount}
                                 onBlurManualRowAmount={handleBlurManualRowAmount}
+                                onResetRowAmount={handleResetRowAmount}
                                 onSelectLineItem={handleSelectRowLineItem}
                                 onDropdownOpenChange={handleRowDropdownOpenChange}
                                 onToggleRememberAlias={handleToggleRememberAlias}
@@ -7141,6 +7154,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                         </div>
                       </div>
                     </div>
+                  </div>
                   </div>
                 );
               })()

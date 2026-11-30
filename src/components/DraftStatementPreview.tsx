@@ -1008,7 +1008,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-th-text text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{unmatchedCount > 0 ? 'Fix Line Items' : 'Add / Edit Line Items'}</span>
+                <span>{unmatchedCount > 0 ? 'Fix accounts' : 'Edit accounts & amounts'}</span>
               </button>
             </div>
           ) : auditMarkerList.length > 0 ? (

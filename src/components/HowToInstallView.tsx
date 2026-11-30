@@ -228,53 +228,41 @@ const PROBLEMS: { q: string; a: React.ReactNode }[] = [
   },
 ];
 
-export const HowToInstallView: React.FC = () => {
+/**
+ * The Windows picture steps and "Having a problem?" answers. Used on the How to Install page,
+ * in the Install Desktop App box and in Settings, so all three always show the same guide.
+ * `compact` fits smaller spaces (the install box and Settings).
+ */
+export const WindowsInstallSteps: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  const card = compact
+    ? 'rounded-xl border border-th-border bg-th-subtle/40 p-4'
+    : 'civic-card p-5 sm:p-6';
   return (
-    <div className="space-y-6 max-w-4xl">
-      {/* Before you start */}
-      <section className="civic-card p-5 sm:p-6">
-        <h2 className="font-display text-xl font-bold text-th-text">Before you start</h2>
-        <ul className="mt-3 space-y-2 text-base text-th-text leading-relaxed">
-          <li className="flex gap-2.5">
-            <Check className="w-5 h-5 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>
-              You need a <Strong>Windows computer</Strong> that is connected to the <Strong>internet</Strong>.
-            </span>
-          </li>
-          <li className="flex gap-2.5">
-            <Check className="w-5 h-5 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>
-              It takes about <Strong>5 minutes</Strong>. You only do this <Strong>once</Strong>.
-            </span>
-          </li>
-          <li className="flex gap-2.5">
-            <Check className="w-5 h-5 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>
-              Follow the steps in order. In each picture, <Strong>click what is circled in red</Strong>.
-            </span>
-          </li>
-        </ul>
-      </section>
-
-      {/* Steps */}
-      <ol className="space-y-5" aria-label="Steps to install on Windows">
+    <div className={compact ? 'space-y-4' : 'space-y-6'}>
+      <ol className={compact ? 'space-y-3' : 'space-y-5'} aria-label="Steps to install on Windows">
         {STEPS.map((step, idx) => (
-          <li key={step.title} className="civic-card p-5 sm:p-6">
-            <div className="flex items-start gap-4">
+          <li key={step.title} className={card}>
+            <div className="flex items-start gap-3 sm:gap-4">
               <span
-                className="shrink-0 w-11 h-11 rounded-full bg-th-accent text-th-accent-fg flex items-center justify-center font-display text-xl font-bold"
+                className={`shrink-0 rounded-full bg-th-accent text-th-accent-fg flex items-center justify-center font-display font-bold ${
+                  compact ? 'w-9 h-9 text-lg' : 'w-11 h-11 text-xl'
+                }`}
                 aria-hidden="true"
               >
                 {idx + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <h3 className="font-display text-xl font-bold text-th-text leading-snug">
+                <h3
+                  className={`font-display font-bold text-th-text leading-snug ${
+                    compact ? 'text-lg' : 'text-xl'
+                  }`}
+                >
                   <span className="sr-only">Step {idx + 1}: </span>
                   {step.title}
                 </h3>
                 <div className="mt-2 text-base text-th-text leading-relaxed">{step.body}</div>
                 {step.tip && (
-                  <p className="mt-3 flex gap-2 text-[0.95rem] text-th-muted leading-relaxed bg-th-subtle border border-th-border rounded-lg px-3 py-2.5">
+                  <p className="mt-3 flex gap-2 text-[0.95rem] text-th-muted leading-relaxed bg-th-surface border border-th-border rounded-lg px-3 py-2.5">
                     <Lightbulb className="w-5 h-5 shrink-0 mt-0.5 text-amber-500" />
                     <span>{step.tip}</span>
                   </p>
@@ -285,14 +273,15 @@ export const HowToInstallView: React.FC = () => {
               src={step.image}
               alt={step.alt}
               loading="lazy"
-              className="mt-4 w-full max-w-[640px] mx-auto block rounded-xl border border-th-border"
+              className={`mt-4 w-full mx-auto block rounded-xl border border-th-border ${
+                compact ? 'max-w-[560px]' : 'max-w-[640px]'
+              }`}
             />
           </li>
         ))}
       </ol>
 
-      {/* Problems */}
-      <section className="civic-card p-5 sm:p-6">
+      <section className={card}>
         <h2 className="font-display text-xl font-bold text-th-text flex items-center gap-2">
           <Info className="w-5 h-5 text-th-accent-text" />
           Having a problem?
@@ -313,3 +302,37 @@ export const HowToInstallView: React.FC = () => {
     </div>
   );
 };
+
+/** Short "what you need" list shown before the steps. */
+export const BeforeYouStart: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
+  <section className={compact ? 'rounded-xl border border-th-border bg-th-subtle/40 p-4' : 'civic-card p-5 sm:p-6'}>
+    <h2 className="font-display text-xl font-bold text-th-text">Before you start</h2>
+    <ul className="mt-3 space-y-2 text-base text-th-text leading-relaxed">
+      <li className="flex gap-2.5">
+        <Check className="w-5 h-5 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <span>
+          You need a <Strong>Windows computer</Strong> that is connected to the <Strong>internet</Strong>.
+        </span>
+      </li>
+      <li className="flex gap-2.5">
+        <Check className="w-5 h-5 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <span>
+          It takes about <Strong>5 minutes</Strong>. You only do this <Strong>once</Strong>.
+        </span>
+      </li>
+      <li className="flex gap-2.5">
+        <Check className="w-5 h-5 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <span>
+          Follow the steps in order. In each picture, <Strong>click what is circled in red</Strong>.
+        </span>
+      </li>
+    </ul>
+  </section>
+);
+
+export const HowToInstallView: React.FC = () => (
+  <div className="space-y-6 max-w-4xl">
+    <BeforeYouStart />
+    <WindowsInstallSteps />
+  </div>
+);

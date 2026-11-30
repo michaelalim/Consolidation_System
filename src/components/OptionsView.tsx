@@ -5,12 +5,12 @@ import { DataBankView } from './DataBankView';
 import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
-import { Database, Building2, Sliders, RotateCcw, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type, Download, ClipboardCopy, Terminal, FolderDown, Laptop, ExternalLink } from 'lucide-react';
+import { Database, Building2, Sliders, RotateCcw, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type, Download, ClipboardCopy, Terminal, FolderDown } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
 import { TipsButton } from './TipsButton';
+import { WindowsInstallSteps } from './HowToInstallView';
 import { useTheme } from '../context/ThemeContext';
 import { COLOR_THEMES, TextScaleMode } from '../types/theme';
-import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export type OptionsSubTab = 'databank' | 'divisions' | 'lineItems' | 'transfer' | 'theme' | 'download';
 
@@ -76,7 +76,6 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
 
   const [isResetBenchmarkModalOpen, setIsResetBenchmarkModalOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const { isInstallable, isInIframe, install } = usePWAInstall();
   const {
     mode,
     isDark,
@@ -213,7 +212,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             }`}
           >
             <Download className="w-4 h-4" />
-            <span>Download &amp; Run App</span>
+            <span>How to Install</span>
           </button>
         </div>
       </div>
@@ -584,93 +583,30 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
 
         {subTab === 'download' && (
           <div className="civic-card p-5 sm:p-7 space-y-6 transition-colors">
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-th-border">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div className="p-2.5 bg-th-primary text-th-primary-fg rounded-xl shrink-0">
-                  <FolderDown className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-th-accent text-th-accent-fg text-[11px] font-bold uppercase tracking-wide mb-1.5">
-                    Primary Way to Download &amp; Install
-                  </div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-th-text">
-                    Download the Desktop Installer (or Run from GitHub)
-                  </h3>
-                  <p className="text-xs sm:text-sm text-th-muted mt-1 leading-relaxed max-w-3xl">
-                    Download the ready-made <strong className="text-th-text">Windows Setup Wizard (.exe)</strong> that installs straight into <code className="font-mono text-th-text">C:\Program Files\</code>, or build from the GitHub source folder below.
-                  </p>
-                </div>
+            <div className="flex items-start gap-3.5 pb-4 border-b border-th-border">
+              <div className="p-2.5 bg-th-primary text-th-primary-fg rounded-xl shrink-0">
+                <FolderDown className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-display text-xl font-bold text-th-text">How to Install</h3>
+                <p className="text-base text-th-muted mt-1 leading-relaxed">
+                  Follow these picture steps on a Windows computer. In each picture, click what is
+                  circled in red.
+                </p>
               </div>
             </div>
 
-            {/* Option A (Primary): Ready-Made Installer from GitHub Releases */}
-            <div className="p-5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border-2 border-emerald-400/60 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-2 max-w-2xl">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold uppercase tracking-wide">
-                    Recommended · Like a Normal App Installer
-                  </div>
-                  <h4 className="text-base sm:text-lg font-bold text-th-text">
-                    1-Click Windows Setup (.exe) &amp; Mac (.dmg) — Installs into Program Files
-                  </h4>
-                  <ol className="text-xs sm:text-sm text-th-muted leading-relaxed space-y-1 list-decimal list-inside">
-                    <li>
-                      Push or sync these updates to your <code className="font-mono text-th-text font-semibold">main</code> branch on GitHub (or open <strong className="text-th-text">Build Status (Actions) → Run workflow</strong>) and wait <strong className="text-th-text">~3 minutes</strong> for GitHub&apos;s cloud builder to finish.
-                    </li>
-                    <li>
-                      Click <strong className="text-th-text">Download Installer (GitHub Releases)</strong> to get <code className="font-mono text-th-text font-semibold">DepEd-RO6-Financial-Statements-Windows-Setup-1.0.0.exe</code> (Windows) or <code className="font-mono text-th-text font-semibold">.dmg</code> (Mac)—<strong className="text-th-text">no Node.js or Command Prompt needed</strong>.
-                    </li>
-                    <li>
-                      Double-click the <code className="font-mono text-th-text">.exe</code>, accept the Windows Administrator prompt, and it installs into <code className="font-mono text-th-text font-semibold">C:\Program Files\DepEd Region VI Financial Statements\</code> with Desktop &amp; Start Menu shortcuts.
-                    </li>
-                  </ol>
-                </div>
+            <WindowsInstallSteps compact />
 
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  <a
-                    href="https://github.com/michaelalim/Revamped-version/releases/latest"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[42px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-xs transition-colors"
-                  >
-                    <Download className="w-4 h-4 shrink-0" />
-                    <span>Download Installer (GitHub Releases)</span>
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                  </a>
-                  <a
-                    href="https://github.com/michaelalim/Revamped-version/actions/workflows/build-desktop.yml"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[42px] px-3.5 py-2.5 rounded-xl bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-th-text text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <span>Build Status (Actions)</span>
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                  </a>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-lg bg-th-surface/90 border border-th-border text-xs text-th-muted leading-relaxed space-y-1">
-                <div>
-                  <strong className="text-th-text">If Windows SmartScreen appears:</strong> Because this community installer is unsigned, Windows may show &ldquo;Windows protected your PC.&rdquo; Click <strong className="text-th-text">More info → Run anyway</strong>.
-                </div>
-                <div>
-                  <strong className="text-th-text">If Windows 11 Smart App Control blocks unsigned .exe files:</strong> Open{' '}
-                  <a
-                    href="https://ais-pre-goopf3mzrtfplx75npp7go-1017767059581.asia-east1.run.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline font-bold text-th-accent-text"
-                  >
-                    the live web app
-                  </a>{' '}
-                  in <strong className="text-th-text">Google Chrome</strong> or <strong className="text-th-text">Microsoft Edge</strong> and use <strong className="text-th-text">Install Desktop App</strong> in the sidebar—browser-installed apps are trusted automatically with zero blocks.
-                </div>
-              </div>
-            </div>
-
-            <div className="text-xs font-bold uppercase tracking-wider text-th-muted pt-1">
-              Developer / Source Code Option: Run or Package Manually from GitHub ZIP
-            </div>
+            {/* Developers only: run or build from the source code */}
+            <details className="group rounded-xl border border-th-border bg-th-subtle/30">
+              <summary className="cursor-pointer select-none list-none px-4 py-3 flex items-center gap-2 text-base font-bold text-th-text">
+                <Terminal className="w-4 h-4 shrink-0 text-th-accent-text" />
+                <span>For developers: run or build from the source code</span>
+                <span className="ml-auto text-sm font-semibold text-th-muted group-open:hidden">Show</span>
+                <span className="ml-auto text-sm font-semibold text-th-muted hidden group-open:inline">Hide</span>
+              </summary>
+              <div className="px-4 pb-4 space-y-4">
 
             {/* Step-by-Step Primary GitHub Guide */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -875,62 +811,14 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               </div>
             </div>
 
-            {/* Secondary Option: Browser Install (Zero-Block Fallback) */}
-            <div className="p-4 sm:p-5 rounded-xl bg-th-subtle/35 border border-th-border flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-start gap-3 min-w-0 flex-1">
-                <div className="p-2 rounded-lg bg-th-surface border border-th-border text-th-accent-text shrink-0">
-                  <Laptop className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-sm font-bold text-th-text flex items-center gap-2 flex-wrap">
-                    <span>Zero-Block Alternative: Install Straight From Chrome, Edge, or Safari</span>
-                  </div>
-                  <p className="text-xs text-th-muted leading-relaxed">
-                    Open the live web app in Chrome, Edge, or Safari and click <strong className="text-th-text">Install Desktop App</strong> in the bottom-left sidebar for visual step-by-step instructions to create an offline Desktop or Mac Dock app icon—works even when Windows Smart App Control blocks unsigned <code className="font-mono">.exe</code> files.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <a
-                  href="https://ais-pre-goopf3mzrtfplx75npp7go-1017767059581.asia-east1.run.app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[38px] px-3.5 py-2 rounded-xl bg-th-surface border border-th-border-strong hover:bg-th-subtle-hover text-xs font-bold text-th-text inline-flex items-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Open Live Web App</span>
-                </a>
-                {isInstallable && (
-                  <button
-                    type="button"
-                    onClick={() => void install()}
-                    className="min-h-[38px] px-4 py-2 rounded-xl bg-th-accent text-th-accent-fg hover:bg-th-accent-hover text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Install Now</span>
-                  </button>
-                )}
-                {isInIframe && (
-                  <a
-                    href={typeof window !== 'undefined' ? window.location.href : '/'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[38px] px-3.5 py-2 rounded-xl bg-th-surface border border-th-border-strong hover:bg-th-subtle-hover text-xs font-bold text-th-text inline-flex items-center gap-1.5"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Open in New Tab</span>
-                  </a>
-                )}
-              </div>
-            </div>
-
             <div className="flex items-center gap-2 text-xs text-th-muted">
               <Terminal className="w-4 h-4 shrink-0 text-th-accent-text" />
               <span>
                 Tip: After the first <code className="font-mono text-th-text">npm install</code>, you only need <code className="font-mono text-th-text">npm run dev</code> (or your packaged <code className="font-mono text-th-text">.exe</code> / <code className="font-mono text-th-text">.app</code>) to open the app anytime.
               </span>
             </div>
+              </div>
+            </details>
           </div>
         )}
       </div>
