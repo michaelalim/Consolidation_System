@@ -106,7 +106,7 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
               </span>
               <TipsButton heading="Compare Offices Table">
                 <p>
-                  Side-by-side table showing amounts contributed by each Schools Division Office to the Regional Consolidated Balance Sheet for FY {selectedYear}.
+                  Shows each office's Balance Sheet amounts side by side (Regional Office VI and every Schools Division Office) for FY {selectedYear}, with the Region VI total.
                 </p>
                 <p>
                   Scroll sideways to see every division column, filter by Balance Sheet section, or click Export Matrix CSV to open in Excel.

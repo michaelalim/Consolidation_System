@@ -793,7 +793,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
             <span>Line Items Master Catalog</span>
             <TipsButton>
               <p>
-                Official line items benchmarked against DepEd Regional Office VI Final Statement of Financial Position.
+                The accounts used by the statements, with their UACS codes from the COA chart of accounts. Search by name or UACS code, click Modify to fix a name or code, or click Without UACS to list accounts that have no code yet.
               </p>
             </TipsButton>
           </h2>

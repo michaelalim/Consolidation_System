@@ -667,7 +667,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 <span>Editable Notes</span>
                 <TipsButton>
                   <p>
-                    Click directly on any cell in the <strong className="text-th-text font-semibold">Notes</strong> column on the statement below to add or edit note references.
+                    Click a light-blue box (✎) in the <strong className="text-th-text font-semibold">Notes</strong> column and type a note reference. The boxes don't show when printed.
                   </p>
                 </TipsButton>
               </span>
@@ -680,7 +680,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 <span>Editable Notes</span>
                 <TipsButton>
                   <p>
-                    Click directly on any cell in the <strong className="text-th-text font-semibold">Note</strong> column on the statement below to customize note numbers.
+                    Click a light-blue box (✎) in the <strong className="text-th-text font-semibold">Note</strong> column and type, for example 6 or 6a. Notes are shared: the same note shows on every office's report and on the consolidated report. The boxes don't show when printed.
                   </p>
                 </TipsButton>
               </span>
@@ -894,9 +894,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
-                                className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
+                                className="fs-note-input text-center font-bold text-black fs-note-box"
                                 aria-label={`Note for ${row.label}`}
                               />
                             </td>
@@ -932,9 +932,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
-                                className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
+                                className="fs-note-input text-center font-bold text-black fs-note-box"
                                 aria-label={`Note for ${row.label}`}
                               />
                             </td>
@@ -989,9 +989,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
-                                className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
+                                className="fs-note-input text-center font-bold text-black fs-note-box"
                                 aria-label={`Note for ${row.label}`}
                               />
                             </td>
@@ -1027,9 +1027,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
-                                className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
+                                className="fs-note-input text-center font-bold text-black fs-note-box"
                                 aria-label={`Note for ${row.label}`}
                               />
                             </td>
@@ -1089,9 +1089,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') e.currentTarget.blur();
                               }}
-                              placeholder="—"
-                              title="Click to edit note"
-                              className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              placeholder="✎"
+                              title="Click to type a note, for example 6 or 6a"
+                              className="fs-note-input text-center font-bold text-black fs-note-box"
                               aria-label="Note for Net Financial Assistance/Subsidy"
                             />
                           </td>
@@ -1119,9 +1119,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') e.currentTarget.blur();
                               }}
-                              placeholder="—"
-                              title="Click to edit note"
-                              className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              placeholder="✎"
+                              title="Click to type a note, for example 6 or 6a"
+                              className="fs-note-input text-center font-bold text-black fs-note-box"
                               aria-label="Note for Other Operating Income"
                             />
                           </td>
@@ -2568,10 +2568,10 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') e.currentTarget.blur();
                             }}
-                            placeholder="—"
-                            title="Click to edit note"
+                            placeholder="✎"
+                            title="Click to type a note, for example 6 or 6a"
                             aria-label={`Note for ${row.name}`}
-                            className="w-14 text-center text-[11pt] text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                            className="w-14 text-center text-[11pt] text-black fs-note-box"
                           />
                         </td>
                         <td className="py-0.5 px-3 text-right tabular-nums">
@@ -2626,10 +2626,10 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') e.currentTarget.blur();
                             }}
-                            placeholder="—"
-                            title="Click to edit note"
+                            placeholder="✎"
+                            title="Click to type a note, for example 6 or 6a"
                             aria-label={`Note for ${row.name}`}
-                            className="w-14 text-center text-[11pt] text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                            className="w-14 text-center text-[11pt] text-black fs-note-box"
                           />
                         </td>
                         <td className="py-0.5 px-3 text-right tabular-nums">
@@ -2736,9 +2736,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
-                                className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
+                                className="fs-note-input text-center font-bold text-black fs-note-box"
                                 aria-label={`Note for ${groupName}`}
                               />
                             </td>
@@ -2792,9 +2792,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
-                                className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
+                                className="fs-note-input text-center font-bold text-black fs-note-box"
                                 aria-label={`Note for ${groupName}`}
                               />
                             </td>
@@ -2856,9 +2856,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
-                                className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
+                                className="fs-note-input text-center font-bold text-black fs-note-box"
                                 aria-label={`Note for ${groupName}`}
                               />
                             </td>
@@ -2921,9 +2921,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') e.currentTarget.blur();
                           }}
-                          placeholder="—"
-                          title="Click to edit note"
-                          className="fs-note-input text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                          placeholder="✎"
+                          title="Click to type a note, for example 6 or 6a"
+                          className="fs-note-input text-center font-bold text-black fs-note-box"
                           aria-label="Note for Accumulated Surplus/(Deficit)"
                         />
                       </td>

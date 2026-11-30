@@ -55,14 +55,17 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
 
       <div className="shrink-0 pr-0.5 hidden sm:block">
         <TipsButton heading="About the 5 Financial Reports">
-          <p>Select which official DepEd / COA financial report to view or encode:</p>
+          <p>Click a report to view or type in its amounts:</p>
           <ul className="list-disc pl-4 space-y-1">
-            <li><strong>SFP — Balance Sheet:</strong> Assets, Liabilities &amp; Net Assets/Equity</li>
-            <li><strong>SFPerf — Income &amp; Expenses:</strong> Revenue, Expenses &amp; Surplus/Deficit</li>
-            <li><strong>SCF — Cash Flows:</strong> Cash received and paid during the year</li>
-            <li><strong>SCNAE — Net Assets / Equity:</strong> Beginning balance to ending equity</li>
-            <li><strong>SCBAA — Budget vs. Actual:</strong> Original, final, and actual amounts</li>
+            <li><strong>Balance Sheet</strong> (Statement of Financial Position): what the office owns and owes on December 31</li>
+            <li><strong>Income &amp; Expenses</strong> (Statement of Financial Performance): income, expenses and the surplus or deficit for the year</li>
+            <li><strong>Cash Flows</strong> (Statement of Cash Flows): cash received and paid during the year</li>
+            <li><strong>Net Assets / Equity</strong> (Statement of Changes in Net Assets/Equity): January 1 balance to December 31 balance</li>
+            <li><strong>Budget vs. Actual</strong> (Statement of Comparison of Budget and Actual Amounts): original budget, final budget and actual amounts</li>
           </ul>
+          <p className="pt-2 border-t border-th-border">
+            The first three can be shown as a <strong>Detailed Report</strong> or a <strong>Condensed Summary</strong>.
+          </p>
         </TipsButton>
       </div>
     </section>

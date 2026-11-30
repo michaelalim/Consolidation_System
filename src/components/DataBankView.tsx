@@ -154,7 +154,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
                 <span>Financial Statement Data Bank</span>
                 <TipsButton>
                   <p>
-                    Banked line items, balances, and benchmark accounting data for Department of Education Region VI.
+                    Every amount saved in this app, by office and fiscal year. Search for an account, change an amount, or click Export Data Bank to keep a copy in Excel.
                   </p>
                 </TipsButton>
               </h2>

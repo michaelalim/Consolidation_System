@@ -20,12 +20,12 @@ const getSpecificStatementLabel = (
   switch (stmt) {
     case 'position':
       return isCondensed
-        ? `${prefix}Statement of Financial Position`
+        ? `${prefix}Condensed Statement of Financial Position`
         : `${prefix}Detailed Statement of Financial Position`;
     case 'performance':
       return isCondensed
         ? `${prefix}Condensed Statement of Financial Performance`
-        : `${prefix}Statement of Financial Performance`;
+        : `${prefix}Detailed Statement of Financial Performance`;
     case 'cash_flows':
       return isCondensed
         ? `${prefix}Condensed Statement of Cash Flows`
@@ -33,7 +33,7 @@ const getSpecificStatementLabel = (
     case 'net_assets':
       return `${prefix}Statement of Changes in Net Assets/Equity`;
     case 'budget_comparison':
-      return `${prefix}Statement of Comparison of Budget & Actual`;
+      return `${prefix}Statement of Comparison of Budget and Actual Amounts`;
   }
 };
 
