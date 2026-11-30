@@ -757,3 +757,20 @@
     word-wrap: break-word;
   }
 }
+
+/*
+ * Drop-down lists (office, fiscal year, …): the opened list is drawn by Windows/macOS and
+ * does not always follow dark mode, which left light text on a white list. Give the
+ * choices the theme's own colours so they are always readable.
+ */
+.dark {
+  color-scheme: dark;
+}
+select option,
+select optgroup {
+  background-color: var(--t-surface);
+  color: var(--t-text);
+}
+select option:disabled {
+  color: var(--t-muted);
+}

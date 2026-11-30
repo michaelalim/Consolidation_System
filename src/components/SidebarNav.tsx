@@ -188,14 +188,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                           onTabChange(id);
                           onCloseMobile();
                         }}
-                        className={`w-full min-h-[52px] px-3 py-2 rounded-lg text-left flex items-start gap-3 transition-colors duration-150 cursor-pointer ${
+                        className={`w-full min-h-[52px] px-3 py-2 rounded-lg text-left flex items-center gap-3 transition-colors duration-150 cursor-pointer ${
                           isActive
                             ? 'bg-th-accent text-th-accent-fg shadow-xs'
                             : 'text-th-primary-fg hover:bg-white/10'
                         }`}
                       >
                         <Icon
-                          className={`w-5 h-5 mt-0.5 shrink-0 ${
+                          className={`w-5 h-5 shrink-0 ${
                             isActive ? 'text-th-accent-fg' : 'text-th-primary-fg/75'
                           }`}
                         />
