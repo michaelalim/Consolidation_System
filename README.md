@@ -16,7 +16,7 @@ It works offline, and all data stays on your own computer.
 | Compare offices side by side | **Compare Offices Table** |
 | Manage offices, accounts and saved data | **Settings** |
 | Put the app on a Windows computer (picture steps) | **How to Install** |
-| Learn how to use the app | **About & User Guide** |
+| Learn how to use the app (picture steps) | **About & User Guide** (bottom of the left menu) |
 
 **Supported statements**
 
@@ -58,11 +58,11 @@ For picture-by-picture steps, open **How to Install** in the app's left menu.
 > If that doesn't work, go to **System Settings → Privacy & Security** and click **Open Anyway**.
 >
 > **If your laptop blocks the installer completely**, open the app in Google Chrome or Microsoft Edge instead.
-> Then click **Install Desktop App** at the bottom of the left menu.
+> Then install it from the browser, as in Option 2.
 
 ### Option 2: Install from your web browser
 
-While the app is open in Chrome, Edge or Safari, click **Install Desktop App** at the bottom of the left menu. It shows picture-by-picture steps for Windows, Mac, iPad and iPhone.
+While the app is open in Chrome or Edge, click the **install icon** at the right end of the address bar (a small screen with a down arrow), then **Install**. In Safari on a Mac, choose **File → Add to Dock**.
 
 ---
 
