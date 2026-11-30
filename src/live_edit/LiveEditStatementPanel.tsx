@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { FinancialDataStore, LineItemDefinition } from '../types/fs';
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
 import { calculateReport, CalculatedReport } from '../utils/calculations';
@@ -8,7 +9,6 @@ import { formatAccounting } from '../utils/formatters';
 import { getComparativeYear } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import {
-  DEFAULT_CONDENSED_NOTES,
   buildCondensedPerformanceStructure,
 } from '../utils/condensedPerformance';
 import {
@@ -225,6 +225,22 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
       ? `As at December 31, ${selectedYear}`
       : `For the Year Ended December 31, ${selectedYear}`;
 
+  const [condensedNotes, setCondensedNote] = useCondensedNotes();
+  const noteBox = (key: string, label: string) => (
+    <input
+      type="text"
+      value={condensedNotes[key] ?? ''}
+      onChange={(e) => setCondensedNote(key, e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
+      placeholder="—"
+      title="Click to edit note"
+      aria-label={`Note for ${label}`}
+      className="fs-note-input text-center font-bold text-slate-900 bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-slate-900 focus:bg-amber-50/60 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300"
+    />
+  );
+
   const renderPositionTable = () => {
     const posItems = statementLineItems;
     const subsections: Array<{
@@ -257,12 +273,17 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
               }`}
             >
               <td className="py-1 pl-3 pr-2 text-slate-900">
-                {groupName}
-                {hasModifiedInGroup && (
-                  <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-200 font-sans text-[9px] font-bold uppercase tracking-wide text-amber-950">
-                    Live
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    {groupName}
+                    {hasModifiedInGroup && (
+                      <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-200 font-sans text-[9px] font-bold uppercase tracking-wide text-amber-950">
+                        Live
+                      </span>
+                    )}
                   </span>
-                )}
+                  {noteBox(groupName, groupName)}
+                </div>
               </td>
               <td className="py-1 px-2 text-right font-mono tabular-nums text-slate-950">
                 {formatFSNum(sumItemsNet(grpItems, reportCurrent))}
@@ -646,7 +667,7 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
                     )}
                   </td>
                   <td className="py-0.5 px-1 text-center font-bold">
-                    {DEFAULT_CONDENSED_NOTES[row.noteKey] ?? ''}
+                    {noteBox(row.noteKey, row.label)}
                   </td>
                   <td className="py-0.5 px-2 text-right tabular-nums">
                     {formatFSNum(currVal)}
@@ -679,7 +700,7 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
                     )}
                   </td>
                   <td className="py-0.5 px-1 text-center font-bold">
-                    {DEFAULT_CONDENSED_NOTES[row.noteKey] ?? ''}
+                    {noteBox(row.noteKey, row.label)}
                   </td>
                   <td className="py-0.5 px-2 text-right tabular-nums">
                     {formatFSNum(currVal)}
@@ -729,7 +750,7 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
                     )}
                   </td>
                   <td className="py-0.5 px-1 text-center font-bold">
-                    {DEFAULT_CONDENSED_NOTES[row.noteKey] ?? ''}
+                    {noteBox(row.noteKey, row.label)}
                   </td>
                   <td className="py-0.5 px-2 text-right tabular-nums">
                     {formatFSNum(currVal)}
@@ -762,7 +783,7 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
                     )}
                   </td>
                   <td className="py-0.5 px-1 text-center font-bold">
-                    {DEFAULT_CONDENSED_NOTES[row.noteKey] ?? ''}
+                    {noteBox(row.noteKey, row.label)}
                   </td>
                   <td className="py-0.5 px-2 text-right tabular-nums">
                     {formatFSNum(currVal)}
@@ -808,7 +829,7 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
                   )}
                 </td>
                 <td className="pt-1 pb-0.5 px-1 text-center font-bold">
-                  {DEFAULT_CONDENSED_NOTES['Net Financial Assistance/Subsidy'] ?? ''}
+                  {noteBox('Net Financial Assistance/Subsidy', 'Net Financial Assistance/Subsidy')}
                 </td>
                 <td className="pt-1 pb-0.5 px-2 text-right font-bold tabular-nums">
                   {formatFSNum(currNetSub)}
@@ -830,7 +851,7 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
                   )}
                 </td>
                 <td className="py-0.5 pb-2 px-1 text-center font-bold">
-                  {DEFAULT_CONDENSED_NOTES['Other Operating Income'] ?? ''}
+                  {noteBox('Other Operating Income', 'Other Operating Income')}
                 </td>
                 <td className="py-0.5 pb-2 px-2 text-right font-bold tabular-nums">
                   {formatFSNum(currOtherOp)}

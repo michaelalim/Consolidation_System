@@ -131,6 +131,7 @@ src/
   live_edit/     Live statement preview shown during data entry
   context/       Light/dark mode, colour theme and text size
 desktop/         Desktop app and installer settings
+docs/reference/  Sample statement PDFs used as reference (not shipped with the app)
 ```
 
 The full history of changes is in the Git commit log.

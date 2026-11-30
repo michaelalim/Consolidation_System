@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { FinancialDataStore, LineItemDefinition, StatementType } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { YearImportColumnTarget, ExtractedPositionRow } from '../utils/excelImportPosition';
@@ -7,9 +8,7 @@ import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCa
 import { calculateNetAssetsSummary, NetAssetsSummary } from '../utils/netAssetsCalculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import {
-  CONDENSED_NOTES_STORAGE_KEY,
   buildCondensedPerformanceStructure,
-  loadCondensedNotes,
 } from '../utils/condensedPerformance';
 import {
   CondensedCashFlowRowSpec,
@@ -126,9 +125,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   const [isEditingNaJan1_2024, setIsEditingNaJan1_2024] = useState(false);
   const [naJan1_2024Input, setNaJan1_2024Input] = useState('');
   const [pulsedAnchorId, setPulsedAnchorId] = useState<string | null>(null);
-  const [condensedNotes, setCondensedNotes] = useState<Record<string, string>>(() =>
-    loadCondensedNotes()
-  );
+  const [condensedNotes, setCondensedNote] = useCondensedNotes();
 
   useEffect(() => {
     if (!activeAuditScrollTarget?.anchorId) return;
@@ -150,15 +147,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     };
   }, [activeAuditScrollTarget]);
 
-  const handleNoteChange = (groupName: string, val: string) => {
-    setCondensedNotes((prev) => {
-      const next = { ...prev, [groupName]: val };
-      try {
-        localStorage.setItem(CONDENSED_NOTES_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  };
+  const handleNoteChange = setCondensedNote;
 
   const aggBreakdownRowByItemId = useMemo(() => {
     const map: Record<string, ExtractedPositionRow> = {};

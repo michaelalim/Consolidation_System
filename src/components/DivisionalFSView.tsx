@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import {
   Division,
   LineItemDefinition,
@@ -27,9 +28,7 @@ import {
   exportWholeDivisionToA4Excel,
 } from '../utils/statementExcelBuilder';
 import {
-  CONDENSED_NOTES_STORAGE_KEY,
   buildCondensedPerformanceStructure,
-  loadCondensedNotes,
 } from '../utils/condensedPerformance';
 import {
   CondensedCashFlowRowSpec,
@@ -89,19 +88,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   }, [selectedDivisionId, selectedYear, selectedStatement]);
   const [expandedAggRowIds, setExpandedAggRowIds] = useState<Record<string, boolean>>({});
   const [isAggNoticeExpanded, setIsAggNoticeExpanded] = useState(false);
-  const [condensedNotes, setCondensedNotes] = useState<Record<string, string>>(() =>
-    loadCondensedNotes()
-  );
+  const [condensedNotes, setCondensedNote] = useCondensedNotes();
 
-  const handleNoteChange = (groupName: string, val: string) => {
-    setCondensedNotes((prev) => {
-      const next = { ...prev, [groupName]: val };
-      try {
-        localStorage.setItem(CONDENSED_NOTES_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  };
+  const handleNoteChange = setCondensedNote;
   const [searchQuery, setSearchQuery] = useState('');
 
   // Automatic comparative year: selecting 2026 automatically compares with 2025!
