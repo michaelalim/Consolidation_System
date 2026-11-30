@@ -22,9 +22,9 @@ function resolveDistDir() {
 }
 
 function resolveIconPath() {
-  const packagedIcon = path.join(__dirname, 'public', 'pwa-512x512.png');
-  const localIcon = path.join(__dirname, '..', 'public', 'pwa-512x512.png');
-  return fs.existsSync(packagedIcon) ? packagedIcon : localIcon;
+  // DepEd logo app icon (desktop/icons, built by make-icons.py). Windows shows the .ico best.
+  const name = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  return path.join(__dirname, 'icons', name);
 }
 
 function createMainWindow() {

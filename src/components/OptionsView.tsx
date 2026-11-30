@@ -618,7 +618,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                       Push or sync these updates to your <code className="font-mono text-th-text font-semibold">main</code> branch on GitHub (or open <strong className="text-th-text">Build Status (Actions) → Run workflow</strong>) and wait <strong className="text-th-text">~3 minutes</strong> for GitHub&apos;s cloud builder to finish.
                     </li>
                     <li>
-                      Click <strong className="text-th-text">Download Installer (GitHub Releases)</strong> to get <code className="font-mono text-th-text font-semibold">DepEd-RO6-Financial-Statements-Setup-1.0.0.exe</code> (Windows) or <code className="font-mono text-th-text font-semibold">.dmg</code> (Mac)—<strong className="text-th-text">no Node.js or Command Prompt needed</strong>.
+                      Click <strong className="text-th-text">Download Installer (GitHub Releases)</strong> to get <code className="font-mono text-th-text font-semibold">DepEd-RO6-Financial-Statements-Windows-Setup-1.0.0.exe</code> (Windows) or <code className="font-mono text-th-text font-semibold">.dmg</code> (Mac)—<strong className="text-th-text">no Node.js or Command Prompt needed</strong>.
                     </li>
                     <li>
                       Double-click the <code className="font-mono text-th-text">.exe</code>, accept the Windows Administrator prompt, and it installs into <code className="font-mono text-th-text font-semibold">C:\Program Files\DepEd Region VI Financial Statements\</code> with Desktop &amp; Start Menu shortcuts.

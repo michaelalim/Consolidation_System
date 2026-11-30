@@ -35,13 +35,24 @@ Each statement can be shown as a **Detailed Report** or a **Condensed Summary**,
 
 ### Option 1: Download the installer (easiest)
 
-1. Go to the [latest release](https://github.com/michaelalim/Revamped-version/releases/latest).
+1. Go to the [download page](https://github.com/michaelalim/Revamped-version/releases/latest).
 2. Download the file for your computer:
-   - **Windows:** the file ending in `Setup-1.0.0.exe`. Double-click it and follow the steps.
-   - **Mac:** the file ending in `.dmg`. Open it and drag the app into **Applications**.
+
+   | Your computer | Download this file |
+   | --- | --- |
+   | **Windows PC** (most users) | `DepEd-RO6-Financial-Statements-Windows-Setup-….exe` |
+   | Windows PC where you can't install programs | `DepEd-RO6-Financial-Statements-Windows-Portable-….exe` (no installation needed) |
+   | **Mac** (any Mac) | `DepEd-RO6-Financial-Statements-Mac-….dmg` |
+
+3. **Windows:** double-click the file, then click **Next**, **Install** and **Finish**.
+   **Mac:** double-click the file and drag the **DepEd** icon into **Applications**.
+4. Open the app from the **DepEd icon** on your desktop, Start menu or Applications folder.
 
 > **If Windows says "Windows protected your PC":** click **More info**, then **Run anyway**.
 > This warning appears because the installer is not commercially signed.
+>
+> **If a Mac says the app can't be opened:** right-click the app and choose **Open**.
+> If that doesn't work, go to **System Settings → Privacy & Security** and click **Open Anyway**.
 >
 > **If your laptop blocks the installer completely**, open the app in Google Chrome or Microsoft Edge instead.
 > Then click **Install Desktop App** at the bottom of the left menu.
@@ -81,7 +92,27 @@ npm run dev          # opens on http://localhost:3000
 | `npm run desktop:win` | Build the Windows installer into `desktop/release/` |
 | `npm run desktop:mac` | Build the Mac installer into `desktop/release/` |
 
-Pushing to `main` also builds the Windows and Mac installers automatically on GitHub (see `.github/workflows/build-desktop.yml`).
+### Making a new installer
+
+GitHub builds the Windows and Mac installers for you, so you don't need a Windows PC or a Mac to make them.
+
+1. Get your changes onto the `main` branch (merge the pull request, or push to `main`).
+   The build starts by itself. To start one by hand, open the **Actions** tab, choose **Build Desktop Installers** and click **Run workflow**.
+2. Wait about 5–10 minutes until the run shows a green tick.
+3. The installers appear on the [download page](https://github.com/michaelalim/Revamped-version/releases/latest), replacing the previous ones.
+
+To give a new installer a new version number, change `"version"` in `desktop/package.json` (for example `1.0.0` to `1.1.0`) before step 1.
+
+### App icon
+
+The app icon is the DepEd logo in `desktop/icons/deped-logo-source.png`. To change it, replace that file (a larger image gives sharper icons) and run:
+
+```bash
+pip install pillow
+python3 desktop/icons/make-icons.py
+```
+
+This rebuilds the icon for the Windows and Mac apps, the installer, and the browser-installed app. Commit the new files, then make a new installer.
 
 **Built with:** React, TypeScript, Vite, Tailwind CSS and SheetJS (for Excel). It is installable as an offline web app (PWA) and as a desktop app (Electron).
 
