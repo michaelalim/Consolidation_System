@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { WindowsInstallSteps } from './HowToInstallView';
 import {
   Check,
   CheckCircle2,
-  ClipboardCopy,
   Download,
   ExternalLink,
   FolderOpen,
@@ -19,7 +20,7 @@ import {
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
-type GuidePlatform = 'windows' | 'mac' | 'ios' | 'zip';
+type GuidePlatform = 'windows' | 'mac' | 'ios';
 
 export const PWAInstallButton: React.FC = () => {
   const {
@@ -34,7 +35,6 @@ export const PWAInstallButton: React.FC = () => {
   } = usePWAInstall();
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<GuidePlatform>('windows');
-  const [copiedCmd, setCopiedCmd] = useState<'shortcut' | 'win' | 'mac' | null>(null);
 
   useEffect(() => {
     if (isIOS) {
@@ -58,18 +58,6 @@ export const PWAInstallButton: React.FC = () => {
     setShowGuideModal(true);
   };
 
-  const handleCopyCommand = async (cmd: string, target: 'shortcut' | 'win' | 'mac') => {
-    try {
-      await navigator.clipboard.writeText(cmd);
-      setCopiedCmd(target);
-      window.setTimeout(() => {
-        setCopiedCmd((curr) => (curr === target ? null : curr));
-      }, 2000);
-    } catch {
-      // Clipboard blocked in restricted frame
-    }
-  };
-
   return (
     <>
       <button
@@ -84,9 +72,9 @@ export const PWAInstallButton: React.FC = () => {
         </span>
       </button>
 
-      {showGuideModal && (
+      {showGuideModal && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs select-text"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs select-text"
           onClick={() => setShowGuideModal(false)}
         >
           <div
@@ -202,11 +190,11 @@ export const PWAInstallButton: React.FC = () => {
                         </a>
                         <button
                           type="button"
-                          onClick={() => setSelectedPlatform('zip')}
+                          onClick={() => setSelectedPlatform('windows')}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-th-surface hover:bg-th-subtle border border-amber-500/60 text-th-text rounded-lg transition-colors cursor-pointer"
                         >
                           <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-                          <span>Or Build Real .exe / .app</span>
+                          <span>Or use the Windows installer</span>
                         </button>
                       </div>
                     </div>
@@ -242,12 +230,11 @@ export const PWAInstallButton: React.FC = () => {
                 <div className="text-xs font-bold uppercase tracking-wider text-th-muted mb-2">
                   Pick What You Are Using:
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
                     { id: 'windows' as const, label: 'Windows PC', icon: Monitor },
                     { id: 'mac' as const, label: 'MacBook / Mac', icon: Laptop },
                     { id: 'ios' as const, label: 'iPad / iPhone', icon: Smartphone },
-                    { id: 'zip' as const, label: 'Setup (.exe / .dmg)', icon: FolderOpen },
                   ].map((tab) => {
                     const Icon = tab.icon;
                     const active = selectedPlatform === tab.id;
@@ -270,159 +257,13 @@ export const PWAInstallButton: React.FC = () => {
                 </div>
               </div>
 
-              {/* WINDOWS VISUAL STEPS */}
+              {/* WINDOWS: the same picture guide as the How to Install page */}
               {selectedPlatform === 'windows' && (
                 <div className="space-y-3">
-                  {/* Step 1 */}
-                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-3">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
-                        1
-                      </span>
-                      <div>
-                        <h4 className="text-sm font-bold text-th-text">
-                          Look at the top-right corner of the address bar
-                        </h4>
-                        <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
-                          In <strong className="text-th-text">Google Chrome</strong> or <strong className="text-th-text">Microsoft Edge</strong>, look for the tiny computer-with-arrow <strong className="text-th-text">Install</strong> icon on the right side of the website bar.
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Visual Mockup: Windows Chrome / Edge Window & Address Bar */}
-                    <div className="rounded-lg bg-th-surface border border-th-border-strong overflow-hidden shadow-2xs">
-                      {/* Windows Title Bar with Tab + Minimize/Maximize/Close on Top Right */}
-                      <div className="flex items-center justify-between bg-th-subtle px-2.5 pt-1.5 border-b border-th-border">
-                        <div className="px-3 py-1 rounded-t-md bg-th-surface border border-b-0 border-th-border text-[11px] font-semibold text-th-text flex items-center gap-1.5">
-                          <img src="/deped-logo.svg" alt="" className="w-3.5 h-3.5 rounded-full bg-white" />
-                          <span>DepEd Region VI FS</span>
-                        </div>
-                        <div className="flex items-center gap-3 pb-1 pr-1 text-[11px] text-th-muted select-none">
-                          <span aria-hidden="true">─</span>
-                          <span aria-hidden="true">□</span>
-                          <span aria-hidden="true">✕</span>
-                        </div>
-                      </div>
-
-                      {/* Windows Browser Address Bar */}
-                      <div className="p-2.5 space-y-2">
-                        <div className="flex items-center gap-2 bg-th-subtle rounded-md px-2.5 py-1.5 border border-th-border">
-                          <div className="flex items-center gap-1.5 text-xs text-th-muted shrink-0 select-none">
-                            <span>←</span>
-                            <span>→</span>
-                            <span>↻</span>
-                          </div>
-                          <div className="flex-1 text-[11px] font-mono text-th-muted truncate px-2 bg-th-surface rounded py-0.5 border border-th-border">
-                            http://localhost:3000
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="px-2.5 py-1 rounded bg-th-accent text-th-accent-fg text-[11px] font-bold inline-flex items-center gap-1 ring-2 ring-th-accent/35">
-                              <Download className="w-3 h-3" />
-                              <span>Install</span>
-                            </span>
-                            <span className="text-th-muted font-bold text-sm px-1">⋮</span>
-                          </div>
-                        </div>
-                        <p className="text-[11px] text-th-muted leading-relaxed">
-                          <strong className="text-th-text">Can&apos;t find the Install icon?</strong> Click the three dots <strong className="text-th-text">⋮</strong> → <strong className="text-th-text">Cast, save, and share</strong> → <strong className="text-th-text">Create shortcut…</strong> → tick <strong className="text-th-text">Open as window</strong> (works on any URL, even <code className="font-mono">Not secure</code>!). Or make sure you opened <code className="font-mono text-th-text">http://localhost:3000</code>.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Step 2 */}
-                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-3">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
-                        2
-                      </span>
-                      <div>
-                        <h4 className="text-sm font-bold text-th-text">
-                          Click &ldquo;Install&rdquo; in the little box that pops up
-                        </h4>
-                        <p className="text-xs text-th-muted mt-0.5">
-                          A small question box will ask if you want to install <strong className="text-th-text">DepEd Region VI Financial Statement System</strong>. Click the blue button!
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Visual Mockup: Windows Install Popup */}
-                    <div className="max-w-xs mx-auto rounded-lg bg-th-surface border border-th-border-strong p-3.5 shadow-sm flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <img
-                          src="/deped-logo.svg"
-                          alt=""
-                          className="w-8 h-8 rounded-md bg-white p-0.5 border border-th-border shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-th-text truncate">DepEd RO6 FS</div>
-                          <div className="text-[10px] text-th-muted">Install this site as an app?</div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="px-2 py-1 rounded text-[11px] text-th-muted border border-th-border">
-                          Cancel
-                        </span>
-                        <span className="px-2.5 py-1 rounded text-[11px] font-bold bg-th-accent text-th-accent-fg flex items-center gap-1">
-                          <MousePointerClick className="w-3 h-3" />
-                          <span>Install</span>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Step 3 */}
-                  <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/70 dark:border-emerald-800 space-y-2.5">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-                        3
-                      </span>
-                      <div>
-                        <h4 className="text-sm font-bold text-th-text">
-                          Done! Double-click the new icon on your Windows Desktop
-                        </h4>
-                        <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
-                          It puts a real <strong className="text-th-text">DepEd RO6 FS</strong> app icon on your Windows Desktop, Taskbar, and Start Menu. No black batch window, and it even works when your internet is off!
-                        </p>
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-th-surface border border-th-border-strong overflow-hidden max-w-xs mx-auto shadow-2xs">
-                      <div className="p-3 flex items-center justify-center">
-                        <div className="px-3 py-2 rounded-md hover:bg-th-subtle flex flex-col items-center gap-1">
-                          <img
-                            src="/deped-logo.svg"
-                            alt=""
-                            className="w-9 h-9 rounded-md bg-white p-1 border border-th-border"
-                          />
-                          <span className="text-[11px] font-bold text-th-text">DepEd RO6 FS</span>
-                        </div>
-                      </div>
-                      {/* Windows Taskbar Strip */}
-                      <div className="px-3 py-1.5 bg-th-subtle border-t border-th-border flex items-center justify-between text-[10px] text-th-muted">
-                        <div className="flex items-center gap-2">
-                          <span className="w-4 h-4 rounded-xs bg-th-accent/20 border border-th-accent/50 inline-flex items-center justify-center font-bold text-th-accent-text">
-                            ⊞
-                          </span>
-                          <span className="w-4 h-4 rounded-xs bg-white p-0.5 border border-th-accent inline-flex items-center justify-center">
-                            <img src="/deped-logo.svg" alt="" className="w-full h-full" />
-                          </span>
-                        </div>
-                        <span className="font-mono">Windows Taskbar</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-th-subtle/50 border border-th-border text-[11px] text-th-muted leading-relaxed">
-                    <strong className="text-th-text">Zero-Block Advantage:</strong> Installing through Chrome or Edge from the hosted web app works even if Windows 11 <strong className="text-th-text">Smart App Control</strong> blocks unsigned <code className="font-mono">.exe</code> files. Want a traditional <code className="font-mono">C:\Program Files\</code> installer wizard instead? Click the{' '}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPlatform('zip')}
-                      className="underline font-bold text-th-accent-text cursor-pointer"
-                    >
-                      Setup (.exe / .dmg)
-                    </button>{' '}
-                    tab above.
-                  </div>
+                  <p className="text-base text-th-text leading-relaxed">
+                    Follow these steps on your Windows computer. In each picture, click what is circled in red.
+                  </p>
+                  <WindowsInstallSteps compact />
                 </div>
               )}
 
@@ -567,229 +408,6 @@ export const PWAInstallButton: React.FC = () => {
                 </div>
               )}
 
-              {/* DOWNLOADED ZIP / REAL .EXE / .APP INSTALLER STEPS */}
-              {selectedPlatform === 'zip' && (
-                <div className="space-y-3">
-                  {/* Easiest: Download Pre-Built Installer */}
-                  <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border-2 border-emerald-400/60 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-emerald-600 text-white">
-                        Easiest · Real Setup Wizard (.exe / .dmg)
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <a
-                          href="https://github.com/michaelalim/Revamped-version/releases/latest"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
-                        >
-                          <Download className="w-3.5 h-3.5 shrink-0" />
-                          <span>Download Installer</span>
-                          <ExternalLink className="w-3 h-3 shrink-0" />
-                        </a>
-                        <a
-                          href="https://github.com/michaelalim/Revamped-version/actions/workflows/build-desktop.yml"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-th-text text-xs font-bold transition-colors"
-                        >
-                          <span>Actions</span>
-                          <ExternalLink className="w-3 h-3 shrink-0" />
-                        </a>
-                      </div>
-                    </div>
-                    <h4 className="text-sm font-bold text-th-text">
-                      Download the Ready-Made Installer (Installs into Program Files)
-                    </h4>
-                    <ol className="text-xs text-th-muted leading-relaxed space-y-1 list-decimal list-inside">
-                      <li>
-                        Push or sync these updates to your <code className="font-mono text-th-text font-semibold">main</code> branch on GitHub (or open <strong className="text-th-text">Actions → Run workflow</strong>) and wait <strong className="text-th-text">~3 minutes</strong> for GitHub&apos;s cloud builder to finish.
-                      </li>
-                      <li>
-                        Click <strong className="text-th-text">Download Installer</strong> above to get <code className="font-mono text-th-text font-semibold">DepEd-RO6-Financial-Statements-Windows-Setup-1.0.0.exe</code> (Windows) or <code className="font-mono text-th-text font-semibold">.dmg</code> (Mac)—<strong className="text-th-text">no Node.js or Command Prompt needed</strong>.
-                      </li>
-                      <li>
-                        Double-click the <code className="font-mono text-th-text">.exe</code>, accept the Windows Administrator prompt, and it installs into <code className="font-mono text-th-text">C:\Program Files\DepEd Region VI Financial Statements\</code> with Desktop &amp; Start Menu shortcuts.
-                      </li>
-                    </ol>
-                    <div className="p-2.5 rounded-lg bg-th-surface/90 border border-th-border text-[11px] text-th-muted leading-relaxed space-y-1">
-                      <div>
-                        <strong className="text-th-text">Windows SmartScreen:</strong> Because this community build is unsigned, Windows may ask &ldquo;Windows protected your PC&rdquo; — click <strong className="text-th-text">More info → Run anyway</strong>.
-                      </div>
-                      <div>
-                        <strong className="text-th-text">Strict Windows 11 Smart App Control:</strong> If your PC still blocks unsigned <code className="font-mono">.exe</code> files, open{' '}
-                        <a
-                          href="https://ais-pre-goopf3mzrtfplx75npp7go-1017767059581.asia-east1.run.app"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline font-bold text-th-accent-text"
-                        >
-                          the live web app
-                        </a>{' '}
-                        in Google Chrome or Microsoft Edge and use the{' '}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedPlatform('windows')}
-                          className="underline font-bold text-th-accent-text cursor-pointer"
-                        >
-                          Windows PC
-                        </button>{' '}
-                        browser install instead (zero Windows blocks).
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-th-subtle/60 border border-th-border text-xs text-th-muted leading-relaxed">
-                    <strong className="text-th-text">Building yourself from the GitHub ZIP folder?</strong>{' '}
-                    If you downloaded the source code ZIP instead of the installer above, follow these 3 steps to package it locally:
-                  </div>
-
-                  {/* Step 1 */}
-                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border flex items-start gap-3">
-                    <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
-                      1
-                    </span>
-                    <div>
-                      <h4 className="text-sm font-bold text-th-text">
-                        Unzip the downloaded folder and open it
-                      </h4>
-                      <p className="text-xs text-th-muted mt-0.5">
-                        Make sure <strong className="text-th-text">Node.js</strong> is installed on your computer. Open a terminal inside the unzipped folder (on Windows, click the folder&apos;s address bar, type <code className="font-mono text-th-text">cmd</code>, and press Enter).
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Step 2 */}
-                  <div className="p-4 rounded-xl bg-th-subtle/60 border border-th-border space-y-3">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-th-primary text-th-primary-fg text-xs font-extrabold flex items-center justify-center shrink-0">
-                        2
-                      </span>
-                      <div>
-                        <h4 className="text-sm font-bold text-th-text">
-                          Easiest: Create a Desktop App Icon in 1 Second (No Big Download!)
-                        </h4>
-                        <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
-                          Paste this command and press Enter. It builds a clickable <strong className="text-th-text">DepEd Region VI Financial Statements</strong> icon on your Desktop (Windows) or <code className="font-mono text-th-text">.app</code> (Mac) with no black batch window!
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/70 dark:border-emerald-800 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-900 dark:text-emerald-200">
-                          Recommended (Windows &amp; Mac · 0 MB Extra Download)
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleCopyCommand('npm install && npm run desktop:app', 'shortcut')
-                          }
-                          className="px-2 py-1 rounded-md bg-th-surface hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          {copiedCmd === 'shortcut' ? (
-                            <>
-                              <Check className="w-3 h-3 text-emerald-600" />
-                              <span>Copied!</span>
-                            </>
-                          ) : (
-                            <>
-                              <ClipboardCopy className="w-3 h-3" />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                      <code className="block text-[11px] font-mono bg-th-surface px-2.5 py-2 rounded-lg text-th-text break-all">
-                        npm install &amp;&amp; npm run desktop:app
-                      </code>
-                    </div>
-
-                    <div className="pt-1 space-y-2">
-                      <div className="text-[11px] font-bold text-th-muted">
-                        Or build a full offline installer into <code className="font-mono text-th-text">desktop/release/</code> (requires good internet for ~110 MB download):
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div className="p-3 rounded-xl bg-th-surface border border-th-border-strong space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
-                              Windows (.exe)
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleCopyCommand('npm install && npm run desktop:win', 'win')
-                              }
-                              className="px-2 py-1 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              {copiedCmd === 'win' ? (
-                                <>
-                                  <Check className="w-3 h-3 text-emerald-600" />
-                                  <span>Copied!</span>
-                                </>
-                              ) : (
-                                <>
-                                  <ClipboardCopy className="w-3 h-3" />
-                                  <span>Copy</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                          <code className="block text-[11px] font-mono bg-th-subtle px-2.5 py-2 rounded-lg text-th-text break-all">
-                            npm install &amp;&amp; npm run desktop:win
-                          </code>
-                        </div>
-
-                        <div className="p-3 rounded-xl bg-th-surface border border-th-border-strong space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold uppercase tracking-wide text-th-text">
-                              Mac (.app)
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleCopyCommand('npm install && npm run desktop:mac', 'mac')
-                              }
-                              className="px-2 py-1 rounded-md bg-th-subtle hover:bg-th-subtle-hover border border-th-border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              {copiedCmd === 'mac' ? (
-                                <>
-                                  <Check className="w-3 h-3 text-emerald-600" />
-                                  <span>Copied!</span>
-                                </>
-                              ) : (
-                                <>
-                                  <ClipboardCopy className="w-3 h-3" />
-                                  <span>Copy</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                          <code className="block text-[11px] font-mono bg-th-subtle px-2.5 py-2 rounded-lg text-th-text break-all">
-                            npm install &amp;&amp; npm run desktop:mac
-                          </code>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Step 3 */}
-                  <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300/70 dark:border-emerald-800 flex items-start gap-3">
-                    <span className="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-                      3
-                    </span>
-                    <div>
-                      <h4 className="text-sm font-bold text-th-text">
-                        Double-click your new Desktop app icon!
-                      </h4>
-                      <p className="text-xs text-th-muted mt-0.5 leading-relaxed">
-                        With <code className="font-mono text-th-text">desktop:app</code>, the <strong className="text-th-text">DepEd Region VI Financial Statements</strong> icon appears straight on your Desktop! (If you used <code className="font-mono text-th-text">desktop:win</code> or <code className="font-mono text-th-text">desktop:mac</code>, open <code className="font-mono text-th-text">desktop/release/</code> to find your <code className="font-mono text-th-text">.exe</code> or <code className="font-mono text-th-text">.app</code>.)
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* Grade-7 Friendly Quick Guide: How to Operate the App Once It Opens */}
               <div className="pt-4 border-t border-th-border space-y-3">
                 <div className="flex items-center gap-2">
@@ -852,7 +470,8 @@ export const PWAInstallButton: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
