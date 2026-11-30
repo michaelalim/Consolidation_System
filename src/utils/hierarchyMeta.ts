@@ -849,5 +849,14 @@ export const DEFAULT_HIERARCHY_META: HierarchyMetaStore = {
   [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Non-Cash Expenses', 'Depreciation')]: {
     uacs: '5050100000',
   },
+  [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Non-Cash Expenses', 'Amortization')]: {
+    uacs: '5050200000',
+  },
+  [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Non-Cash Expenses', 'Impairment Loss')]: {
+    uacs: '5050300000',
+  },
+  [getGroupMetaKey('performance', 'Losses', 'Losses')]: {
+    uacs: '5050400000',
+  },
 };
 

@@ -110,6 +110,7 @@ const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27 = 'deped_ro6_perf_ps_other_c
 const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V28 = 'deped_ro6_perf_ps_other_comp_uacs_v28';
 const LOCAL_STORAGE_KEY_PERF_PS_MOOE_UACS_V29 = 'deped_ro6_perf_ps_mooe_uacs_v29';
 const LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30 = 'deped_ro6_perf_mooe_fin_depr_uacs_v30';
+const LOCAL_STORAGE_KEY_PERF_NONCASH_LOSSES_UACS_V31 = 'deped_ro6_perf_noncash_losses_uacs_v31';
 const LOCAL_STORAGE_KEY_SELECTED_DIVISION = 'deped_ro6_selected_division_v1';
 const LOCAL_STORAGE_KEY_SELECTED_YEAR = 'deped_ro6_selected_year_v1';
 const LOCAL_STORAGE_KEY_AGGREGATION_METADATA = 'deped_ro6_aggregation_metadata_v1';
@@ -1613,6 +1614,66 @@ export default function App() {
 
           try {
             localStorage.setItem(LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // Non-Cash Expenses (all Depreciation, Amortization and Impairment Loss accounts,
+        // renumbered 1401-1429 to keep UACS order) and the Losses section, with UACS sub-accounts.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_NONCASH_LOSSES_UACS_V31) !== 'true') {
+          const batchDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) =>
+              (i.group === 'Non-Cash Expenses' && i.order >= 1401 && i.order < 1430) ||
+              (i.section === 'LOSSES' && i.order >= 1604 && i.order < 1605)
+          );
+          const perfDefaultById = new Map(batchDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (def) {
+              return {
+                ...item,
+                name: def.name,
+                group: def.group,
+                subgroup: def.subgroup,
+                order: def.order,
+                uacs: item.uacs || def.uacs,
+              };
+            }
+            return item;
+          });
+
+          // Re-sort performance items so moved accounts (e.g. Chalk Allowance) sit in order
+          const perfSorted = parsed
+            .filter((i) => i.statementType === 'performance')
+            .sort((a, b) => a.order - b.order);
+          let perfIdx = 0;
+          parsed = parsed.map((i) => (i.statementType === 'performance' ? perfSorted[perfIdx++] : i));
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = batchDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_NONCASH_LOSSES_UACS_V31, 'true');
           } catch {
             // ignore storage write error
           }
