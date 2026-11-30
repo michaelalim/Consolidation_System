@@ -106,6 +106,7 @@ const LOCAL_STORAGE_KEY_PERF_SERVICE_BUSINESS_UACS_V23 = 'deped_ro6_perf_service
 const LOCAL_STORAGE_KEY_PERF_BUSINESS_INCOME_UACS_V24 = 'deped_ro6_perf_business_income_uacs_v24';
 const LOCAL_STORAGE_KEY_PERF_ASSIST_SHARES_GAINS_UACS_V25 = 'deped_ro6_perf_assist_shares_gains_uacs_v25';
 const LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26 = 'deped_ro6_perf_gains_nonop_ps_uacs_v26';
+const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27 = 'deped_ro6_perf_ps_other_comp_uacs_v27';
 const LOCAL_STORAGE_KEY_SELECTED_DIVISION = 'deped_ro6_selected_division_v1';
 const LOCAL_STORAGE_KEY_SELECTED_YEAR = 'deped_ro6_selected_year_v1';
 const LOCAL_STORAGE_KEY_AGGREGATION_METADATA = 'deped_ro6_aggregation_metadata_v1';
@@ -1363,6 +1364,55 @@ export default function App() {
 
           try {
             localStorage.setItem(LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // Personnel Services -> Other Compensation: Clothing/Uniform, Subsistence, Laundry,
+        // Quarters, Productivity Incentive and Overseas Allowances with their UACS sub-accounts.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27) !== 'true') {
+          const perfPsOtherCompDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1107 && i.order < 1112
+          );
+          const perfDefaultById = new Map(perfPsOtherCompDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfPsOtherCompDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27, 'true');
           } catch {
             // ignore storage write error
           }
