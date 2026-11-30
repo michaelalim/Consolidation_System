@@ -10,7 +10,7 @@ Last updated: 2026-11-30.
 
 ## Ready to do
 
-- [ ] **IN PROGRESS — sub-accounts on upload (user chose "Both"):** step 1 done (uploads save CNA/PEI/PBB and semi-expendable items to their own sub-accounts; rows carry `subAccountOf`). Still to do: (2) Upload review: per parent, a choice to combine the sub-accounts back into the parent before saving. (3) Statements (Single Office Report, Consolidated; Detailed view): ▸/▾ to collapse a parent's sub-accounts into one line; printing follows the screen.
+- [ ] **IN PROGRESS — sub-accounts on upload (user chose "Both"):** steps 1–2 done (uploads save sub-rows to their own sub-accounts; the upload review has "Keep separate / Combine into parent" per parent). Still to do: (3) Statements (Single Office Report, Consolidated; Detailed view): ▸/▾ to collapse a parent's sub-accounts into one line; printing follows the screen.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **GitHub Actions warning:** bump `actions/checkout`, `setup-node`, `upload-artifact` to versions that run on Node 24.

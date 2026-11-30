@@ -2985,6 +2985,26 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     []
   );
 
+  /**
+   * Sub-accounts found in the file (e.g. CNA, PEI, PBB under Other Bonuses and Allowances):
+   * combine them into the parent account, or keep them separate.
+   */
+  const handleSetSubAccountsCombined = useCallback((parentItemId: string, combine: boolean) => {
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.subAccountOf?.parentItemId !== parentItemId) return r;
+        const ownId = r.recommendation.bestItem?.id || r.selectedLineItemId;
+        return { ...r, selectedLineItemId: combine ? parentItemId : ownId, userModified: true };
+      })
+    );
+    setAcceptedDuplicateItemIds((prev) => {
+      const next = { ...prev };
+      if (combine) next[parentItemId] = true;
+      else delete next[parentItemId];
+      return next;
+    });
+  }, []);
+
   /** Put an uploaded amount back to the value read from Excel. */
   const handleResetRowAmount = useCallback((rowId: string, targetId: string) => {
     const cellKey = `${rowId}::${targetId}`;
@@ -6544,6 +6564,61 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               )}
             </section>
           )}
+
+          {/* Sub-accounts found in the file: keep separate or combine into the parent */}
+          {(() => {
+            const groups = new Map<string, { label: string; rows: ExtractedPositionRow[] }>();
+            rows.forEach((r) => {
+              if (!r.subAccountOf || !r.included) return;
+              const g = groups.get(r.subAccountOf.parentItemId) || { label: r.subAccountOf.parentLabel, rows: [] };
+              g.rows.push(r);
+              groups.set(r.subAccountOf.parentItemId, g);
+            });
+            if (groups.size === 0) return null;
+            return (
+              <section className="rounded-xl border border-th-border-strong bg-th-subtle px-4 py-3 space-y-2">
+                <div className="text-sm font-bold text-th-text">Sub-accounts in this file</div>
+                <ul className="space-y-2">
+                  {Array.from(groups.entries()).map(([parentId, g]) => {
+                    const combined = g.rows.every((r) => r.selectedLineItemId === parentId);
+                    return (
+                      <li key={parentId} className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0 text-sm text-th-text">
+                          <span className="font-bold">{g.label}</span>
+                          <span className="text-th-muted">
+                            {' '}— {g.rows.length} sub-account{g.rows.length === 1 ? '' : 's'}:{' '}
+                            {g.rows.map((r) => r.cleanedName || r.rawName).join(', ')}
+                          </span>
+                        </div>
+                        <div className="inline-flex p-1 rounded-lg bg-th-surface border border-th-border-strong shrink-0" role="group" aria-label={`How to save ${g.label}`}>
+                          <button
+                            type="button"
+                            onClick={() => handleSetSubAccountsCombined(parentId, false)}
+                            aria-pressed={!combined}
+                            className={`px-3 py-1.5 rounded-md text-sm font-bold cursor-pointer transition-colors ${
+                              !combined ? 'bg-th-accent text-th-accent-fg' : 'text-th-text hover:bg-th-subtle'
+                            }`}
+                          >
+                            Keep separate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSetSubAccountsCombined(parentId, true)}
+                            aria-pressed={combined}
+                            className={`px-3 py-1.5 rounded-md text-sm font-bold cursor-pointer transition-colors ${
+                              combined ? 'bg-th-accent text-th-accent-fg' : 'text-th-text hover:bg-th-subtle'
+                            }`}
+                          >
+                            Combine into parent
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })()}
 
           {/* Main Workspace: Draft Financial Statement (Default) OR Add / Edit Line Items */}
           <section className="space-y-3.5">
