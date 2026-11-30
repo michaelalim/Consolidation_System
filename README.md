@@ -71,6 +71,7 @@ While the app is open in Chrome, Edge or Safari, click **Install Desktop App** a
 - **Your data is saved in this browser or app on this computer only.** It is not uploaded anywhere. Use **Settings → Data Bank → Export Data Bank** regularly to keep a copy in Excel.
 - **Uploaded an Excel file with a mistake?** Before saving, open **Edit accounts & amounts** and click any account or amount to change it. Changed amounts turn yellow, and **Undo** puts back the Excel value. The balance check at the top updates as you type.
 - **Sub-accounts** (for example CNA, PEI and PBB under Other Bonuses and Allowances) are saved separately when your Excel file lists them. On the Detailed Income & Expenses statement, click **▾** next to the parent account to show them as one line, and **▸** to show them again.
+- **Fiscal years** 2024 to 2026 are listed. To work on a new year, open the **Fiscal year** picker at the top and choose **+ Add FY 2027** (it always offers the next year).
 - **Light or dark:** the app opens in dark mode. Switch with **Light / Dark** at the bottom of the left menu.
 - **Text too small?** Use the **Text Size** buttons (A- to A++) at the bottom of the left menu.
 

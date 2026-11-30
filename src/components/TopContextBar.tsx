@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Division } from '../types/fs';
 import { ActiveTab } from './Navbar';
-import { YEAR_RANGE } from '../utils/yearUtils';
+import { YEAR_RANGE, addNextYear, getLatestYear, useYearRange } from '../utils/yearUtils';
 
 interface TopContextBarProps {
   activeTab: ActiveTab;
@@ -45,6 +45,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   totalChecksCount,
   isFullWidth = false,
 }) => {
+  useYearRange(); // re-render when a year is added
   const currentDivisionIndex = divisions.findIndex((d) => d.id === selectedDivisionId);
   const hasPrevDivision = currentDivisionIndex > 0;
   const hasNextDivision =
@@ -142,7 +143,16 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
               </button>
               <select
                 value={selectedYear}
-                onChange={(e) => onSelectYear(e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value === '__add_year__') {
+                    const next = getLatestYear() + 1;
+                    if (window.confirm(`Add fiscal year ${next} to the list?`)) {
+                      onSelectYear(addNextYear());
+                    }
+                    return;
+                  }
+                  onSelectYear(e.target.value);
+                }}
                 aria-label="Select Fiscal Year"
                 className="px-3 bg-transparent text-[0.95rem] font-bold text-th-text cursor-pointer focus:outline-hidden"
               >
@@ -151,6 +161,9 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                     FY {yr}
                   </option>
                 ))}
+                {getLatestYear() < 2099 && (
+                  <option value="__add_year__">+ Add FY {getLatestYear() + 1}</option>
+                )}
               </select>
               <button
                 type="button"
