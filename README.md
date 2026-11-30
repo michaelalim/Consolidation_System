@@ -134,3 +134,5 @@ desktop/         Desktop app and installer settings
 ```
 
 The full history of changes is in the Git commit log.
+
+Open to-dos and decisions are listed in [TODO.md](TODO.md).
