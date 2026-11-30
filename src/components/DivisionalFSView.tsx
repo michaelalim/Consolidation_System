@@ -779,7 +779,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       )}
 
       {/* Official Financial Statement Document Container */}
-      <div className="bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
+      <div className="fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
         {/* Document Header */}
         <div className="text-center mb-8">
           <div className="text-base font-bold">Department of Education</div>
