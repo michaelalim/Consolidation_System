@@ -106,6 +106,8 @@ export interface ExtractedPositionRow {
   sourceColLetter: string;
   indentScore?: number;
   amountsByTargetId: Record<string, number | null>;
+  /** Set when this row is a sub-account under an umbrella parent (e.g. PBB under Other Bonuses and Allowances). */
+  subAccountOf?: { parentItemId: string; parentLabel: string };
   /** The value read from Excel, kept the first time the user types a different amount. */
   originalAmountsByTargetId?: Record<string, number | null>;
   isSummaryRow: boolean;
@@ -2051,6 +2053,11 @@ const DEPR_BLDG_UMBRELLA_ID = 'perf-nc-depr-bldg';
 const DEPR_MACH_UMBRELLA_ID = 'perf-nc-depr-mach';
 const DEPR_TRANS_UMBRELLA_ID = 'perf-nc-depr-trans';
 const DEPR_FURN_UMBRELLA_ID = 'perf-nc-depr-furn';
+const UMBRELLA_SUB_ACCOUNT_PARENTS = new Set([
+  SEMI_FURN_BOOKS_UMBRELLA_ID,
+  SEMI_MACH_UMBRELLA_ID,
+  OTHER_BONUSES_UMBRELLA_ID,
+]);
 const UMBRELLA_PARENT_IDS = new Set([
   SEMI_FURN_BOOKS_UMBRELLA_ID,
   SEMI_MACH_UMBRELLA_ID,
@@ -2271,6 +2278,50 @@ function isOtherBonusesUmbrellaLabel(rawText: string): boolean {
   const tokens = tokenizeAndExpand(cleaned);
   if (hasRepairsKeywords(tokens) || hasContraKeywords(tokens)) return false;
   return scoreStringSimilarity(cleaned, 'Other Bonuses and Allowances') >= 84;
+}
+
+/**
+ * Which sub-account a sub-row under an umbrella parent belongs to (for example a PBB row under
+ * "Other Bonuses and Allowances"), or null when there is no matching sub-account.
+ */
+function subAccountIdForUmbrellaChild(parentItemId: string, rawText: string): string | null {
+  const isMilitary = /military|uniformed/i.test(rawText);
+  if (parentItemId === OTHER_BONUSES_UMBRELLA_ID) {
+    const kind = classifyOtherBonusesChildKind(rawText);
+    if (kind === 'cna') return 'perf-ps-other-bonuses-11';
+    if (kind === 'pei') return isMilitary ? 'perf-ps-other-bonuses-13' : 'perf-ps-other-bonuses-12';
+    if (kind === 'pbb') return isMilitary ? 'perf-ps-other-bonuses-15' : 'perf-ps-other-bonuses-14';
+    if (kind === 'hardship') return 'perf-ps-other-bonuses-04';
+    return null;
+  }
+  if (parentItemId === SEMI_MACH_UMBRELLA_ID) {
+    const byKind: Record<string, string> = {
+      machinery: 'perf-mooe-semi-mach-01',
+      office_equip: 'perf-mooe-semi-mach-02',
+      ict_equip: 'perf-mooe-semi-mach-03',
+      agri_equip: 'perf-mooe-semi-mach-04',
+      marine_equip: 'perf-mooe-semi-mach-05',
+      airport_equip: 'perf-mooe-semi-mach-06',
+      comm_equip: 'perf-mooe-semi-mach-07',
+      disaster_equip: 'perf-mooe-semi-mach-08',
+      military_equip: 'perf-mooe-semi-mach-09',
+      medical_equip: 'perf-mooe-semi-mach-10',
+      printing_equip: 'perf-mooe-semi-mach-11',
+      sports_equip: 'perf-mooe-semi-mach-12',
+      tech_sci_equip: 'perf-mooe-semi-mach-13',
+      other_mach_equip: 'perf-mooe-semi-other-equip',
+      other_equip: 'perf-mooe-semi-other-equip',
+    };
+    const kind = classifySemiMachChildKind(rawText);
+    return kind ? byKind[kind] ?? null : null;
+  }
+  if (parentItemId === SEMI_FURN_BOOKS_UMBRELLA_ID) {
+    const kind = classifySemiFurnBooksChildKind(rawText);
+    if (kind === 'furniture') return 'perf-mooe-semi-furn-books-01';
+    if (kind === 'books') return 'perf-mooe-semi-furn-books-02';
+    return null;
+  }
+  return null;
 }
 
 function classifyOtherBonusesChildKind(
@@ -5296,10 +5347,34 @@ export function extractPositionRowsFromSheet(
     mode: 'consumed_child';
     reason: string;
   }
+  /** Sub-row saved to its own sub-account (e.g. PBB under Other Bonuses and Allowances). */
+  interface UmbrellaSubAccountResolution {
+    mode: 'sub_account';
+    targetItemId: string;
+    parentItemId: string;
+    parentLabel: string;
+  }
+  /** Parent row whose sub-rows went to their own sub-accounts; keeps only its own extra amount. */
+  interface UmbrellaParentOwnResolution {
+    mode: 'parent_own';
+    targetItemId: string;
+    resolvedAmounts: Record<string, number | null>;
+  }
   const umbrellaResolutionByRawIdx = new Map<
     number,
-    UmbrellaParentResolution | UmbrellaChildResolution
+    | UmbrellaParentResolution
+    | UmbrellaChildResolution
+    | UmbrellaSubAccountResolution
+    | UmbrellaParentOwnResolution
   >();
+  const encodableIdSet = new Set(encodableItems.map((it) => it.id));
+  /** Sub-account ids for these rows, or null unless every row has one (then the old roll-up is used). */
+  const subAccountIdsFor = (parentItemId: string, indices: number[]): string[] | null => {
+    if (!UMBRELLA_SUB_ACCOUNT_PARENTS.has(parentItemId)) return null;
+    const ids = indices.map((idx) => subAccountIdForUmbrellaChild(parentItemId, rawExtracted[idx].rawName));
+    if (ids.some((id) => !id || !encodableIdSet.has(id))) return null;
+    return ids as string[];
+  };
   const dropProvisionalZeroIndices = new Set<number>();
 
   // Official leaf accounts (excluding the 3 umbrella parents) so indentation matching
@@ -5474,6 +5549,38 @@ export function extractPositionRowsFromSheet(
             continue;
           }
 
+          const subIds = subAccountIdsFor(rule.parentItemId, childIndices);
+          if (subIds) {
+            childIndices.forEach((cIdx, k) => {
+              umbrellaResolutionByRawIdx.set(cIdx, {
+                mode: 'sub_account',
+                targetItemId: subIds[k],
+                parentItemId: rule.parentItemId,
+                parentLabel: rule.parentLabel,
+              });
+            });
+            // The parent keeps only an amount of its own (not when it is just the total of the rows below)
+            const ownAmounts: Record<string, number | null> = {};
+            let hasOwn = false;
+            activeTargetIds.forEach((tid) => {
+              const pVal = parent.amountsByTargetId[tid] ?? 0;
+              const childSum = childIndices.reduce(
+                (acc, idx) => acc + (rawExtracted[idx].amountsByTargetId[tid] ?? 0),
+                0
+              );
+              const isJustTotal = Math.abs(pVal - childSum) <= 0.05 || Math.abs(pVal) < 0.005;
+              ownAmounts[tid] = isJustTotal ? null : Math.round(pVal * 10000) / 10000;
+              if (!isJustTotal) hasOwn = true;
+            });
+            umbrellaResolutionByRawIdx.set(
+              i,
+              hasOwn
+                ? { mode: 'parent_own', targetItemId: rule.parentItemId, resolvedAmounts: ownAmounts }
+                : { mode: 'consumed_child', reason: 'Total of the sub-accounts listed below' }
+            );
+            continue;
+          }
+
           const resolvedAmounts: Record<string, number | null> = {};
           const wasAggregatedByTargetId: Record<string, boolean> = {};
           let aggregatedAnyCol = false;
@@ -5572,6 +5679,19 @@ export function extractPositionRowsFromSheet(
             if (sib.strictSummaryKind || sib.matchesStrictHierarchy || sib.isContraName) break;
             if (!rule.allowParentlessConsolidation(sib)) break;
             siblingIndices.push(j);
+          }
+
+          const sibSubIds = subAccountIdsFor(rule.parentItemId, siblingIndices);
+          if (sibSubIds) {
+            siblingIndices.forEach((sIdx, k) => {
+              umbrellaResolutionByRawIdx.set(sIdx, {
+                mode: 'sub_account',
+                targetItemId: sibSubIds[k],
+                parentItemId: rule.parentItemId,
+                parentLabel: rule.parentLabel,
+              });
+            });
+            continue;
           }
 
           if (siblingIndices.length >= 2) {
@@ -5921,6 +6041,10 @@ export function extractPositionRowsFromSheet(
       isSummaryRow = true;
       summaryKind = 'hierarchy_group';
       summaryReason = umbrellaRes.reason;
+    } else if (umbrellaRes?.mode === 'parent_own') {
+      isSummaryRow = false;
+      amountsByTargetId = umbrellaRes.resolvedAmounts;
+      aggregationNote = 'Own amount only — the sub-accounts below are saved separately';
     } else if (umbrellaRes?.mode === 'parent') {
       isSummaryRow = false;
       amountsByTargetId = umbrellaRes.resolvedAmounts;
@@ -6264,13 +6388,20 @@ export function extractPositionRowsFromSheet(
     );
 
     const resolvedParentDef =
-      umbrellaRes?.mode === 'parent'
+      umbrellaRes?.mode === 'parent' ||
+      umbrellaRes?.mode === 'parent_own' ||
+      umbrellaRes?.mode === 'sub_account'
         ? encodableItems.find((i) => i.id === umbrellaRes.targetItemId)
         : undefined;
 
     if (isSummaryRow) {
       recommendation = { bestItem: null, confidence: 0, matchType: 'none', alternatives: [] };
-    } else if (umbrellaRes?.mode === 'parent' && resolvedParentDef) {
+    } else if (
+      (umbrellaRes?.mode === 'parent' ||
+        umbrellaRes?.mode === 'parent_own' ||
+        umbrellaRes?.mode === 'sub_account') &&
+      resolvedParentDef
+    ) {
       recommendation = {
         bestItem: resolvedParentDef,
         confidence: 100,
@@ -6323,6 +6454,10 @@ export function extractPositionRowsFromSheet(
       summaryReason,
       aggregationNote,
       aggregationBreakdown,
+      subAccountOf:
+        umbrellaRes?.mode === 'sub_account'
+          ? { parentItemId: umbrellaRes.parentItemId, parentLabel: umbrellaRes.parentLabel }
+          : undefined,
       included: !isSummaryRow,
       selectedLineItemId: autoSelectedId,
       recommendation,

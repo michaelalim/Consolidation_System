@@ -6,11 +6,11 @@ Last updated: 2026-11-30.
 ## Waiting on you (decisions)
 
 - [ ] **Remove accounts that aren't in the UACS chart?** Review them first with **Settings → Accounts List → Without UACS**. Known ones: "Bank Transaction Fees", "Bank Charges" (Financial Expenses) and "Depreciation - Office Equipment" (the chart has Office Equipment as 5050105002). Kept for now so saved amounts stay visible.
-- [ ] **Excel upload roll-ups:** CNA, PEI and PBB rows are still added into "Other Bonuses and Allowances"; semi-expendable equipment/furniture/books rows into their parent. Their own accounts now exist — fill them individually instead?
-- [ ] **Lump-sum account 5010499014:** saved as "Filling of Positions" to match 007; the source image says "Filing". Confirm.
+- [ ] **Lump-sum account 5010499014** (Settings → Accounts List → Income & Expenses, search 5010499014): "Filling" (like 007) or "Filing" (as in the chart image)? User can also fix it with Modify.
 
 ## Ready to do
 
+- [ ] **IN PROGRESS — sub-accounts on upload (user chose "Both"):** step 1 done (uploads save CNA/PEI/PBB and semi-expendable items to their own sub-accounts; rows carry `subAccountOf`). Still to do: (2) Upload review: per parent, a choice to combine the sub-accounts back into the parent before saving. (3) Statements (Single Office Report, Consolidated; Detailed view): ▸/▾ to collapse a parent's sub-accounts into one line; printing follows the screen.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **GitHub Actions warning:** bump `actions/checkout`, `setup-node`, `upload-artifact` to versions that run on Node 24.
