@@ -7475,33 +7475,28 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       {/* Prompt Dialog for Lumped Accumulated Depreciation */}
       {isLumpedDepPromptOpen && lumpedDepRows.length > 0 && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div className="w-full max-w-xl bg-th-surface border-2 border-red-400 dark:border-red-700 rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="flex items-start gap-3.5">
-              <div className="p-3 rounded-xl bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800 shrink-0">
+          <div className="w-full max-w-lg bg-th-surface border-2 border-amber-400 dark:border-amber-600 rounded-2xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 shrink-0">
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-xl font-bold text-red-700 dark:text-red-300">
-                  Temporary Notice: Aggregated Accumulated Depreciation
+                <h4 className="text-xl font-bold text-th-text leading-snug">
+                  Depreciation is one total in this file
                 </h4>
-                <p className="text-base text-th-muted mt-1 leading-relaxed">
-                  This spreadsheet reports combined Accumulated Depreciation instead of listing depreciation for each individual PPE account:
+                <p className="text-base text-th-muted mt-1">
+                  It should be listed for each PPE account.
                 </p>
               </div>
             </div>
 
-            <div className="bg-th-subtle border-2 border-th-border-strong rounded-xl p-4 space-y-2.5">
+            <div className="bg-th-subtle border border-th-border-strong rounded-xl px-4 py-3 space-y-2">
               {lumpedDepRows.map((r) => (
-                <div key={r.rowId} className="flex flex-wrap items-center justify-between gap-2 text-base">
-                  <div className="min-w-0">
-                    <span className="font-bold text-red-700 dark:text-red-400">
-                      Row {r.excelRowNumber}: &quot;{r.rawName}&quot;
-                    </span>
-                    <span className="ml-2 text-sm font-bold text-red-700 dark:text-red-300">
-                      (Temporarily mapped to Aggregated Accumulated Depreciation)
-                    </span>
+                <div key={r.rowId} className="text-base">
+                  <div className="font-bold text-th-text">
+                    Row {r.excelRowNumber}: &quot;{r.rawName}&quot;
                   </div>
-                  <span className="font-mono font-bold text-th-text tabular-nums">
+                  <div className="font-mono text-th-muted tabular-nums">
                     {enabledTargets
                       .map((t) => {
                         const v = r.amountsByTargetId[t.id];
@@ -7511,19 +7506,18 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       })
                       .filter(Boolean)
                       .join(' · ')}
-                  </span>
+                  </div>
                 </div>
               ))}
             </div>
 
-            <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border-2 border-red-200 dark:border-red-800 text-base text-red-950 dark:text-red-100 leading-relaxed space-y-2">
-              <p>
-                <strong>How this is handled:</strong> {lumpedDepRows.length > 1 ? 'These rows were' : 'This row was'} temporarily mapped to <strong className="text-red-700 dark:text-red-300">Aggregated Accumulated Depreciation</strong> and will appear in <strong>red, bold</strong> as a notice after all PPE items and above <em>Property, Plant, and Equipment (Net)</em> in the divisional Statement of Financial Position.
-              </p>
-              <p className="text-sm text-red-800 dark:text-red-300 font-bold">
-                Consolidation Exclusion: Any division carrying Aggregated Accumulated Depreciation is automatically excluded from Consolidated Financial Statements and the Consolidated Division Matrix until a per-PPE breakdown is provided.
-              </p>
-            </div>
+            <ul className="text-base text-th-text leading-relaxed space-y-1.5 list-disc pl-5">
+              <li>It will be saved as one line in red: <strong>Aggregated Accumulated Depreciation</strong>.</li>
+              <li>
+                This office is <strong>left out of Region VI Consolidated</strong> and Compare Offices until
+                depreciation is listed per PPE account.
+              </li>
+            </ul>
 
             <div className="flex justify-end pt-1">
               <button
@@ -7537,7 +7531,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 }}
                 className="px-6 py-3 min-h-[48px] text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-xl shadow-sm cursor-pointer transition-colors"
               >
-                Understood, Continue Review
+                OK, continue
               </button>
             </div>
           </div>
