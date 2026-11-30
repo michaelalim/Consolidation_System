@@ -14,29 +14,14 @@ function ensureBuiltDist() {
   }
 }
 
-function createPngIco(pngPath, icoPath) {
-  const pngData = fs.readFileSync(pngPath);
-  // PNG-encoded ICO header (6-byte ICONDIR + 16-byte ICONDIRENTRY + PNG payload)
-  const header = Buffer.alloc(22);
-  header.writeUInt16LE(0, 0); // Reserved
-  header.writeUInt16LE(1, 2); // Type: 1 = ICO
-  header.writeUInt16LE(1, 4); // Image count: 1
-  header.writeUInt8(192, 6); // Width (192px)
-  header.writeUInt8(192, 7); // Height (192px)
-  header.writeUInt8(0, 8); // Color count
-  header.writeUInt8(0, 9); // Reserved
-  header.writeUInt16LE(1, 10); // Color planes
-  header.writeUInt16LE(32, 12); // Bits per pixel
-  header.writeUInt32LE(pngData.length, 14); // Image size in bytes
-  header.writeUInt32LE(22, 18); // Offset to image data
-  fs.writeFileSync(icoPath, Buffer.concat([header, pngData]));
-}
+// App icon (DepEd logo), built by desktop/icons/make-icons.py
+const ICON_ICO = path.join(__dirname, 'icons', 'icon.ico');
+const ICON_PNG = path.join(__dirname, 'icons', 'icon.png');
 
 function setupWindowsShortcut() {
-  const pngSource = path.join(ROOT_DIR, 'public', 'pwa-192x192.png');
   const icoPath = path.join(__dirname, 'deped-icon.ico');
-  if (fs.existsSync(pngSource)) {
-    createPngIco(pngSource, icoPath);
+  if (fs.existsSync(ICON_ICO)) {
+    fs.copyFileSync(ICON_ICO, icoPath);
   }
 
   const launchScript = path.join(__dirname, 'launch-app.cjs');
@@ -108,10 +93,29 @@ function setupMacAppBundle() {
   <string>DepEdRO6FS</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
 </dict>
 </plist>
 `;
   fs.writeFileSync(path.join(contentsDir, 'Info.plist'), infoPlist, 'utf8');
+
+  // App icon: turn the DepEd logo PNG into a macOS .icns with the built-in sips and iconutil tools
+  try {
+    const iconset = path.join(os.tmpdir(), 'DepEdRO6FS.iconset');
+    fs.rmSync(iconset, { recursive: true, force: true });
+    fs.mkdirSync(iconset, { recursive: true });
+    for (const size of [16, 32, 128, 256, 512]) {
+      execSync(`sips -z ${size} ${size} "${ICON_PNG}" --out "${path.join(iconset, `icon_${size}x${size}.png`)}"`, { stdio: 'ignore' });
+      execSync(`sips -z ${size * 2} ${size * 2} "${ICON_PNG}" --out "${path.join(iconset, `icon_${size}x${size}@2x.png`)}"`, { stdio: 'ignore' });
+    }
+    execSync(`iconutil -c icns "${iconset}" -o "${path.join(resourcesDir, 'AppIcon.icns')}"`, { stdio: 'ignore' });
+    fs.rmSync(iconset, { recursive: true, force: true });
+    // Make Finder pick up the new icon
+    execSync(`touch "${appBundle}"`, { stdio: 'ignore' });
+  } catch {
+    console.log('(Could not set the app icon; the app will still work.)');
+  }
 
   const launchScript = path.join(__dirname, 'launch-app.cjs');
   const execFile = path.join(macOsDir, 'DepEdRO6FS');

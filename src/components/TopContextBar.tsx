@@ -56,14 +56,14 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
       <div
         className={`${
           isFullWidth ? 'max-w-none' : 'max-w-[1680px]'
-        } mx-auto px-4 sm:px-6 lg:px-8 min-h-[60px] py-2 flex flex-wrap items-center justify-between gap-3`}
+        } mx-auto px-4 sm:px-6 lg:px-8 min-h-[72px] py-3 flex flex-wrap items-center justify-between gap-3`}
       >
         {/* Top-Left: Office & Fiscal Year */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex flex-wrap items-end gap-3 sm:gap-4 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="lg:hidden inline-flex items-center gap-2 min-h-[40px] px-3 py-1.5 rounded-lg bg-th-primary text-th-primary-fg text-sm font-bold cursor-pointer"
+            className="lg:hidden self-end inline-flex items-center gap-2 min-h-[42px] px-3 py-1.5 rounded-lg bg-th-primary text-th-primary-fg text-sm font-bold cursor-pointer"
             aria-label="Open menu"
           >
             <Menu className="w-4 h-4 shrink-0" />
@@ -71,13 +71,14 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           </button>
 
           {/* Office Picker */}
-          <div className="flex items-center min-w-0">
+          <div className="flex flex-col min-w-0">
+            <span className="text-xs font-semibold text-th-muted mb-1 pl-0.5">Office</span>
             {isRegionalScope ? (
-              <span className="min-h-[38px] px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
+              <span className="min-h-[42px] px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
                 All Region VI Offices
               </span>
             ) : (
-              <div className="inline-flex items-stretch h-[38px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs min-w-0">
+              <div className="inline-flex items-stretch h-[42px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs min-w-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -86,17 +87,17 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                     }
                   }}
                   disabled={!hasPrevDivision}
-                  className="w-8 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
+                  className="w-10 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
                   title="Previous Office"
                   aria-label="Previous Office"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
                 <select
                   value={selectedDivisionId}
                   onChange={(e) => onSelectDivision(e.target.value)}
                   aria-label="Select Office"
-                  className="min-w-0 max-w-[44vw] sm:max-w-[240px] md:max-w-none px-2.5 bg-transparent text-sm font-bold text-th-text cursor-pointer focus:outline-hidden"
+                  className="min-w-0 max-w-[44vw] sm:max-w-[240px] md:max-w-none px-3 bg-transparent text-[0.95rem] font-bold text-th-text cursor-pointer focus:outline-hidden"
                 >
                   {divisions.map((div) => (
                     <option key={div.id} value={div.id}>
@@ -112,23 +113,20 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                     }
                   }}
                   disabled={!hasNextDivision}
-                  className="w-8 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
+                  className="w-10 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
                   title="Next Office"
                   aria-label="Next Office"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               </div>
             )}
           </div>
 
-          <span className="hidden sm:inline text-th-border-strong" aria-hidden="true">
-            ·
-          </span>
-
           {/* Fiscal Year Picker */}
-          <div className="flex items-center">
-            <div className="inline-flex items-stretch h-[38px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs">
+          <div className="flex flex-col">
+            <span className="text-xs font-semibold text-th-muted mb-1 pl-0.5">Fiscal year</span>
+            <div className="inline-flex items-stretch h-[42px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs">
               <button
                 type="button"
                 onClick={() => {
@@ -136,17 +134,17 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                   if (YEAR_RANGE.includes(prevYr)) onSelectYear(prevYr);
                 }}
                 disabled={!YEAR_RANGE.includes(String(Number(selectedYear) - 1))}
-                className="w-8 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
+                className="w-10 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
                 title="Previous Year"
                 aria-label="Previous Year"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-5 h-5" />
               </button>
               <select
                 value={selectedYear}
                 onChange={(e) => onSelectYear(e.target.value)}
                 aria-label="Select Fiscal Year"
-                className="px-2.5 bg-transparent text-sm font-bold text-th-text cursor-pointer focus:outline-hidden"
+                className="px-3 bg-transparent text-[0.95rem] font-bold text-th-text cursor-pointer focus:outline-hidden"
               >
                 {YEAR_RANGE.map((yr) => (
                   <option key={yr} value={yr}>
@@ -161,23 +159,23 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                   if (YEAR_RANGE.includes(nextYr)) onSelectYear(nextYr);
                 }}
                 disabled={!YEAR_RANGE.includes(String(Number(selectedYear) + 1))}
-                className="w-8 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
+                className="w-10 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
                 title="Next Year"
                 aria-label="Next Year"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-5 h-5" />
               </button>
             </div>
           </div>
         </div>
 
         {/* Top-Right: Audit Checks & Settings */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
+        <div className="flex flex-wrap items-end gap-2 shrink-0 max-w-full self-end">
 
           <button
             type="button"
             onClick={onToggleAudit}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               isAuditOpen
                 ? 'bg-th-primary text-th-primary-fg border-th-primary'
                 : isBalanced
@@ -189,8 +187,8 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
             <Scale className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline tabular-nums">
               {isBalanced
-                ? `Checks Passed (${passedChecksCount}/${totalChecksCount})`
-                : `${failedChecksCount} Check${failedChecksCount === 1 ? '' : 's'} to Review`}
+                ? `All ${totalChecksCount} checks passed`
+                : `${failedChecksCount} check${failedChecksCount === 1 ? '' : 's'} need attention`}
             </span>
           </button>
 
@@ -199,7 +197,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
             onClick={onOpenOptions}
             aria-label="Data, Offices & Display Settings"
             title="Data, Offices & Display Settings"
-            className={`min-w-[38px] min-h-[38px] px-3.5 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`min-w-[38px] min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'options'
                 ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-2xs'
                 : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'

@@ -20,7 +20,7 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
       <div
         role="tablist"
         aria-label="Financial statements"
-        className="flex-1 grid grid-cols-1 @sm:grid-cols-2 @2xl:grid-cols-3 @5xl:grid-cols-5 gap-1"
+        className="flex-1 grid grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-5 gap-1.5"
       >
         {STATEMENT_CARDS.map((stmt) => {
           const isSelected = selectedStatement === stmt.id;
@@ -30,23 +30,23 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
               type="button"
               role="tab"
               aria-selected={isSelected}
-              title={stmt.officialTitle}
+              title={`${stmt.officialTitle} (${stmt.shortCode})`}
               onClick={() => onSelectStatement(stmt.id)}
-              className={`px-3 py-2 rounded-lg text-left transition-colors duration-150 cursor-pointer flex items-baseline justify-between gap-2 ${
+              className={`min-h-[48px] @lg:min-h-[56px] px-3 @lg:px-3.5 py-2 rounded-lg text-left transition-colors duration-150 cursor-pointer flex flex-col justify-center border ${
                 isSelected
-                  ? 'bg-th-primary text-th-primary-fg shadow-xs'
-                  : 'text-th-text hover:bg-th-subtle'
+                  ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
+                  : 'text-th-text border-transparent hover:bg-th-subtle hover:border-th-border'
               }`}
             >
-              <span className="text-[13px] font-bold leading-snug truncate">
+              <span className="text-sm @lg:text-[0.95rem] font-bold leading-snug">
                 {stmt.friendlyTitle}
               </span>
               <span
-                className={`font-mono text-[11px] font-semibold shrink-0 ${
-                  isSelected ? 'text-th-primary-fg/80' : 'text-th-muted'
+                className={`hidden @lg:block text-xs leading-snug mt-0.5 ${
+                  isSelected ? 'text-th-primary-fg/80 dark:text-th-accent-fg/80' : 'text-th-muted'
                 }`}
               >
-                {stmt.shortCode}
+                {stmt.officialTitle}
               </span>
             </button>
           );

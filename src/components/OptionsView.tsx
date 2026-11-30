@@ -418,8 +418,6 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
 
             {/* Color Theme Presets */}
             {(() => {
-              const recommendedThemes = COLOR_THEMES.filter((t) => t.recommended);
-              const additionalThemes = COLOR_THEMES.filter((t) => !t.recommended);
 
               const renderThemeCard = (preset: (typeof COLOR_THEMES)[number]) => {
                 const isSelected = themeId === preset.id;
@@ -486,37 +484,15 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               };
 
               return (
-                <div className="space-y-5">
-                  {/* Recommended Themes */}
-                  <div className="p-4 bg-th-subtle/50 border border-th-border rounded-xl space-y-3.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <h4 className="text-sm font-bold uppercase tracking-wide text-th-text">
-                        Recommended Themes
-                      </h4>
-                      <span className="text-xs font-medium text-th-muted">
-                        {recommendedThemes.length} presets · Light &amp; Dark ready
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                      {recommendedThemes.map(renderThemeCard)}
-                    </div>
+                <div className="p-4 bg-th-subtle/50 border border-th-border rounded-xl space-y-3.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h4 className="text-base font-bold text-th-text">Color Theme</h4>
+                    <span className="text-sm text-th-muted">
+                      {COLOR_THEMES.length} themes · each works in Light and Dark
+                    </span>
                   </div>
-
-                  {/* Additional Color Themes */}
-                  <div className="p-6 bg-th-subtle border border-th-border rounded-xl space-y-4">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <h4 className="text-base font-bold text-th-text">
-                        More Color Themes
-                      </h4>
-                      <span className="text-sm font-semibold text-th-muted">
-                        {additionalThemes.length} Classic &amp; Calm Presets
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                      {additionalThemes.map(renderThemeCard)}
-                    </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {COLOR_THEMES.map(renderThemeCard)}
                   </div>
                 </div>
               );
@@ -642,7 +618,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                       Push or sync these updates to your <code className="font-mono text-th-text font-semibold">main</code> branch on GitHub (or open <strong className="text-th-text">Build Status (Actions) → Run workflow</strong>) and wait <strong className="text-th-text">~3 minutes</strong> for GitHub&apos;s cloud builder to finish.
                     </li>
                     <li>
-                      Click <strong className="text-th-text">Download Installer (GitHub Releases)</strong> to get <code className="font-mono text-th-text font-semibold">DepEd-RO6-Financial-Statements-Setup-1.0.0.exe</code> (Windows) or <code className="font-mono text-th-text font-semibold">.dmg</code> (Mac)—<strong className="text-th-text">no Node.js or Command Prompt needed</strong>.
+                      Click <strong className="text-th-text">Download Installer (GitHub Releases)</strong> to get <code className="font-mono text-th-text font-semibold">DepEd-RO6-Financial-Statements-Windows-Setup-1.0.0.exe</code> (Windows) or <code className="font-mono text-th-text font-semibold">.dmg</code> (Mac)—<strong className="text-th-text">no Node.js or Command Prompt needed</strong>.
                     </li>
                     <li>
                       Double-click the <code className="font-mono text-th-text">.exe</code>, accept the Windows Administrator prompt, and it installs into <code className="font-mono text-th-text font-semibold">C:\Program Files\DepEd Region VI Financial Statements\</code> with Desktop &amp; Start Menu shortcuts.

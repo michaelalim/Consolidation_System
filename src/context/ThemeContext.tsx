@@ -22,7 +22,9 @@ interface ThemeContextValue {
   resetSecondNavHeight: () => void;
 }
 
-const LOCAL_STORAGE_KEY_MODE = 'deped_ro6_theme_mode_v3';
+// v4: dark is now the default. Bumped from v3 because v3 was saved automatically
+// on first load, so it does not reflect a choice the user actually made.
+const LOCAL_STORAGE_KEY_MODE = 'deped_ro6_theme_mode_v4';
 const LOCAL_STORAGE_KEY_THEME = 'deped_ro6_color_theme_v2';
 const LOCAL_STORAGE_KEY_CONTRAST_ACCENT = 'deped_ro6_contrast_accent_v1';
 const LOCAL_STORAGE_KEY_TEXT_SCALE = 'deped_ro6_text_scale_v1';
@@ -46,7 +48,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {
       // ignore
     }
-    return 'light';
+    return 'dark';
   });
 
   const [themeId, setThemeId] = useState<ColorThemeId>(() => {

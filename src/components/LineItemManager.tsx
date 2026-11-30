@@ -161,6 +161,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       'Personnel Services',
       'Maintenance and Other Operating Expenses',
       'Financial Expenses',
+      'Direct Costs',
       'Non-Cash Expenses',
     ],
     'Transfers, Assistance and Subsidy': [

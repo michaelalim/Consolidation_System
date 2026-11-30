@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   BudgetComparisonDraft,
   Division,
@@ -36,20 +36,50 @@ import { BENCHMARK_FINANCIAL_DATA } from './data/benchmarkData';
 import { buildCrossStatementAuditReport } from './utils/auditChecks';
 import { YEAR_RANGE, getDefaultFiscalYear } from './utils/yearUtils';
 import { ActiveTab } from './components/Navbar';
-import { AboutView } from './components/AboutView';
-import { SidebarNav } from './components/SidebarNav';
+import { SidebarNav, PAGE_INFO } from './components/SidebarNav';
 import { TopContextBar } from './components/TopContextBar';
 import { StatementSwitcherBar } from './components/StatementSwitcherBar';
 import { AccountingAuditDrawer } from './components/AccountingAuditDrawer';
 import { FinancialStatementType } from './components/FinancialStatementSidebar';
-import { DataEntryForm } from './components/DataEntryForm';
-import { DivisionalFSView } from './components/DivisionalFSView';
-import { ConsolidatedFSView } from './components/ConsolidatedFSView';
-import { ConsolidatedMatrixView } from './components/ConsolidatedMatrixView';
-import { OptionsView, OptionsSubTab } from './components/OptionsView';
+import type { OptionsSubTab } from './components/OptionsView';
 import { ConfirmModal } from './components/ConfirmModal';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { X, CheckCircle2 } from 'lucide-react';
+
+// Workspace views are code-split so each tab's code (and heavy deps such as
+// xlsx and firebase) is only downloaded when that tab is first opened.
+const DataEntryForm = lazy(() =>
+  import('./components/DataEntryForm').then((m) => ({ default: m.DataEntryForm }))
+);
+const DivisionalFSView = lazy(() =>
+  import('./components/DivisionalFSView').then((m) => ({ default: m.DivisionalFSView }))
+);
+const ConsolidatedFSView = lazy(() =>
+  import('./components/ConsolidatedFSView').then((m) => ({ default: m.ConsolidatedFSView }))
+);
+const ConsolidatedMatrixView = lazy(() =>
+  import('./components/ConsolidatedMatrixView').then((m) => ({ default: m.ConsolidatedMatrixView }))
+);
+const OptionsView = lazy(() =>
+  import('./components/OptionsView').then((m) => ({ default: m.OptionsView }))
+);
+const HowToInstallView = lazy(() =>
+  import('./components/HowToInstallView').then((m) => ({ default: m.HowToInstallView }))
+);
+const AboutView = lazy(() =>
+  import('./components/AboutView').then((m) => ({ default: m.AboutView }))
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="flex items-center justify-center gap-3 py-16 text-sm text-slate-500 print:hidden"
+  >
+    <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" />
+    Loading…
+  </div>
+);
 
 const LOCAL_STORAGE_KEY_DATA = 'deped_ro6_fs_data_v1';
 const LOCAL_STORAGE_KEY_DIVISIONS = 'deped_ro6_divisions_v1';
@@ -81,6 +111,11 @@ const LOCAL_STORAGE_KEY_PERF_ASSIST_SHARES_GAINS_UACS_V25 = 'deped_ro6_perf_assi
 const LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26 = 'deped_ro6_perf_gains_nonop_ps_uacs_v26';
 const LOCAL_STORAGE_KEY_ACC_IMP_AQUACULTURE_ID_FIX_V27 = 'deped_ro6_acc_imp_aquaculture_id_fix_v27';
 const LOCAL_STORAGE_KEY_OTHER_PPE_BIOLOGICAL_UACS_V28 = 'deped_ro6_other_ppe_biological_uacs_v28';
+const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27 = 'deped_ro6_perf_ps_other_comp_uacs_v27';
+const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V28 = 'deped_ro6_perf_ps_other_comp_uacs_v28';
+const LOCAL_STORAGE_KEY_PERF_PS_MOOE_UACS_V29 = 'deped_ro6_perf_ps_mooe_uacs_v29';
+const LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30 = 'deped_ro6_perf_mooe_fin_depr_uacs_v30';
+const LOCAL_STORAGE_KEY_PERF_NONCASH_LOSSES_UACS_V31 = 'deped_ro6_perf_noncash_losses_uacs_v31';
 const LOCAL_STORAGE_KEY_SELECTED_DIVISION = 'deped_ro6_selected_division_v1';
 const LOCAL_STORAGE_KEY_SELECTED_YEAR = 'deped_ro6_selected_year_v1';
 const LOCAL_STORAGE_KEY_AGGREGATION_METADATA = 'deped_ro6_aggregation_metadata_v1';
@@ -1493,6 +1528,312 @@ export default function App() {
           }
         }
 
+        // Personnel Services -> Other Compensation: Clothing/Uniform, Subsistence, Laundry,
+        // Quarters, Productivity Incentive and Overseas Allowances with their UACS sub-accounts.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27) !== 'true') {
+          const perfPsOtherCompDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1107 && i.order < 1112
+          );
+          const perfDefaultById = new Map(perfPsOtherCompDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfPsOtherCompDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // Personnel Services -> Other Compensation: Overseas Allowance (military), Honoraria,
+        // Hazard Pay, Longevity Pay, Overtime and Night Pay, Year-End Bonus, Cash Gift,
+        // Mid-Year Bonus and Other Bonuses and Allowances with their UACS sub-accounts.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V28) !== 'true') {
+          const perfPsOtherCompDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1111.5 && i.order < 1120
+          );
+          const perfDefaultById = new Map(perfPsOtherCompDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = perfPsOtherCompDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V28, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // Personnel Services (rest of Other Compensation, Personnel Benefit Contributions,
+        // Other Personnel Benefits) and MOOE from Traveling Expenses through
+        // Repairs and Maintenance-Buildings and Other Structures, with UACS sub-accounts.
+        // Also renames three MOOE sub-groups to their official COA titles.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_PS_MOOE_UACS_V29) !== 'true') {
+          const RENAMED_SUBGROUPS: Record<string, string> = {
+            'Training and Scholarship': 'Training and Scholarship Expenses',
+            'Communication Expenses': 'Communications Expenses',
+            'Awards/Rewards Expenses': 'Awards/Rewards, Prizes and Indemnities',
+          };
+          const batchDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) => i.order >= 1119.03 && i.order < 1245
+          );
+          const perfDefaultById = new Map(batchDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (def) {
+              return {
+                ...item,
+                name: def.name,
+                group: def.group,
+                subgroup: def.subgroup,
+                order: def.order,
+                uacs: item.uacs || def.uacs,
+              };
+            }
+            // Keep user-added accounts in the renamed sub-groups
+            if (
+              item.statementType === 'performance' &&
+              item.group === 'Maintenance and Other Operating Expenses' &&
+              item.subgroup &&
+              RENAMED_SUBGROUPS[item.subgroup]
+            ) {
+              return { ...item, subgroup: RENAMED_SUBGROUPS[item.subgroup] };
+            }
+            return item;
+          });
+
+          // Re-sort performance items so moved accounts (e.g. Chalk Allowance) sit in order
+          const perfSorted = parsed
+            .filter((i) => i.statementType === 'performance')
+            .sort((a, b) => a.order - b.order);
+          let perfIdx = 0;
+          parsed = parsed.map((i) => (i.statementType === 'performance' ? perfSorted[perfIdx++] : i));
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = batchDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_PS_MOOE_UACS_V29, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // MOOE from Repairs and Maintenance-Machinery and Equipment through Other MOOE,
+        // Assistance/Subsidy to (kept in the Transfers section), Financial Expenses,
+        // Direct Costs and Depreciation through Leased Assets, with UACS sub-accounts.
+        // Also renames the Taxes sub-group to its official COA title.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30) !== 'true') {
+          const RENAMED_SUBGROUPS: Record<string, string> = {
+            'Taxes, Insurance, Premiums and Other Fees': 'Taxes, Insurance Premiums and Other Fees',
+          };
+          const batchDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) =>
+              (i.order >= 1244.99 && i.order < 1408) || (i.order >= 1508.1 && i.order <= 1511)
+          );
+          const perfDefaultById = new Map(batchDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (def) {
+              return {
+                ...item,
+                name: def.name,
+                group: def.group,
+                subgroup: def.subgroup,
+                order: def.order,
+                uacs: item.uacs || def.uacs,
+              };
+            }
+            // Keep user-added accounts in the renamed sub-groups
+            if (
+              item.statementType === 'performance' &&
+              item.group === 'Maintenance and Other Operating Expenses' &&
+              item.subgroup &&
+              RENAMED_SUBGROUPS[item.subgroup]
+            ) {
+              return { ...item, subgroup: RENAMED_SUBGROUPS[item.subgroup] };
+            }
+            return item;
+          });
+
+          // Re-sort performance items so moved accounts (e.g. Chalk Allowance) sit in order
+          const perfSorted = parsed
+            .filter((i) => i.statementType === 'performance')
+            .sort((a, b) => a.order - b.order);
+          let perfIdx = 0;
+          parsed = parsed.map((i) => (i.statementType === 'performance' ? perfSorted[perfIdx++] : i));
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = batchDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // Non-Cash Expenses (all Depreciation, Amortization and Impairment Loss accounts,
+        // renumbered 1401-1429 to keep UACS order) and the Losses section, with UACS sub-accounts.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_NONCASH_LOSSES_UACS_V31) !== 'true') {
+          const batchDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) =>
+              (i.group === 'Non-Cash Expenses' && i.order >= 1401 && i.order < 1430) ||
+              (i.section === 'LOSSES' && i.order >= 1604 && i.order < 1605)
+          );
+          const perfDefaultById = new Map(batchDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (def) {
+              return {
+                ...item,
+                name: def.name,
+                group: def.group,
+                subgroup: def.subgroup,
+                order: def.order,
+                uacs: item.uacs || def.uacs,
+              };
+            }
+            return item;
+          });
+
+          // Re-sort performance items so moved accounts (e.g. Chalk Allowance) sit in order
+          const perfSorted = parsed
+            .filter((i) => i.statementType === 'performance')
+            .sort((a, b) => a.order - b.order);
+          let perfIdx = 0;
+          parsed = parsed.map((i) => (i.statementType === 'performance' ? perfSorted[perfIdx++] : i));
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = batchDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_NONCASH_LOSSES_UACS_V31, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
         const existingIds = new Set(parsed.map((i) => i.id));
         const missingPerf = DEFAULT_PERFORMANCE_LINE_ITEMS.filter((i) => !existingIds.has(i.id));
         const missingCashFlows = DEFAULT_CASH_FLOWS_LINE_ITEMS.filter((i) => !existingIds.has(i.id));
@@ -2184,6 +2525,21 @@ export default function App() {
         >
           <div className="flex gap-6 items-start print:block">
             <main className="flex-1 min-w-0 w-full space-y-5 print:space-y-0">
+              {/* Page title: tells the user where they are and what this page is for */}
+              {activeTab !== 'options' && activeTab !== 'about' && (
+              <div className="no-print">
+                <h1 className="font-display text-2xl font-bold text-th-text leading-tight">
+                  {PAGE_INFO[activeTab].label}
+                </h1>
+                <p className="mt-1 text-[0.95rem] text-th-muted">
+                  {PAGE_INFO[activeTab].description}
+                  {(activeTab === 'entry' || activeTab === 'divisional') &&
+                    ` — ${currentEntityName}, FY ${selectedYear}`}
+                  {(activeTab === 'consolidated' || activeTab === 'matrix') &&
+                    ` — FY ${selectedYear}`}
+                </p>
+              </div>
+              )}
               {(activeTab === 'entry' ||
                 activeTab === 'divisional' ||
                 activeTab === 'consolidated') && (
@@ -2192,6 +2548,7 @@ export default function App() {
                   onSelectStatement={setSelectedStatement}
                 />
               )}
+            <Suspense fallback={<ViewLoadingFallback />}>
             {activeTab === 'entry' && (
               <DataEntryForm
                 divisions={divisions}
@@ -2282,6 +2639,8 @@ export default function App() {
               />
             )}
 
+            {activeTab === 'install' && <HowToInstallView />}
+
             {activeTab === 'about' && (
               <AboutView
                 currentOfficeName={currentEntityName}
@@ -2290,6 +2649,7 @@ export default function App() {
                 onNavigateTab={(tab) => setActiveTab(tab)}
               />
             )}
+            </Suspense>
           </main>
 
           {/* Dedicated Accounting Checks & Audit Console */}
