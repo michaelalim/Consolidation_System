@@ -14,7 +14,7 @@ It works offline, and all data stays on your own computer.
 | View and print one office's statements | **Single Office Report** |
 | See all offices added together | **Region VI Consolidated** |
 | Compare offices side by side | **Compare Offices Table** |
-| Manage offices, accounts and saved data | **Settings** |
+| Manage offices, accounts and saved data | **Settings** (top right) |
 | Put the app on a Windows computer (picture steps) | **How to Install** |
 | Learn how to use the app (picture steps) | **About & User Guide** (bottom of the left menu) |
 

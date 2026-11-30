@@ -154,7 +154,6 @@ const MENU_ITEMS: { name: string; what: string }[] = [
   { name: 'Region VI Consolidated', what: 'All offices added together.' },
   { name: 'Compare Offices Table', what: 'Every office side by side.' },
   { name: 'How to Install', what: 'Put the app on a Windows or Mac computer.' },
-  { name: 'Settings', what: 'Saved data, offices and accounts.' },
   { name: 'Appearance and Text Size', what: 'Light or dark screen, bigger or smaller text.' },
 ];
 
@@ -184,13 +183,14 @@ export const UserGuide: React.FC<{ onNavigateTab: (tab: ActiveTab) => void }> = 
       <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,230px)_1fr] items-start">
         <img
           src="/user-guide/01-left-menu.webp"
-          alt="The left menu of the app, with Encode & Upload Data, the reports, How to Install, Settings, Appearance, Text Size and About & User Guide"
+          alt="The left menu of the app, with Encode & Upload Data, the reports, How to Install, Appearance, Text Size and About & User Guide"
           loading="lazy"
           className="w-full max-w-[230px] mx-auto rounded-xl border border-th-border shadow-sm"
         />
         <div>
           <p className="text-base text-th-text leading-relaxed">
-            Everything starts from the menu on the left. Click a name to open that page.
+            Everything starts from the menu on the left. Click a name to open that page.{' '}
+            <Strong>Settings</Strong> (saved data, offices and accounts) is at the top right of every page.
           </p>
           <dl className="mt-3 space-y-2.5">
             {MENU_ITEMS.map((m) => (
