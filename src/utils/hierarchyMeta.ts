@@ -819,5 +819,35 @@ export const DEFAULT_HIERARCHY_META: HierarchyMetaStore = {
   )]: {
     uacs: '5021300000',
   },
+  [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Maintenance and Other Operating Expenses', 'Taxes, Insurance Premiums and Other Fees')]: {
+    uacs: '5021500000',
+  },
+  [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Maintenance and Other Operating Expenses', 'Labor and Wages')]: {
+    uacs: '5021600000',
+  },
+  [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Maintenance and Other Operating Expenses', 'Other Maintenance and Operating Expenses')]: {
+    uacs: '5029900000',
+  },
+  [getGroupMetaKey('performance', 'Transfers, Assistance and Subsidy', 'Less: Financial Assistance/Subsidy to NGAs, LGUs, GOCCs')]: {
+    uacs: '5021400000',
+  },
+  [getGroupMetaKey('performance', 'Current Operating Expenses', 'Financial Expenses')]: {
+    uacs: '5030000000',
+  },
+  [getGroupMetaKey('performance', 'Current Operating Expenses', 'Direct Costs')]: {
+    uacs: '5040000000',
+  },
+  [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Direct Costs', 'Cost of Goods Manufactured')]: {
+    uacs: '5040100000',
+  },
+  [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Direct Costs', 'Cost of Sales')]: {
+    uacs: '5040200000',
+  },
+  [getGroupMetaKey('performance', 'Current Operating Expenses', 'Non-Cash Expenses')]: {
+    uacs: '5050000000',
+  },
+  [getSubgroupMetaKey('performance', 'Current Operating Expenses', 'Non-Cash Expenses', 'Depreciation')]: {
+    uacs: '5050100000',
+  },
 };
 

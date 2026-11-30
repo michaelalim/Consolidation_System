@@ -109,6 +109,7 @@ const LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26 = 'deped_ro6_perf_gains_non
 const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27 = 'deped_ro6_perf_ps_other_comp_uacs_v27';
 const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V28 = 'deped_ro6_perf_ps_other_comp_uacs_v28';
 const LOCAL_STORAGE_KEY_PERF_PS_MOOE_UACS_V29 = 'deped_ro6_perf_ps_mooe_uacs_v29';
+const LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30 = 'deped_ro6_perf_mooe_fin_depr_uacs_v30';
 const LOCAL_STORAGE_KEY_SELECTED_DIVISION = 'deped_ro6_selected_division_v1';
 const LOCAL_STORAGE_KEY_SELECTED_YEAR = 'deped_ro6_selected_year_v1';
 const LOCAL_STORAGE_KEY_AGGREGATION_METADATA = 'deped_ro6_aggregation_metadata_v1';
@@ -1539,6 +1540,79 @@ export default function App() {
 
           try {
             localStorage.setItem(LOCAL_STORAGE_KEY_PERF_PS_MOOE_UACS_V29, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // MOOE from Repairs and Maintenance-Machinery and Equipment through Other MOOE,
+        // Assistance/Subsidy to (kept in the Transfers section), Financial Expenses,
+        // Direct Costs and Depreciation through Leased Assets, with UACS sub-accounts.
+        // Also renames the Taxes sub-group to its official COA title.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30) !== 'true') {
+          const RENAMED_SUBGROUPS: Record<string, string> = {
+            'Taxes, Insurance, Premiums and Other Fees': 'Taxes, Insurance Premiums and Other Fees',
+          };
+          const batchDefaults = DEFAULT_PERFORMANCE_LINE_ITEMS.filter(
+            (i) =>
+              (i.order >= 1244.99 && i.order < 1408) || (i.order >= 1508.1 && i.order <= 1511)
+          );
+          const perfDefaultById = new Map(batchDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = perfDefaultById.get(item.id);
+            if (def) {
+              return {
+                ...item,
+                name: def.name,
+                group: def.group,
+                subgroup: def.subgroup,
+                order: def.order,
+                uacs: item.uacs || def.uacs,
+              };
+            }
+            // Keep user-added accounts in the renamed sub-groups
+            if (
+              item.statementType === 'performance' &&
+              item.group === 'Maintenance and Other Operating Expenses' &&
+              item.subgroup &&
+              RENAMED_SUBGROUPS[item.subgroup]
+            ) {
+              return { ...item, subgroup: RENAMED_SUBGROUPS[item.subgroup] };
+            }
+            return item;
+          });
+
+          // Re-sort performance items so moved accounts (e.g. Chalk Allowance) sit in order
+          const perfSorted = parsed
+            .filter((i) => i.statementType === 'performance')
+            .sort((a, b) => a.order - b.order);
+          let perfIdx = 0;
+          parsed = parsed.map((i) => (i.statementType === 'performance' ? perfSorted[perfIdx++] : i));
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = batchDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  existing.statementType === 'performance' && existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30, 'true');
           } catch {
             // ignore storage write error
           }
