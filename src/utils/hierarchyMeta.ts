@@ -696,5 +696,128 @@ export const DEFAULT_HIERARCHY_META: HierarchyMetaStore = {
   )]: {
     uacs: '5010200000',
   },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Personnel Services',
+    'Personnel Benefit Contributions'
+  )]: {
+    uacs: '5010300000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Personnel Services',
+    'Other Personnel Benefits'
+  )]: {
+    uacs: '5010400000',
+  },
+  [getGroupMetaKey('performance', 'Current Operating Expenses', 'Maintenance and Other Operating Expenses')]: {
+    uacs: '5020000000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Traveling Expenses'
+  )]: {
+    uacs: '5020100000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Training and Scholarship Expenses'
+  )]: {
+    uacs: '5020200000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Supplies and Materials Expenses'
+  )]: {
+    uacs: '5020300000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Utility Expenses'
+  )]: {
+    uacs: '5020400000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Communications Expenses'
+  )]: {
+    uacs: '5020500000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Awards/Rewards, Prizes and Indemnities'
+  )]: {
+    uacs: '5020600000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Survey, Research, Exploration and Development Expenses'
+  )]: {
+    uacs: '5020700000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Demolition/Relocation and Desilting/Drilling/Dredging Expenses'
+  )]: {
+    uacs: '5020800000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Generation, Transmission and Distribution Expenses'
+  )]: {
+    uacs: '5020900000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Confidential, Intelligence and Extraordinary Expenses'
+  )]: {
+    uacs: '5021000000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Professional Services'
+  )]: {
+    uacs: '5021100000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'General Services'
+  )]: {
+    uacs: '5021200000',
+  },
+  [getSubgroupMetaKey(
+    'performance',
+    'Current Operating Expenses',
+    'Maintenance and Other Operating Expenses',
+    'Repairs and Maintenance'
+  )]: {
+    uacs: '5021300000',
+  },
 };
 
