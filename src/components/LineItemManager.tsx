@@ -1047,17 +1047,31 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
             ))}
           </select>
 
+          <button
+            type="button"
+            onClick={() => setUacsFilter((prev) => (prev === 'unassigned' ? 'all' : 'unassigned'))}
+            aria-pressed={uacsFilter === 'unassigned'}
+            title="Show only accounts that don't have a UACS code yet"
+            className={`shrink-0 px-3.5 py-2.5 text-sm font-bold rounded-lg border transition-colors cursor-pointer ${
+              uacsFilter === 'unassigned'
+                ? 'bg-amber-500 text-slate-950 border-amber-500'
+                : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
+            }`}
+          >
+            {uacsFilter === 'unassigned'
+              ? 'Show all accounts'
+              : `Without UACS (${totalHierarchyAccounts - uacsAssignedCount})`}
+          </button>
+
           <select
             value={uacsFilter}
             onChange={(e) => setUacsFilter(e.target.value as 'all' | 'assigned' | 'unassigned')}
             aria-label="Filter by UACS assignment"
             className="min-w-0 max-w-full flex-1 sm:flex-none px-3.5 py-2.5 text-sm font-semibold bg-th-input border border-th-border-strong text-th-text rounded-lg focus:outline-hidden focus:ring-2 focus:ring-th-accent"
           >
-            <option value="all">All UACS ({uacsAssignedCount}/{totalHierarchyAccounts})</option>
+            <option value="all">All accounts ({totalHierarchyAccounts})</option>
             <option value="assigned">With UACS ({uacsAssignedCount})</option>
-            <option value="unassigned">
-              No UACS Yet ({totalHierarchyAccounts - uacsAssignedCount})
-            </option>
+            <option value="unassigned">Without UACS ({totalHierarchyAccounts - uacsAssignedCount})</option>
           </select>
         </div>
       </div>

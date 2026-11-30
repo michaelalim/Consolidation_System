@@ -52,7 +52,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   const isRegionalScope = activeTab === 'consolidated' || activeTab === 'matrix';
 
   return (
-    <header className="sticky top-0 z-30 bg-th-surface/95 backdrop-blur-sm border-b border-th-border no-print transition-colors">
+    <header className="app-topbar sticky top-0 z-30 bg-th-surface/95 backdrop-blur-sm border-b border-th-border no-print transition-colors">
       <div
         className={`${
           isFullWidth ? 'max-w-none' : 'max-w-[1680px]'

@@ -136,13 +136,13 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
         </div>
 
         {/* Options Sub-Tabs */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-2">
           <button
             type="button"
             onClick={() => setSubTab('databank')}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
               subTab === 'databank'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
@@ -153,9 +153,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('divisions')}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
               subTab === 'divisions'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
@@ -166,9 +166,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('lineItems')}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
               subTab === 'lineItems'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
@@ -179,9 +179,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('transfer')}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
               subTab === 'transfer'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
@@ -192,9 +192,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('theme')}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
               subTab === 'theme'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
@@ -205,9 +205,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('download')}
-            className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
               subTab === 'download'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary'
+                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >

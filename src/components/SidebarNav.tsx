@@ -129,7 +129,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const { isDark, setMode, textScale, setTextScale } = useTheme();
 
   const sidebarBody = (
-    <div className="flex flex-col h-full bg-th-primary text-th-primary-fg border-r border-white/10 select-none">
+    <div className="app-rail flex flex-col h-full bg-th-primary text-th-primary-fg border-r border-white/10 select-none">
       {/* Institutional Brand Header */}
       <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between gap-2.5">
         <button
