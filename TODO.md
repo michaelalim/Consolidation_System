@@ -13,7 +13,6 @@ Last updated: 2026-11-30.
 
 ## Ready to do
 
-- [ ] **Merge the `claude/amazing-bell-gdwish` pull request** (install guide in one place, install box no longer hidden, editable upload amounts, due-from/due-to fix). Installers rebuild automatically after merging (~15 min).
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **Remove unused dependencies** (`express`, `dotenv`, `@types/express`, `autoprefixer`). `bun.lock` is stale; `package-lock.json` is the one CI uses.
@@ -30,6 +29,7 @@ Last updated: 2026-11-30.
 
 ## Done recently (for context)
 
+- Merged to main 2026-11-30: install guide in one place, editable upload amounts, due-from/due-to fix; installers rebuilt and published.
 - Chart of accounts: Expenses 5010000000–5050499000 with UACS; Balance Sheet Biological Assets and Other PPE (other session).
 - Desktop installers build on GitHub (lockfile fix), DepEd logo icon, plain download page, How to Install picture guide.
 - Dark mode default; themes cut to four; README rewritten.
