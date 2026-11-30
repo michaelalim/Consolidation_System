@@ -215,10 +215,10 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur();
       }}
-      placeholder="—"
-      title="Click to edit note"
+      placeholder="✎"
+      title="Click to type a note, for example 6 or 6a"
       aria-label={`Note for ${label}`}
-      className="fs-note-input text-center font-bold text-slate-900 bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-slate-900 focus:bg-amber-50/60 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300"
+      className="fs-note-input text-center font-bold text-slate-900 fs-note-box"
     />
   );
 

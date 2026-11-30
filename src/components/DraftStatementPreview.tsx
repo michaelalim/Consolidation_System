@@ -1410,10 +1410,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
                                 aria-label={`Note for ${row.label}`}
-                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                className="w-12 text-center font-bold text-black fs-note-box"
                               />
                             </td>
                             {orderedColumns.map(({ colKey }) => (
@@ -1446,10 +1446,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
                                 aria-label={`Note for ${row.label}`}
-                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                className="w-12 text-center font-bold text-black fs-note-box"
                               />
                             </td>
                             {orderedColumns.map(({ colKey }) => (
@@ -1517,10 +1517,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
                                 aria-label={`Note for ${row.label}`}
-                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                className="w-12 text-center font-bold text-black fs-note-box"
                               />
                             </td>
                             {orderedColumns.map(({ colKey }) => (
@@ -1553,10 +1553,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
-                                placeholder="—"
-                                title="Click to edit note"
+                                placeholder="✎"
+                                title="Click to type a note, for example 6 or 6a"
                                 aria-label={`Note for ${row.label}`}
-                                className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                                className="w-12 text-center font-bold text-black fs-note-box"
                               />
                             </td>
                             {orderedColumns.map(({ colKey }) => (
@@ -1639,10 +1639,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') e.currentTarget.blur();
                               }}
-                              placeholder="—"
-                              title="Click to edit note"
+                              placeholder="✎"
+                              title="Click to type a note, for example 6 or 6a"
                               aria-label="Note for Net Financial Assistance/Subsidy"
-                              className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              className="w-12 text-center font-bold text-black fs-note-box"
                             />
                           </td>
                           {orderedColumns.map(({ colKey }) => (
@@ -1679,10 +1679,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') e.currentTarget.blur();
                               }}
-                              placeholder="—"
-                              title="Click to edit note"
+                              placeholder="✎"
+                              title="Click to type a note, for example 6 or 6a"
                               aria-label="Note for Other Operating Income"
-                              className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                              className="w-12 text-center font-bold text-black fs-note-box"
                             />
                           </td>
                           {orderedColumns.map(({ colKey }) => (
@@ -2987,10 +2987,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') e.currentTarget.blur();
                             }}
-                            placeholder="—"
-                            title="Click to edit note"
+                            placeholder="✎"
+                            title="Click to type a note, for example 6 or 6a"
                             aria-label={`Note for ${groupName}`}
-                            className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                            className="w-12 text-center font-bold text-black fs-note-box"
                           />
                         </td>
                         {orderedColumns.map(({ colKey }) => (
@@ -3039,10 +3039,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') e.currentTarget.blur();
                             }}
-                            placeholder="—"
-                            title="Click to edit note"
+                            placeholder="✎"
+                            title="Click to type a note, for example 6 or 6a"
                             aria-label={`Note for ${groupName}`}
-                            className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                            className="w-12 text-center font-bold text-black fs-note-box"
                           />
                         </td>
                         {orderedColumns.map(({ colKey }) => (
@@ -3115,10 +3115,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') e.currentTarget.blur();
                             }}
-                            placeholder="—"
-                            title="Click to edit note"
+                            placeholder="✎"
+                            title="Click to type a note, for example 6 or 6a"
                             aria-label={`Note for ${groupName}`}
-                            className="w-12 text-center font-bold text-black bg-transparent border border-dashed border-slate-300 hover:border-slate-500 focus:border-solid focus:border-black focus:bg-amber-50/40 focus:outline-hidden rounded-xs px-1 py-0 placeholder:text-slate-300 transition-colors print:border-none print:bg-transparent print:placeholder:text-transparent"
+                            className="w-12 text-center font-bold text-black fs-note-box"
                           />
                         </td>
                         {orderedColumns.map(({ colKey }) => (

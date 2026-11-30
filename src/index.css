@@ -509,6 +509,45 @@
 
 
 /*
+ * Note boxes on the statements: clearly a box you can type in on screen
+ * (light blue fill, solid border, pencil hint); printed and exported pages show only the note.
+ */
+.fs-note-box {
+  padding: 0 0.25rem;
+  border: 1px solid #93c5fd;
+  border-radius: 0.25rem;
+  background: #eff6ff;
+  color: #000;
+  cursor: text;
+  transition: border-color 120ms, background-color 120ms, box-shadow 120ms;
+}
+.fs-note-box::placeholder {
+  color: #3b82f6;
+  opacity: 0.75;
+  font-weight: 400;
+}
+.fs-note-box:hover {
+  border-color: #2563eb;
+  background: #dbeafe;
+}
+.fs-note-box:focus {
+  outline: none;
+  border-color: #000;
+  background: #fffbeb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35);
+}
+@media print {
+  .fs-note-box {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+  .fs-note-box::placeholder {
+    color: transparent;
+  }
+}
+
+/*
  * Depth & finish (screen only — printed statements stay plain).
  * Layers, lowest to highest: page < cards < pinned panels (z 20) < sidebar & top bar (z 30)
  * < menus (z 40) < dialogs (z 50–60) < tooltips/popovers (z 100+).
