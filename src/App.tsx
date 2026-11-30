@@ -109,6 +109,8 @@ const LOCAL_STORAGE_KEY_PERF_SERVICE_BUSINESS_UACS_V23 = 'deped_ro6_perf_service
 const LOCAL_STORAGE_KEY_PERF_BUSINESS_INCOME_UACS_V24 = 'deped_ro6_perf_business_income_uacs_v24';
 const LOCAL_STORAGE_KEY_PERF_ASSIST_SHARES_GAINS_UACS_V25 = 'deped_ro6_perf_assist_shares_gains_uacs_v25';
 const LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26 = 'deped_ro6_perf_gains_nonop_ps_uacs_v26';
+const LOCAL_STORAGE_KEY_ACC_IMP_AQUACULTURE_ID_FIX_V27 = 'deped_ro6_acc_imp_aquaculture_id_fix_v27';
+const LOCAL_STORAGE_KEY_OTHER_PPE_BIOLOGICAL_UACS_V28 = 'deped_ro6_other_ppe_biological_uacs_v28';
 const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V27 = 'deped_ro6_perf_ps_other_comp_uacs_v27';
 const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V28 = 'deped_ro6_perf_ps_other_comp_uacs_v28';
 const LOCAL_STORAGE_KEY_PERF_PS_MOOE_UACS_V29 = 'deped_ro6_perf_ps_mooe_uacs_v29';
@@ -1371,6 +1373,156 @@ export default function App() {
 
           try {
             localStorage.setItem(LOCAL_STORAGE_KEY_PERF_GAINS_NONOP_PS_UACS_V26, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // One-time migration: 'acc_imp_aquaculture' was used by two accounts. It stays with
+        // Biological Assets > Accumulated Impairment Losses-Aquaculture; the PPE account
+        // (Land Improvements, Aquaculture Structures, UACS 1060201200) becomes
+        // 'acc_imp_aquaculture_structures'. The V9 migration also overwrote the Biological
+        // Assets entry with the PPE definition, so that entry is restored here.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_ACC_IMP_AQUACULTURE_ID_FIX_V27) !== 'true') {
+          const OLD_ID = 'acc_imp_aquaculture';
+          const NEW_ID = 'acc_imp_aquaculture_structures';
+          const PPE_GROUP = 'Property, Plant and Equipment';
+          const bioDef = DEFAULT_LINE_ITEMS.find(
+            (i) => i.id === OLD_ID && i.group === 'Biological Assets'
+          );
+          const ppeDef = DEFAULT_LINE_ITEMS.find((i) => i.id === NEW_ID);
+
+          const oldEntries = parsed.filter((i) => i.id === OLD_ID);
+          const hasBioEntry = oldEntries.some((i) => i.group !== PPE_GROUP);
+          // Saved amounts keyed by the old id belong to the Biological Assets account, except
+          // when the saved list only ever held the PPE account under that id.
+          const amountsBelongToPpe = oldEntries.length > 0 && !hasBioEntry;
+
+          let keptBio = false;
+          let hasPpeEntry = parsed.some((i) => i.id === NEW_ID);
+          const next: LineItemDefinition[] = [];
+          parsed.forEach((item) => {
+            if (item.id !== OLD_ID) {
+              next.push(item);
+              return;
+            }
+            if (item.group === PPE_GROUP) {
+              if (!hasPpeEntry) {
+                next.push({ ...item, id: NEW_ID });
+                hasPpeEntry = true;
+              }
+              return;
+            }
+            if (keptBio) return;
+            keptBio = true;
+            next.push(
+              bioDef
+                ? {
+                    ...item,
+                    name: bioDef.name,
+                    group: bioDef.group,
+                    subgroup: bioDef.subgroup,
+                    order: bioDef.order,
+                    isContra: bioDef.isContra,
+                    parentItemId: bioDef.parentItemId,
+                    uacs: item.uacs === ppeDef?.uacs ? bioDef.uacs : item.uacs,
+                  }
+                : item
+            );
+          });
+          parsed = next;
+
+          const insertByOrder = (item: LineItemDefinition) => {
+            const insertAt = parsed.findIndex(
+              (existing) =>
+                (existing.statementType || 'position') === 'position' &&
+                existing.order > item.order
+            );
+            if (insertAt >= 0) {
+              parsed.splice(insertAt, 0, item);
+            } else {
+              parsed.push(item);
+            }
+          };
+          if (ppeDef && !hasPpeEntry) insertByOrder(ppeDef);
+
+          if (amountsBelongToPpe) {
+            try {
+              const savedData = localStorage.getItem(LOCAL_STORAGE_KEY_DATA);
+              const store: FinancialDataStore | null = savedData ? JSON.parse(savedData) : null;
+              if (store && typeof store === 'object') {
+                Object.values(store).forEach((byDivision) => {
+                  Object.values(byDivision || {}).forEach((amounts) => {
+                    if (amounts && OLD_ID in amounts && !(NEW_ID in amounts)) {
+                      amounts[NEW_ID] = amounts[OLD_ID];
+                      delete amounts[OLD_ID];
+                    }
+                  });
+                });
+                localStorage.setItem(LOCAL_STORAGE_KEY_DATA, JSON.stringify(store));
+              }
+            } catch {
+              // ignore storage read/write error
+            }
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_ACC_IMP_AQUACULTURE_ID_FIX_V27, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // One-time migration: complete PPE > Other Property, Plant and Equipment and
+        // Biological Assets (Bearer and Consumable) with their UACS codes. Runs after V27 so
+        // 'acc_imp_aquaculture' is already the Biological Assets account.
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_OTHER_PPE_BIOLOGICAL_UACS_V28) !== 'true') {
+          const otherPpeBioDefaults = DEFAULT_LINE_ITEMS.filter(
+            (i) =>
+              (i.statementType || 'position') === 'position' &&
+              ((i.order >= 1280 && i.order <= 1312) || (i.order >= 1340 && i.order <= 1411))
+          );
+          const defaultById = new Map(otherPpeBioDefaults.map((i) => [i.id, i]));
+
+          parsed = parsed.map((item) => {
+            const def = defaultById.get(item.id);
+            if (!def) return item;
+            return {
+              ...item,
+              name: def.name,
+              group: def.group,
+              subgroup: def.subgroup,
+              order: def.order,
+              uacs: item.uacs || def.uacs,
+              isContra: def.isContra,
+              parentItemId: def.parentItemId,
+            };
+          });
+
+          const existingItemIds = new Set(parsed.map((i) => i.id));
+          const missingItems = otherPpeBioDefaults
+            .filter((i) => !existingItemIds.has(i.id))
+            .sort((a, b) => a.order - b.order);
+
+          if (missingItems.length > 0) {
+            const next = [...parsed];
+            missingItems.forEach((item) => {
+              const insertAt = next.findIndex(
+                (existing) =>
+                  (existing.statementType || 'position') === 'position' &&
+                  existing.order > item.order
+              );
+              if (insertAt >= 0) {
+                next.splice(insertAt, 0, item);
+              } else {
+                next.push(item);
+              }
+            });
+            parsed = next;
+          }
+
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_OTHER_PPE_BIOLOGICAL_UACS_V28, 'true');
           } catch {
             // ignore storage write error
           }
