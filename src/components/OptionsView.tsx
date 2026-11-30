@@ -116,7 +116,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                 <span>Data, Offices &amp; Display</span>
                 <TipsButton heading="Settings & Management">
                   <p>
-                    Choose a section below to look up figures in the Data Bank, manage Schools Division Offices, customize the Accounts List, transfer data across years/offices, or adjust text size and Dark Mode.
+                    Choose a section below: look up or export saved amounts (Data Bank), add or rename offices, check accounts and UACS codes (Accounts List), copy data between years or offices, or change text size and light/dark mode.
                   </p>
                 </TipsButton>
               </h2>

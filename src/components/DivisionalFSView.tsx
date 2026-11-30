@@ -667,7 +667,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 <span>Editable Notes</span>
                 <TipsButton>
                   <p>
-                    Click directly on any cell in the <strong className="text-th-text font-semibold">Notes</strong> column on the statement below to add or edit note references.
+                    Click a light-blue box (✎) in the <strong className="text-th-text font-semibold">Notes</strong> column and type a note reference. The boxes don't show when printed.
                   </p>
                 </TipsButton>
               </span>
@@ -680,7 +680,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 <span>Editable Notes</span>
                 <TipsButton>
                   <p>
-                    Click directly on any cell in the <strong className="text-th-text font-semibold">Note</strong> column on the statement below to customize note numbers.
+                    Click a light-blue box (✎) in the <strong className="text-th-text font-semibold">Note</strong> column and type, for example 6 or 6a. Notes are shared: the same note shows on every office's report and on the consolidated report. The boxes don't show when printed.
                   </p>
                 </TipsButton>
               </span>

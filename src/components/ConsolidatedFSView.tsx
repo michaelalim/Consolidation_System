@@ -423,7 +423,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 
             <TipsButton heading="Regional Consolidated Report">
               <p>
-                Automatically combines figures from all reporting Schools Division Offices for FY {selectedYear} and prior year {priorYear}.
+                Adds together the amounts of every office (Regional Office VI and all Schools Division Offices) for FY {selectedYear}, with FY {priorYear} beside it for comparison.
               </p>
               <p>
                 Switch between <strong className="text-th-text">Detailed Report</strong> and <strong className="text-th-text">Condensed Summary</strong>, or print an official A4 copy anytime.
@@ -503,7 +503,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                   <span>Editable Notes</span>
                   <TipsButton>
                     <p>
-                      Click directly on any cell in the <strong className="text-th-text font-semibold">Notes</strong> column on the statement below to add or edit consolidated note references.
+                      Click a light-blue box (✎) in the <strong className="text-th-text font-semibold">Notes</strong> column and type a note reference. The boxes don't show when printed.
                     </p>
                   </TipsButton>
                 </span>
@@ -516,7 +516,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                   <span>Editable Notes</span>
                   <TipsButton>
                     <p>
-                      Click directly on any cell in the <strong className="text-th-text font-semibold">Note</strong> column on the statement below to customize note numbers.
+                      Click a light-blue box (✎) in the <strong className="text-th-text font-semibold">Note</strong> column and type, for example 6 or 6a. Notes are shared: the same note shows on every office's report and on the consolidated report. The boxes don't show when printed.
                     </p>
                   </TipsButton>
                 </span>

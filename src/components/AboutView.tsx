@@ -331,17 +331,17 @@ export const AboutView: React.FC<AboutViewProps> = ({
     {
       step: '1',
       title: 'Pick an Office, Year, and Report',
-      desc: 'At the top of the page, pick which DepEd office and year you want to work on. Right below it, choose one of the 5 reports: Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, or Budget vs. Actual.',
+      desc: 'At the top of the page, pick the office and the fiscal year (2024 to 2026; choose + Add FY to add the next year). Right below it, choose one of the 5 reports: Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, or Budget vs. Actual.',
     },
     {
       step: '2',
       title: 'Type Numbers or Upload an Excel File',
-      desc: 'Go to Encode & Upload Data in the left menu. You can type numbers in by hand, or click Upload Excel to bring in data from a spreadsheet. Check the draft preview on screen, then save your numbers.',
+      desc: 'Go to Encode & Upload Data in the left menu. You can type numbers in by hand, or click Upload Excel to bring in data from a spreadsheet. Check the preview on screen; if an amount or account is wrong, open Edit accounts & amounts and fix it before saving.',
     },
     {
       step: '3',
       title: 'Check If Everything Balances',
-      desc: 'Click the Checks button at the top-right corner anytime. The app runs 6 automatic math checks across the reports—for example, making sure Assets equal Liabilities plus Equity, and checking that ending Cash matches across reports.',
+      desc: 'Look at the checks button at the top right (for example "All 12 checks passed"). The app checks that the reports agree with each other for the year and the year before, for example that Assets equal Liabilities plus Equity and that ending cash is the same on the Balance Sheet and Cash Flows. Click it to see any check that needs attention.',
     },
     {
       step: '4',
@@ -351,35 +351,35 @@ export const AboutView: React.FC<AboutViewProps> = ({
     {
       step: '5',
       title: 'Download Excel Files, Print, or Open Settings',
-      desc: 'Click Export Excel to save clean spreadsheets or Print for A4 paper copies. Open Settings at the top-right whenever you want to look up saved numbers in the Data Bank, edit the list of offices or accounts, or clear old data.',
+      desc: 'Click Export Excel to save spreadsheets or Print for A4 paper copies. Headings are made for you from the office and year (for example "Department of Education Regional Office No. VI"). Open Settings at the top right to look up saved numbers in the Data Bank, edit the list of offices or accounts, or clear old data.',
     },
   ];
 
   const tipsAndTricks = [
     {
-      title: 'Click a Row Number Instead of Typing It',
+      title: 'Click a Row Number to Set the Starting Row',
       detail:
-        'When checking your uploaded spreadsheet in Change Source, just click any row number on the left edge (1, 2, 3...) to set where the table starts—no guessing needed.',
+        'After uploading a spreadsheet, click Change Columns, then click any row number on the left edge (1, 2, 3...) to set the Starting Excel Row. Set the columns first, then fix amounts, because Change Columns reads the sheet again.',
     },
     {
       title: 'Jump Straight to Any Problem Row in Excel',
       detail:
-        'If a draft report shows a warning that a total does not match, click Review Line Items or the warning badge. The page stays on the draft report, scrolls to that line, and opens your Excel sheet right on that exact row.',
+        'If the upload preview shows a warning that a total does not match, click Review Line Items or the warning badge. The page scrolls to that line and opens your Excel sheet on that exact row.',
     },
     {
       title: 'Switch "Miscellaneous Income" for One Year Only',
       detail:
-        'Different offices sometimes put Miscellaneous Income in different sections. In the draft report view, use the quick switch right on that row to move it between Revenue and Non-Operating Income for one year without re-uploading the file.',
+        'Different offices sometimes put Miscellaneous Income in different sections. In the upload preview, use the quick switch right on that row to move it between Revenue and Non-Operating Income for one year without re-uploading the file.',
     },
     {
       title: 'Automatic Office Detection (Even With Typos)',
       detail:
-        'When you upload an Excel file, the app reads the sheet title to spot the right office—even telling Iloilo apart from Iloilo City and handling small typos like "Iloil", "Iloilo Cty", or "Roxas City". If it belongs to another office, a gentle bar asks if you want to switch.',
+        'When you upload an Excel file, the app reads the sheet title to suggest the right office, even telling Iloilo apart from Iloilo City and handling small typos like "Iloil" or "Iloilo Cty". You can always choose the office yourself. The statement heading is then made from the office and year you chose, so a wrong heading in the file does not matter.',
     },
     {
-      title: 'No Double-Counting on Grouped Accounts',
+      title: 'Sub-Accounts Without Double-Counting',
       detail:
-        'If a file includes both a big group total (such as combined Depreciation or Other Bonuses) and smaller items under it, the app spots the group and keeps them organized so regional totals are never counted twice.',
+        'If a file lists a group total (such as Other Bonuses and Allowances) and the items under it (such as CNA, PEI and PBB), the app saves the items to their own accounts and never counts the total twice. On the Detailed Income & Expenses statement, click ▾ next to the parent account to show them as one line, and ▸ to show them again.',
     },
     {
       title: 'Last-Year Guard & Automatic Jan 1 Cash',
@@ -389,12 +389,12 @@ export const AboutView: React.FC<AboutViewProps> = ({
     {
       title: 'Type Note Numbers Directly & Resize Live Preview',
       detail:
-        'Click any Note box on Condensed reports or Budget vs. Actual to type note numbers (the box outlines hide automatically when printed). When Live Preview is open during data entry, drag its bottom or corner edge to make it bigger or smaller.',
+        'Click a light-blue Note box (✎) on the condensed Balance Sheet, condensed Income & Expenses or Budget vs. Actual and type, for example 6a. The boxes do not show when printed. When Live Preview is open during data entry, drag its bottom or corner edge to make it bigger or smaller.',
     },
     {
-      title: 'Open Like a Real Desktop App (No Batch Window)',
+      title: 'Install It Like a Regular Program',
       detail:
-        'Click Install Desktop App at the bottom of the left menu for easy picture steps to add a real DepEd RO6 FS app icon to your Windows Desktop, Mac Dock (.app), or iPad/iPhone Home Screen—it opens in its own window and works even offline.',
+        'Open How to Install in the left menu for picture steps to download the Windows or Mac installer. If your computer blocks installers, click Install Desktop App at the bottom of the left menu to add the app from Chrome or Edge instead. Either way it opens in its own window with the DepEd icon and works offline.',
     },
   ];
 
