@@ -326,8 +326,16 @@ export const buildStatementSheetSpec = (
       ? 'Statement of Financial Position'
       : 'Detailed Statement of Financial Position';
 
+  // Consolidated statements always say "Detailed" or "Condensed" (e.g. "Consolidated Detailed
+  // Statement of Financial Performance"). Single-office titles are unchanged for now.
+  const consolidatedTitleBase =
+    selectedStatement === 'performance' && !isCondensed
+      ? 'Detailed Statement of Financial Performance'
+      : selectedStatement === 'position' && isCondensed
+      ? 'Condensed Statement of Financial Position'
+      : stmtTitleBase;
   const stmtTitle =
-    mode === 'consolidated' ? `Consolidated ${stmtTitleBase}` : stmtTitleBase;
+    mode === 'consolidated' ? `Consolidated ${consolidatedTitleBase}` : stmtTitleBase;
 
   const dateLabel =
     selectedStatement === 'position'
