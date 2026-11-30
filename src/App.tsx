@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   BudgetComparisonDraft,
   Division,
@@ -36,20 +36,47 @@ import { BENCHMARK_FINANCIAL_DATA } from './data/benchmarkData';
 import { buildCrossStatementAuditReport } from './utils/auditChecks';
 import { YEAR_RANGE, getDefaultFiscalYear } from './utils/yearUtils';
 import { ActiveTab } from './components/Navbar';
-import { AboutView } from './components/AboutView';
 import { SidebarNav } from './components/SidebarNav';
 import { TopContextBar } from './components/TopContextBar';
 import { StatementSwitcherBar } from './components/StatementSwitcherBar';
 import { AccountingAuditDrawer } from './components/AccountingAuditDrawer';
 import { FinancialStatementType } from './components/FinancialStatementSidebar';
-import { DataEntryForm } from './components/DataEntryForm';
-import { DivisionalFSView } from './components/DivisionalFSView';
-import { ConsolidatedFSView } from './components/ConsolidatedFSView';
-import { ConsolidatedMatrixView } from './components/ConsolidatedMatrixView';
-import { OptionsView, OptionsSubTab } from './components/OptionsView';
+import type { OptionsSubTab } from './components/OptionsView';
 import { ConfirmModal } from './components/ConfirmModal';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { X, CheckCircle2 } from 'lucide-react';
+
+// Workspace views are code-split so each tab's code (and heavy deps such as
+// xlsx and firebase) is only downloaded when that tab is first opened.
+const DataEntryForm = lazy(() =>
+  import('./components/DataEntryForm').then((m) => ({ default: m.DataEntryForm }))
+);
+const DivisionalFSView = lazy(() =>
+  import('./components/DivisionalFSView').then((m) => ({ default: m.DivisionalFSView }))
+);
+const ConsolidatedFSView = lazy(() =>
+  import('./components/ConsolidatedFSView').then((m) => ({ default: m.ConsolidatedFSView }))
+);
+const ConsolidatedMatrixView = lazy(() =>
+  import('./components/ConsolidatedMatrixView').then((m) => ({ default: m.ConsolidatedMatrixView }))
+);
+const OptionsView = lazy(() =>
+  import('./components/OptionsView').then((m) => ({ default: m.OptionsView }))
+);
+const AboutView = lazy(() =>
+  import('./components/AboutView').then((m) => ({ default: m.AboutView }))
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="flex items-center justify-center gap-3 py-16 text-sm text-slate-500 print:hidden"
+  >
+    <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" />
+    Loading…
+  </div>
+);
 
 const LOCAL_STORAGE_KEY_DATA = 'deped_ro6_fs_data_v1';
 const LOCAL_STORAGE_KEY_DIVISIONS = 'deped_ro6_divisions_v1';
@@ -2040,6 +2067,7 @@ export default function App() {
                   onSelectStatement={setSelectedStatement}
                 />
               )}
+            <Suspense fallback={<ViewLoadingFallback />}>
             {activeTab === 'entry' && (
               <DataEntryForm
                 divisions={divisions}
@@ -2138,6 +2166,7 @@ export default function App() {
                 onNavigateTab={(tab) => setActiveTab(tab)}
               />
             )}
+            </Suspense>
           </main>
 
           {/* Dedicated Accounting Checks & Audit Console */}
