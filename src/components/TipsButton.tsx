@@ -92,10 +92,10 @@ export const TipsButton: React.FC<TipsButtonProps> = ({
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={ariaLabel}
         aria-expanded={isOpen}
-        className={`peer inline-flex items-center justify-center w-7 h-7 rounded-full border transition-all cursor-pointer ${
+        className={`peer inline-flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer ${
           isOpen
-            ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-xs'
-            : 'bg-th-subtle text-th-muted hover:text-th-accent-fg hover:bg-th-accent border-th-border-strong hover:border-th-accent'
+            ? 'bg-th-accent text-th-accent-fg shadow-xs'
+            : 'bg-transparent text-th-muted hover:text-th-accent-text hover:bg-th-accent-soft'
         }`}
       >
         <HelpCircle className="w-4 h-4" />

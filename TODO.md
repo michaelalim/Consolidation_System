@@ -12,9 +12,9 @@ Last updated: 2026-11-30.
 
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
-- [ ] **GitHub Actions warning:** bump `actions/checkout`, `setup-node`, `upload-artifact` to versions that run on Node 24.
+- [ ] **GitHub Actions:** checkout, setup-node, upload/download-artifact are on current versions; `softprops/action-gh-release` is still v2 (latest v3). Update it only with a way to test, because the workflow deletes the old download page just before publishing.
 - [ ] **Windows build is slow (~11 min)**, mostly the Portable .exe. Drop it if nobody needs it.
-- [ ] **Readability pass on the busy inner screens:** data entry tables, Settings tabs (wrap to two rows), many small "?" buttons.
+- [ ] **Readability pass on the data entry tables** (Settings tabs and the "?" help buttons are done).
 
 ## Known behaviour (not bugs, but worth knowing)
 
