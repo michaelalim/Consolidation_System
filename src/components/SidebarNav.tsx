@@ -9,6 +9,7 @@ import {
   X,
   Info,
   Settings,
+  Download,
 } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
@@ -94,6 +95,11 @@ export const PAGE_INFO: Record<
     description: 'Offices, accounts and data',
     icon: Settings,
   },
+  install: {
+    label: 'How to Install',
+    description: 'Put the app on a Windows computer',
+    icon: Download,
+  },
   about: {
     label: 'About & User Guide',
     description: 'How to use this system',
@@ -104,7 +110,7 @@ export const PAGE_INFO: Record<
 const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
   { heading: 'Enter data', items: ['entry'] },
   { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix'] },
-  { heading: 'Help & settings', items: ['options', 'about'] },
+  { heading: 'Help & settings', items: ['install', 'options', 'about'] },
 ];
 
 const TEXT_SCALE_OPTIONS: { id: TextScaleMode; label: string; title: string }[] = [

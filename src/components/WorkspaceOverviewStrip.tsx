@@ -71,6 +71,10 @@ const GUIDE_CONTENT: Record<
       'Log review feedback or audit notes locally and copy or download them anytime.',
     ],
   },
+  install: {
+    title: 'How to Install',
+    steps: ['Follow the picture steps to put the app on a Windows computer.'],
+  },
 };
 
 export const WorkspaceOverviewStrip: React.FC<WorkspaceOverviewStripProps> = ({

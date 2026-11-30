@@ -15,6 +15,7 @@ It works offline, and all data stays on your own computer.
 | See all offices added together | **Region VI Consolidated** |
 | Compare offices side by side | **Compare Offices Table** |
 | Manage offices, accounts and saved data | **Settings** |
+| Put the app on a Windows computer (picture steps) | **How to Install** |
 | Learn how to use the app | **About & User Guide** |
 
 **Supported statements**
@@ -34,6 +35,8 @@ Each statement can be shown as a **Detailed Report** or a **Condensed Summary**,
 ## Install the app
 
 ### Option 1: Download the installer (easiest)
+
+For picture-by-picture steps, open **How to Install** in the app's left menu.
 
 1. Go to the [download page](https://github.com/michaelalim/Revamped-version/releases/latest).
 2. Download the file for your computer:

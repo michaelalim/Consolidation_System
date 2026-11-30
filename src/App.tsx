@@ -63,6 +63,9 @@ const ConsolidatedMatrixView = lazy(() =>
 const OptionsView = lazy(() =>
   import('./components/OptionsView').then((m) => ({ default: m.OptionsView }))
 );
+const HowToInstallView = lazy(() =>
+  import('./components/HowToInstallView').then((m) => ({ default: m.HowToInstallView }))
+);
 const AboutView = lazy(() =>
   import('./components/AboutView').then((m) => ({ default: m.AboutView }))
 );
@@ -2483,6 +2486,8 @@ export default function App() {
                 onSelectStatement={setSelectedStatement}
               />
             )}
+
+            {activeTab === 'install' && <HowToInstallView />}
 
             {activeTab === 'about' && (
               <AboutView

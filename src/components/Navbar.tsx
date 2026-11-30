@@ -2,7 +2,14 @@ import React from 'react';
 import { Printer, Scale, Sun, Moon, Settings } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
-export type ActiveTab = 'entry' | 'divisional' | 'consolidated' | 'matrix' | 'options' | 'about';
+export type ActiveTab =
+  | 'entry'
+  | 'divisional'
+  | 'consolidated'
+  | 'matrix'
+  | 'options'
+  | 'about'
+  | 'install';
 
 interface NavbarProps {
   activeTab: ActiveTab;
