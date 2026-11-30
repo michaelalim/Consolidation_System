@@ -106,6 +106,8 @@ export interface ExtractedPositionRow {
   sourceColLetter: string;
   indentScore?: number;
   amountsByTargetId: Record<string, number | null>;
+  /** The value read from Excel, kept the first time the user types a different amount. */
+  originalAmountsByTargetId?: Record<string, number | null>;
   isSummaryRow: boolean;
   isLumpedDepreciation?: boolean;
   summaryReason?: string;
@@ -3276,6 +3278,17 @@ function buildPrecomputedQueryMeta(
   };
 }
 
+/**
+ * "Due from X" (money owed to the office, an asset) and "Due to X" (money the office owes,
+ * a liability) differ only by "from"/"to", which are ignored as stop words. Returns which
+ * one a label says, so opposite directions can be kept apart.
+ */
+function getDueDirection(label: string): 'from' | 'to' | null {
+  if (/\bdue\s+from\b/i.test(label)) return 'from';
+  if (/\bdue\s+to\b/i.test(label)) return 'to';
+  return null;
+}
+
 function scoreLineItemMatchFast(
   q: PrecomputedQueryMatchMeta,
   item: LineItemDefinition,
@@ -3411,6 +3424,13 @@ function scoreLineItemMatchFast(
 
   if (q.qPrep.hasNot !== cMeta.prep.hasNot) {
     score -= 18;
+  }
+
+  // Never let "Due from ..." (asset) match "Due to ..." (liability), or the reverse
+  const qDue = getDueDirection(q.rawQuery);
+  const cDue = getDueDirection(item.name);
+  if (qDue && cDue && qDue !== cDue) {
+    score -= 60;
   }
 
   if (
