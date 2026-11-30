@@ -23,10 +23,12 @@ Last updated: 2026-11-30.
 - Reference PDFs from AI Studio are in `docs/reference/`; they are not shipped with the app.
 - In the Excel upload review, **Change Columns** re-reads the sheet and clears typed amounts and account picks. Set columns first, then fix amounts.
 - **Capital Outlays (Budgetary Accounts) 5060000000–5060699000** were deliberately not added (not expenses; Budget vs. Actual keeps one "Capital Outlays" line).
-- "Accumulated Depreciation-Reforestation Projects" stays although the chart doesn't list it (user's choice).
+- "Accumulated Depreciation-Reforestation Projects" is kept; its UACS is 1060202100 (given by the user 2026-11-30).
 
 ## Done recently (for context)
 
+- Statement headings follow the DepEd pattern everywhere (Single Office Report, Consolidated, Excel export, upload preview, Live Preview); the upload preview ignores the file's own heading.
+- Fiscal years now 2024–2026 by default; "+ Add FY …" in the Fiscal year picker adds the next year (remembered; years with saved amounts always stay listed).
 - Sub-accounts: uploads save CNA/PEI/PBB and semi-expendable items to their own accounts; upload review can combine them; statements (Detailed Income & Expenses, Single Office Report and Consolidated) collapse them with ▸/▾. Notes shared everywhere; Without UACS filter; unused files removed.
 - Merged to main 2026-11-30: install guide in one place, editable upload amounts, due-from/due-to fix; installers rebuilt and published.
 - Chart of accounts: Expenses 5010000000–5050499000 with UACS; Balance Sheet Biological Assets and Other PPE (other session).

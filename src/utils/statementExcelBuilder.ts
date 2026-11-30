@@ -1,4 +1,5 @@
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
+import { singleOfficeHeaderLines } from './statementHeader';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { Division, LineItemDefinition } from '../types/fs';
 import { BudgetComparisonSummary } from './budgetComparisonCalculations';
@@ -174,15 +175,24 @@ export const buildStatementSheetSpec = (
     const rowHeights: (number | undefined)[] = [];
 
     const titlePrefix = mode === 'consolidated' ? 'Consolidated ' : '';
-    const headerLines = [
-      'Department of Education',
-      'Regional Office No. VI',
-      ...(mode === 'divisional' && divisionName ? [divisionName] : []),
-      `${titlePrefix}Statement of Comparison of Budget and Actual Amounts`,
-      'All Funds',
-      `For the Year Ended December 31, ${selectedYear}`,
-      ...(mode === 'consolidated' ? [`Consolidating ${divisionsReportingCount} Divisions`] : []),
-    ];
+    const headerLines =
+      mode === 'divisional'
+        ? singleOfficeHeaderLines({
+            officeName: divisionName,
+            statement: 'budget_comparison',
+            isCondensed: false,
+            year: selectedYear,
+            priorYear,
+            showComparative: false,
+          })
+        : [
+            'Department of Education',
+            'Regional Office No. VI',
+            `${titlePrefix}Statement of Comparison of Budget and Actual Amounts`,
+            'All Funds',
+            `For the Year Ended December 31, ${selectedYear}`,
+            `Consolidating ${divisionsReportingCount} Divisions`,
+          ];
 
     headerLines.forEach((line, idx) => {
       const rIdx = rows.length;
@@ -326,8 +336,16 @@ export const buildStatementSheetSpec = (
       ? 'Statement of Financial Position'
       : 'Detailed Statement of Financial Position';
 
+  // Consolidated statements always say "Detailed" or "Condensed" (e.g. "Consolidated Detailed
+  // Statement of Financial Performance"). Single-office titles are unchanged for now.
+  const consolidatedTitleBase =
+    selectedStatement === 'performance' && !isCondensed
+      ? 'Detailed Statement of Financial Performance'
+      : selectedStatement === 'position' && isCondensed
+      ? 'Condensed Statement of Financial Position'
+      : stmtTitleBase;
   const stmtTitle =
-    mode === 'consolidated' ? `Consolidated ${stmtTitleBase}` : stmtTitleBase;
+    mode === 'consolidated' ? `Consolidated ${consolidatedTitleBase}` : stmtTitleBase;
 
   const dateLabel =
     selectedStatement === 'position'
@@ -357,15 +375,24 @@ export const buildStatementSheetSpec = (
   const merges: ExcelMergeSpec[] = [];
   const rowHeights: (number | undefined)[] = [];
 
-  const headerLines = [
-    'Department of Education',
-    'Regional Office No. VI',
-    ...(mode === 'divisional' && divisionName ? [divisionName] : []),
-    stmtTitle,
-    'All Funds',
-    dateLabel,
-    ...(mode === 'consolidated' ? [`Consolidating ${divisionsReportingCount} Divisions`] : []),
-  ];
+  const headerLines =
+    mode === 'divisional'
+      ? singleOfficeHeaderLines({
+          officeName: divisionName,
+          statement: selectedStatement,
+          isCondensed,
+          year: selectedYear,
+          priorYear,
+          showComparative,
+        })
+      : [
+          'Department of Education',
+          'Regional Office No. VI',
+          stmtTitle,
+          'All Funds',
+          dateLabel,
+          `Consolidating ${divisionsReportingCount} Divisions`,
+        ];
 
   // Center titles across all columns via centerContinuous (no horizontal merge crossing Col A->B freeze boundary)
   headerLines.forEach((line, idx) => {

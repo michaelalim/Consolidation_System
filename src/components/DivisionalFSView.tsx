@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { singleOfficeHeaderLines } from '../utils/statementHeader';
 import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import {
@@ -782,35 +783,18 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       <div className="fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
         {/* Document Header */}
         <div className="text-center mb-8">
-          <div className="text-base font-bold">Department of Education</div>
-          <div className="text-base font-bold">Regional Office No. VI</div>
-          <div className="text-base font-bold">{currentDivision?.name}</div>
-          <div className="text-base font-bold">
-            {selectedStatement === 'cash_flows'
-              ? isCondensed
-                ? 'Condensed Statement of Cash Flows'
-                : 'Detailed Statement of Cash Flows'
-              : selectedStatement === 'performance'
-              ? isCondensed
-                ? 'Condensed Statement of Financial Performance'
-                : 'Statement of Financial Performance'
-              : selectedStatement === 'net_assets'
-              ? 'Statement of Changes in Net Assets/Equity'
-              : selectedStatement === 'budget_comparison'
-              ? 'Statement of Comparison of Budget and Actual Amounts'
-              : isCondensed
-              ? 'Statement of Financial Position'
-              : 'Detailed Statement of Financial Position'}
-          </div>
-          <div className="text-base font-bold">All Funds</div>
-          <div className="text-base font-bold">
-            {selectedStatement === 'cash_flows' ||
-            selectedStatement === 'performance' ||
-            selectedStatement === 'net_assets' ||
-            selectedStatement === 'budget_comparison'
-              ? `For the Year Ended December 31, ${selectedYear}`
-              : `As at December 31, ${selectedYear}`}
-          </div>
+          {singleOfficeHeaderLines({
+            officeName: currentDivision?.name || '',
+            statement: selectedStatement,
+            isCondensed,
+            year: selectedYear,
+            priorYear,
+            showComparative,
+          }).map((line) => (
+            <div key={line} className="text-base font-bold">
+              {line}
+            </div>
+          ))}
         </div>
 
         {/* Statement Body Table */}

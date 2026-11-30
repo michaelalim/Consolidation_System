@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { singleOfficeHeaderLines } from '../utils/statementHeader';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { FinancialDataStore, LineItemDefinition } from '../types/fs';
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
@@ -204,26 +205,6 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
     });
     return Array.from(map.entries());
   };
-
-  const statementTitle =
-    selectedStatement === 'cash_flows'
-      ? isCondensed
-        ? 'Condensed Statement of Cash Flows'
-        : 'Detailed Statement of Cash Flows'
-      : selectedStatement === 'performance'
-      ? isCondensed
-        ? 'Condensed Statement of Financial Performance'
-        : 'Statement of Financial Performance'
-      : selectedStatement === 'net_assets'
-      ? 'Statement of Changes in Net Assets/Equity'
-      : isCondensed
-      ? 'Statement of Financial Position'
-      : 'Detailed Statement of Financial Position';
-
-  const dateLine =
-    selectedStatement === 'position'
-      ? `As at December 31, ${selectedYear}`
-      : `For the Year Ended December 31, ${selectedYear}`;
 
   const [condensedNotes, setCondensedNote] = useCondensedNotes();
   const noteBox = (key: string, label: string) => (
@@ -1493,12 +1474,27 @@ export const LiveEditStatementBody: React.FC<LiveEditStatementContentProps> = ({
           style={{ fontSize: `${fontSizePx}px` }}
         >
           <div className="text-center mb-4 pb-3 border-b border-slate-200 space-y-0.5">
-            <div className="text-[0.95em] font-semibold text-slate-700">Department of Education · Regional Office No. VI</div>
-            <div className="text-[1.05em] font-extrabold text-slate-950">{divisionName}</div>
-            <div className="text-[1em] font-bold text-slate-900">{statementTitle}</div>
-            <div className="text-[0.9em] font-semibold text-slate-600">
-              All Funds · {dateLine}
-            </div>
+            {singleOfficeHeaderLines({
+              officeName: divisionName,
+              statement: selectedStatement,
+              isCondensed,
+              year: selectedYear,
+              priorYear,
+              showComparative: true,
+            }).map((line, i) => (
+              <div
+                key={line}
+                className={
+                  i === 0
+                    ? 'text-[0.95em] font-semibold text-slate-700'
+                    : i === 1
+                      ? 'text-[1em] font-extrabold text-slate-950'
+                      : 'text-[0.9em] font-semibold text-slate-600'
+                }
+              >
+                {line}
+              </div>
+            ))}
           </div>
 
           <div className="overflow-x-auto">

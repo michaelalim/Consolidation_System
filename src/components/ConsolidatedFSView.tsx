@@ -583,13 +583,13 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
               : selectedStatement === 'performance'
               ? isCondensed
                 ? 'Consolidated Condensed Statement of Financial Performance'
-                : 'Consolidated Statement of Financial Performance'
+                : 'Consolidated Detailed Statement of Financial Performance'
               : selectedStatement === 'net_assets'
               ? 'Consolidated Statement of Changes in Net Assets/Equity'
               : selectedStatement === 'budget_comparison'
               ? 'Consolidated Statement of Comparison of Budget and Actual Amounts'
               : isCondensed
-              ? 'Consolidated Statement of Financial Position'
+              ? 'Consolidated Condensed Statement of Financial Position'
               : 'Consolidated Detailed Statement of Financial Position'}
           </div>
           <div className="text-base font-bold">All Funds</div>

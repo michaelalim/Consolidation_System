@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { getComparativeYear } from '../utils/yearUtils';
+import type { FinancialStatementType } from './FinancialStatementSidebar';
+import { singleOfficeHeaderLines } from '../utils/statementHeader';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { FinancialDataStore, LineItemDefinition, StatementType } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
@@ -1012,17 +1015,20 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
       {/* Official Financial Statement Draft Document Sheet */}
       <div className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
         {/* Document Header */}
+        {/* Heading is always built from the office and year being imported, never copied from the file */}
         <div className="text-center mb-8">
-          <div className="text-base font-bold">Department of Education</div>
-          <div className="text-base font-bold">Regional Office No. VI</div>
-          <div className="text-base font-bold">{divisionName}</div>
-          <div className="text-base font-bold">{statementDisplayName}</div>
-          <div className="text-base font-bold">All Funds</div>
-          <div className="text-base font-bold">
-            {statementType === 'position'
-              ? `As at December 31, ${primaryDisplayYear}`
-              : `For the Year Ended December 31, ${primaryDisplayYear}`}
-          </div>
+          {singleOfficeHeaderLines({
+            officeName: divisionName,
+            statement: statementType as FinancialStatementType,
+            isCondensed: isCondensed && supportsCondensedToggle,
+            year: primaryDisplayYear,
+            priorYear: orderedColumns[1]?.target.targetYear || getComparativeYear(primaryDisplayYear),
+            showComparative: orderedColumns.length > 1,
+          }).map((line) => (
+            <div key={line} className="text-base font-bold">
+              {line}
+            </div>
+          ))}
         </div>
 
         {/* Statement Body */}

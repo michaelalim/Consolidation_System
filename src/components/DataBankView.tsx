@@ -179,7 +179,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
               </select>
             </div>
 
-            {/* Year Selector (2024 - 2099) */}
+            {/* Year Selector (2024 to the latest listed year) */}
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-bold text-th-text">Fiscal Year:</span>
               <select

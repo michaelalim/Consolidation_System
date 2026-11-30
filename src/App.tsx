@@ -116,6 +116,7 @@ const LOCAL_STORAGE_KEY_PERF_PS_OTHER_COMP_UACS_V28 = 'deped_ro6_perf_ps_other_c
 const LOCAL_STORAGE_KEY_PERF_PS_MOOE_UACS_V29 = 'deped_ro6_perf_ps_mooe_uacs_v29';
 const LOCAL_STORAGE_KEY_PERF_MOOE_FIN_DEPR_UACS_V30 = 'deped_ro6_perf_mooe_fin_depr_uacs_v30';
 const LOCAL_STORAGE_KEY_PERF_NONCASH_LOSSES_UACS_V31 = 'deped_ro6_perf_noncash_losses_uacs_v31';
+const LOCAL_STORAGE_KEY_REFORESTATION_UACS_V32 = 'deped_ro6_reforestation_uacs_v32';
 const LOCAL_STORAGE_KEY_SELECTED_DIVISION = 'deped_ro6_selected_division_v1';
 const LOCAL_STORAGE_KEY_SELECTED_YEAR = 'deped_ro6_selected_year_v1';
 const LOCAL_STORAGE_KEY_AGGREGATION_METADATA = 'deped_ro6_aggregation_metadata_v1';
@@ -1829,6 +1830,18 @@ export default function App() {
 
           try {
             localStorage.setItem(LOCAL_STORAGE_KEY_PERF_NONCASH_LOSSES_UACS_V31, 'true');
+          } catch {
+            // ignore storage write error
+          }
+        }
+
+        // Accumulated Depreciation-Reforestation Projects: UACS 1060202100 (kept if the user already set one)
+        if (localStorage.getItem(LOCAL_STORAGE_KEY_REFORESTATION_UACS_V32) !== 'true') {
+          parsed = parsed.map((item) =>
+            item.id === 'acc_dep_reforestation' && !item.uacs ? { ...item, uacs: '1060202100' } : item
+          );
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_REFORESTATION_UACS_V32, 'true');
           } catch {
             // ignore storage write error
           }
