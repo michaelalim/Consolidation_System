@@ -3192,7 +3192,7 @@ export const DEFAULT_LINE_ITEMS: LineItemDefinition[] = [
     order: 680,
   },
   {
-    id: 'acc_imp_aquaculture',
+    id: 'acc_imp_aquaculture_structures',
     name: 'Accumulated Impairment Losses-Land Improvements, Aquaculture Structures',
     uacs: '1060201200',
     section: 'ASSETS',
