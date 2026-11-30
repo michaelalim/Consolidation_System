@@ -2,26 +2,22 @@ import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertCircle,
-  BookOpen,
-  Building2,
   Check,
   CheckCircle2,
   ClipboardCopy,
   Download,
   ExternalLink,
-  FileSpreadsheet,
   Info,
-  Lightbulb,
   LogOut,
   Mail,
   MessageSquarePlus,
   Send,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { ConfirmModal } from './ConfirmModal';
+import { UserGuide } from './UserGuide';
 import {
   FEEDBACK_RECIPIENT_EMAIL,
   getGmailAccessToken,
@@ -327,77 +323,6 @@ export const AboutView: React.FC<AboutViewProps> = ({
     setFeedbackLog((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const workflowSteps = [
-    {
-      step: '1',
-      title: 'Pick an Office, Year, and Report',
-      desc: 'At the top of the page, pick the office and the fiscal year (2024 to 2026; choose + Add FY to add the next year). Right below it, choose one of the 5 reports: Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, or Budget vs. Actual.',
-    },
-    {
-      step: '2',
-      title: 'Type Numbers or Upload an Excel File',
-      desc: 'Go to Encode & Upload Data in the left menu. You can type numbers in by hand, or click Upload Excel to bring in data from a spreadsheet. Check the preview on screen; if an amount or account is wrong, open Edit accounts & amounts and fix it before saving.',
-    },
-    {
-      step: '3',
-      title: 'Check If Everything Balances',
-      desc: 'Look at the checks button at the top right (for example "All 12 checks passed"). The app checks that the reports agree with each other for the year and the year before, for example that Assets equal Liabilities plus Equity and that ending cash is the same on the Balance Sheet and Cash Flows. Click it to see any check that needs attention.',
-    },
-    {
-      step: '4',
-      title: 'View One Office, All Offices Combined, or Side by Side',
-      desc: 'Use Single Office Report to read one office at a time (Detailed or Condensed). Use Region VI Consolidated to add every office together into one regional report, or Compare Offices Table to compare all offices side by side.',
-    },
-    {
-      step: '5',
-      title: 'Download Excel Files, Print, or Open Settings',
-      desc: 'Click Export Excel to save spreadsheets or Print for A4 paper copies. Headings are made for you from the office and year (for example "Department of Education Regional Office No. VI"). Open Settings at the top right to look up saved numbers in the Data Bank, edit the list of offices or accounts, or clear old data.',
-    },
-  ];
-
-  const tipsAndTricks = [
-    {
-      title: 'Click a Row Number to Set the Starting Row',
-      detail:
-        'After uploading a spreadsheet, click Change Columns, then click any row number on the left edge (1, 2, 3...) to set the Starting Excel Row. Set the columns first, then fix amounts, because Change Columns reads the sheet again.',
-    },
-    {
-      title: 'Jump Straight to Any Problem Row in Excel',
-      detail:
-        'If the upload preview shows a warning that a total does not match, click Review Line Items or the warning badge. The page scrolls to that line and opens your Excel sheet on that exact row.',
-    },
-    {
-      title: 'Switch "Miscellaneous Income" for One Year Only',
-      detail:
-        'Different offices sometimes put Miscellaneous Income in different sections. In the upload preview, use the quick switch right on that row to move it between Revenue and Non-Operating Income for one year without re-uploading the file.',
-    },
-    {
-      title: 'Automatic Office Detection (Even With Typos)',
-      detail:
-        'When you upload an Excel file, the app reads the sheet title to suggest the right office, even telling Iloilo apart from Iloilo City and handling small typos like "Iloil" or "Iloilo Cty". You can always choose the office yourself. The statement heading is then made from the office and year you chose, so a wrong heading in the file does not matter.',
-    },
-    {
-      title: 'Sub-Accounts Without Double-Counting',
-      detail:
-        'If a file lists a group total (such as Other Bonuses and Allowances) and the items under it (such as CNA, PEI and PBB), the app saves the items to their own accounts and never counts the total twice. On the Detailed Income & Expenses statement, click ▾ next to the parent account to show them as one line, and ▸ to show them again.',
-    },
-    {
-      title: 'Last-Year Guard & Automatic Jan 1 Cash',
-      detail:
-        'When uploading a two-year Excel file, saved numbers from last year are checked before overwriting. Ending cash on December 31 also carries forward automatically to January 1 of the next year (and you can edit FY 2024 January 1 cash anytime).',
-    },
-    {
-      title: 'Type Note Numbers Directly & Resize Live Preview',
-      detail:
-        'Click a light-blue Note box (✎) on the condensed Balance Sheet, condensed Income & Expenses or Budget vs. Actual and type, for example 6a. The boxes do not show when printed. When Live Preview is open during data entry, drag its bottom or corner edge to make it bigger or smaller.',
-    },
-    {
-      title: 'Install It Like a Regular Program',
-      detail:
-        'Open How to Install in the left menu for picture steps to download the Windows or Mac installer. If your computer blocks installers, click Install Desktop App at the bottom of the left menu to add the app from Chrome or Edge instead. Either way it opens in its own window with the DepEd icon and works offline.',
-    },
-  ];
-
   return (
     <div className="w-full space-y-6 pb-10">
       {/* Standalone Page Header */}
@@ -415,7 +340,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
                 DepEd Region VI Financial Statement System
               </h1>
               <p className="mt-1.5 text-sm sm:text-base text-th-muted max-w-3xl leading-relaxed">
-                A simple workspace that stores, checks, and combines financial reports from Regional Office VI and all Schools Division Offices.
+                Store, check, combine and print the financial statements of Regional Office VI and all Schools Division Offices. Follow the picture steps below.
               </p>
             </div>
           </div>
@@ -439,147 +364,16 @@ export const AboutView: React.FC<AboutViewProps> = ({
         </div>
       </header>
 
-      {/* Section 1: Why This Project Was Made */}
-      <section className="civic-card p-6 sm:p-7 transition-colors space-y-4">
-        <div className="flex items-center gap-2.5 pb-3 border-b border-th-border">
-          <Building2 className="w-5 h-5 text-th-accent-text shrink-0" />
-          <h2 className="font-display text-xl font-bold text-th-text">
-            1. Why This Project Was Made
-          </h2>
-        </div>
+      <UserGuide onNavigateTab={onNavigateTab} />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm sm:text-base text-th-text leading-relaxed">
-          <div className="p-4 sm:p-5 rounded-xl bg-th-subtle/40 border border-th-border space-y-1.5">
-            <h3 className="text-sm sm:text-base font-bold text-th-text">
-              Before This App
-            </h3>
-            <p className="text-xs sm:text-sm text-th-muted leading-relaxed">
-              Every year, DepEd Regional Office VI and its Schools Division Offices have to combine all their financial statements into one regional report. Doing this meant opening many separate Excel files and copying numbers by hand, which took a long time and made it easy to miss a line or lose track of updates.
-            </p>
-          </div>
-          <div className="p-4 sm:p-5 rounded-xl bg-th-subtle/40 border border-th-border space-y-1.5">
-            <h3 className="text-sm sm:text-base font-bold text-th-text">
-              How This Tool Helps
-            </h3>
-            <p className="text-xs sm:text-sm text-th-muted leading-relaxed">
-              This project was made for <strong>easier combining of regional reports</strong> and a <strong>clean, organized database</strong> of all five financial statements across years. Everything stays in one place so reports can be checked, combined, exported to Excel, and reviewed much faster for annual reporting.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 2: How the Whole App Works */}
-      <section className="civic-card p-6 sm:p-7 transition-colors space-y-5">
-        <div className="flex items-center gap-2.5 pb-3 border-b border-th-border">
-          <BookOpen className="w-5 h-5 text-th-accent-text shrink-0" />
-          <div>
-            <h2 className="font-display text-xl font-bold text-th-text">
-              2. How the Whole App Works
-            </h2>
-            <p className="text-xs sm:text-sm text-th-muted">
-              Follow these 5 simple steps from putting in numbers to downloading finished reports.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {workflowSteps.map((item, index) => (
-            <div
-              key={item.step}
-              className={`p-4 sm:p-5 rounded-xl bg-th-subtle/45 border border-th-border flex items-start gap-3.5 ${
-                index === workflowSteps.length - 1 ? 'md:col-span-2' : ''
-              }`}
-            >
-              <span className="w-8 h-8 rounded-lg bg-th-primary text-th-primary-fg text-sm font-bold flex items-center justify-center shrink-0">
-                {item.step}
-              </span>
-              <div className="space-y-1 min-w-0">
-                <h3 className="text-sm sm:text-base font-bold text-th-text leading-snug">
-                  {item.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-th-muted leading-relaxed">
-                  {item.desc}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Helpful Reference Details */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-          <div className="p-4 rounded-xl bg-th-subtle/30 border border-th-border space-y-1.5">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-th-text">
-              <FileSpreadsheet className="w-4 h-4 text-th-accent-text shrink-0" />
-              <span>How Exported Excel Files Are Named</span>
-            </div>
-            <p className="text-xs sm:text-sm text-th-muted leading-relaxed">
-              Combined Region VI files are saved as{' '}
-              <code className="font-mono text-th-text">SFPosition-condensed</code>,{' '}
-              <code className="font-mono text-th-text">SFPosition-detailed</code>,{' '}
-              <code className="font-mono text-th-text">SFPerformance-condensed</code>,{' '}
-              <code className="font-mono text-th-text">SFPerformance-detailed</code>,{' '}
-              <code className="font-mono text-th-text">SCF-condensed</code>,{' '}
-              <code className="font-mono text-th-text">SCF-detailed</code>,{' '}
-              <code className="font-mono text-th-text">SCNAE</code>, and{' '}
-              <code className="font-mono text-th-text">SCBAA</code>. Single-office files add that office&apos;s short code in front (<code className="font-mono text-th-text">RO</code>, <code className="font-mono text-th-text">ILO</code>, <code className="font-mono text-th-text">ILOCT</code>, <code className="font-mono text-th-text">PAS</code>, <code className="font-mono text-th-text">AKL</code>, <code className="font-mono text-th-text">ATQ</code>, <code className="font-mono text-th-text">CPZ</code>, <code className="font-mono text-th-text">RXS</code>, <code className="font-mono text-th-text">GUIM</code>), such as <code className="font-mono text-th-text">RO-SFPosition-detailed.xlsx</code>.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-xl bg-th-subtle/30 border border-th-border space-y-1.5">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-th-text">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span>Where Your Data Is Saved</span>
-            </div>
-            <p className="text-xs sm:text-sm text-th-muted leading-relaxed">
-              Every number, custom account, Note number, and office name you add is saved automatically in your browser. Your work stays ready even when you close the page or work offline. Open <strong>Settings → Data Bank</strong> anytime to search or edit saved amounts.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 3: Tips & Tricks (Non-Redundant) */}
-      <section className="civic-card p-6 sm:p-7 transition-colors space-y-5">
-        <div className="flex items-center gap-2.5 pb-3 border-b border-th-border">
-          <Lightbulb className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
-          <div>
-            <h2 className="font-display text-xl font-bold text-th-text">
-              3. Tips &amp; Tricks
-            </h2>
-            <p className="text-xs sm:text-sm text-th-muted">
-              Handy shortcuts built into the app to save you extra time.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {tipsAndTricks.map((tip, idx) => (
-            <div
-              key={tip.title}
-              className="p-4 rounded-xl bg-th-subtle/40 border border-th-border flex items-start gap-3"
-            >
-              <div className="w-6 h-6 rounded-md bg-th-accent/15 text-th-accent-text text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                {idx + 1}
-              </div>
-              <div className="min-w-0 space-y-1">
-                <h3 className="text-sm font-bold text-th-text flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-th-accent-text shrink-0" />
-                  <span>{tip.title}</span>
-                </h3>
-                <p className="text-xs sm:text-sm text-th-muted leading-relaxed">{tip.detail}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Section 4: Feedback */}
+      {/* Feedback */}
       <section className="civic-card p-6 sm:p-7 transition-colors space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-th-border">
           <div className="flex items-center gap-2.5">
             <MessageSquarePlus className="w-5 h-5 text-th-accent-text shrink-0" />
             <div>
               <h2 className="font-display text-xl font-bold text-th-text">
-                4. Feedback &amp; Notes
+                Feedback &amp; Notes
               </h2>
               <p className="text-xs sm:text-sm text-th-muted">
                 No sign-in needed to save feedback. You can send notes via your device&apos;s email app to{' '}

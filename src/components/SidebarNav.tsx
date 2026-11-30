@@ -8,6 +8,7 @@ import {
   Moon,
   X,
   Info,
+  BookOpen,
   Settings,
   Download,
 } from 'lucide-react';
@@ -15,7 +16,6 @@ import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { useTheme } from '../context/ThemeContext';
 import { TextScaleMode } from '../types/theme';
-import { PWAInstallButton } from './PWAInstallButton';
 
 export const STATEMENT_CARDS: {
   id: FinancialStatementType;
@@ -110,7 +110,7 @@ export const PAGE_INFO: Record<
 const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
   { heading: 'Enter data', items: ['entry'] },
   { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix'] },
-  { heading: 'Help & settings', items: ['install', 'options', 'about'] },
+  { heading: 'Help & settings', items: ['install', 'options'] },
 ];
 
 const TEXT_SCALE_OPTIONS: { id: TextScaleMode; label: string; title: string }[] = [
@@ -281,9 +281,29 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </div>
         </div>
 
-        {/* Desktop App Installer */}
-        <div className="pt-2 border-t border-white/10 space-y-1">
-          <PWAInstallButton />
+        {/* User guide, always within reach */}
+        <div className="pt-2 border-t border-white/10">
+          <button
+            type="button"
+            aria-current={activeTab === 'about' ? 'page' : undefined}
+            onClick={() => {
+              onTabChange('about');
+              onCloseMobile();
+            }}
+            className={`w-full min-h-[44px] px-3 py-2 rounded-lg text-left flex items-center gap-2.5 transition-colors duration-150 cursor-pointer ${
+              activeTab === 'about'
+                ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                : 'text-th-primary-fg/90 hover:bg-white/10 hover:text-th-primary-fg'
+            }`}
+          >
+            <BookOpen className={`w-5 h-5 shrink-0 ${activeTab === 'about' ? 'text-th-accent-fg' : 'text-th-primary-fg/75'}`} />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold leading-snug">About &amp; User Guide</span>
+              <span className={`block text-xs leading-snug ${activeTab === 'about' ? 'text-th-accent-fg/85' : 'text-th-primary-fg/65'}`}>
+                Picture steps for using the app
+              </span>
+            </span>
+          </button>
         </div>
       </div>
     </div>

@@ -230,8 +230,8 @@ const PROBLEMS: { q: string; a: React.ReactNode }[] = [
 
 /**
  * The Windows picture steps and "Having a problem?" answers. Used on the How to Install page,
- * in the Install Desktop App box and in Settings, so all three always show the same guide.
- * `compact` fits smaller spaces (the install box and Settings).
+ * and in Settings, so both always show the same guide.
+ * `compact` fits smaller spaces (Settings).
  */
 export const WindowsInstallSteps: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const card = compact
