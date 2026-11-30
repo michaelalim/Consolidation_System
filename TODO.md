@@ -10,7 +10,6 @@ Last updated: 2026-11-30.
 
 ## Ready to do
 
-- [ ] **IN PROGRESS — sub-accounts on upload (user chose "Both"):** steps 1–2 done (uploads save sub-rows to their own sub-accounts; the upload review has "Keep separate / Combine into parent" per parent). Still to do: (3) Statements (Single Office Report, Consolidated; Detailed view): ▸/▾ to collapse a parent's sub-accounts into one line; printing follows the screen.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **GitHub Actions warning:** bump `actions/checkout`, `setup-node`, `upload-artifact` to versions that run on Node 24.
@@ -28,6 +27,7 @@ Last updated: 2026-11-30.
 
 ## Done recently (for context)
 
+- Sub-accounts: uploads save CNA/PEI/PBB and semi-expendable items to their own accounts; upload review can combine them; statements (Detailed Income & Expenses, Single Office Report and Consolidated) collapse them with ▸/▾. Notes shared everywhere; Without UACS filter; unused files removed.
 - Merged to main 2026-11-30: install guide in one place, editable upload amounts, due-from/due-to fix; installers rebuilt and published.
 - Chart of accounts: Expenses 5010000000–5050499000 with UACS; Balance Sheet Biological Assets and Other PPE (other session).
 - Desktop installers build on GitHub (lockfile fix), DepEd logo icon, plain download page, How to Install picture guide.

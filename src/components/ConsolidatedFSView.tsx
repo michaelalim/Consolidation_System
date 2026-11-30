@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { Division, LineItemDefinition, FinancialDataStore } from '../types/fs';
 import { calculateReport, getExcludedAggregatedDepDivisionIds } from '../utils/calculations';
@@ -56,6 +57,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   const selectedStatement = controlledStatement ?? internalStatement;
   const setSelectedStatement = onSelectStatement ?? setInternalStatement;
   const [condensedNotes, setCondensedNote] = useCondensedNotes();
+  const [collapsedParents, toggleCollapsedParent] = useCollapsedParents();
 
   const handleNoteChange = setCondensedNote;
   const [searchQuery, setSearchQuery] = useState('');
@@ -1057,25 +1059,60 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                               </td>
                             </tr>
                           )}
-                          {visSgItems.map((item) => (
-                            <tr key={item.id}>
-                              <td
-                                className={`py-0.5 align-top ${
-                                  isSubheader ? leafIndentClassWithSub : leafIndentClassNoSub
-                                }`}
-                              >
-                                {item.name}
-                              </td>
-                              <td className="py-0.5 px-4 text-right tabular-nums align-top">
-                                {formatFSNumber(reportCurrent.values[item.id] || 0)}
-                              </td>
-                              {showComparative && (
-                                <td className="py-0.5 px-4 text-right tabular-nums align-top">
-                                  {formatFSNumber(reportPrior.values[item.id] || 0)}
-                                </td>
-                              )}
-                            </tr>
-                          ))}
+                          {(() => {
+                            const subAccounts = getSubAccounts(sgItems);
+                            const parentOf = new Map<string, string>();
+                            subAccounts.forEach((kids, pid) => kids.forEach((k) => parentOf.set(k.id, pid)));
+                            const shownItems = sgItems.filter(
+                              (i) => isItemVisible(i) || (subAccounts.get(i.id) || []).some(isItemVisible)
+                            );
+                            return shownItems.map((item) => {
+                              const parentId = parentOf.get(item.id);
+                              if (parentId && collapsedParents.has(parentId) && shownItems.some((i) => i.id === parentId)) {
+                                return null;
+                              }
+                              const kids = (subAccounts.get(item.id) || []).filter(isItemVisible);
+                              const isCollapsed = kids.length > 0 && collapsedParents.has(item.id);
+                              const amountOf = (rep: typeof reportCurrent) =>
+                                (rep.values[item.id] || 0) +
+                                (isCollapsed ? kids.reduce((acc, k) => acc + (rep.values[k.id] || 0), 0) : 0);
+                              const isChildRow = Boolean(parentId && shownItems.some((i) => i.id === parentId));
+                              return (
+                                <tr key={item.id}>
+                                  <td
+                                    className={`py-0.5 align-top ${
+                                      isSubheader ? leafIndentClassWithSub : leafIndentClassNoSub
+                                    }`}
+                                  >
+                                    <div className={`flex items-start gap-1 ${isChildRow ? 'pl-5' : ''}`}>
+                                      {kids.length > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleCollapsedParent(item.id)}
+                                          aria-expanded={!isCollapsed}
+                                          title={isCollapsed ? 'Show the sub-accounts' : 'Combine the sub-accounts into one line'}
+                                          className="no-print shrink-0 w-5 text-slate-500 hover:text-slate-900 cursor-pointer"
+                                        >
+                                          {isCollapsed ? '▸' : '▾'}
+                                        </button>
+                                      )}
+                                      <div className="min-w-0">
+                                        {item.name}
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-0.5 px-4 text-right tabular-nums align-top">
+                                    {formatFSNumber(amountOf(reportCurrent))}
+                                  </td>
+                                  {showComparative && (
+                                    <td className="py-0.5 px-4 text-right tabular-nums align-top">
+                                      {formatFSNumber(amountOf(reportPrior))}
+                                    </td>
+                                  )}
+                                </tr>
+                              );
+                            });
+                          })()}
                           {isSubheader && (
                             <tr>
                               <td className={`pt-1 pb-2 ${leafIndentClassWithSub} font-bold`}>
