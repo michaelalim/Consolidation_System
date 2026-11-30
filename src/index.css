@@ -514,14 +514,25 @@
  * < menus (z 40) < dialogs (z 50–60) < tooltips/popovers (z 100+).
  */
 :root {
-  --elev-1: 0 1px 2px rgb(15 23 42 / 0.05), 0 2px 10px -4px rgb(15 23 42 / 0.10);
-  --elev-2: 0 1px 2px rgb(15 23 42 / 0.06), 0 10px 28px -12px rgb(15 23 42 / 0.22);
-  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 65%);
+  /* Light from above: a bright top edge, a contact shadow, then a soft ambient shadow */
+  --elev-1: inset 0 1px 0 rgb(255 255 255 / 0.75), 0 1px 2px rgb(15 23 42 / 0.06),
+    0 4px 8px -3px rgb(15 23 42 / 0.07), 0 14px 26px -14px rgb(15 23 42 / 0.20);
+  --elev-2: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(15 23 42 / 0.07),
+    0 8px 16px -6px rgb(15 23 42 / 0.10), 0 22px 40px -18px rgb(15 23 42 / 0.30);
+  --raise: inset 0 1px 0 rgb(255 255 255 / 0.24), inset 0 -1px 0 rgb(0 0 0 / 0.10),
+    0 1px 2px rgb(15 23 42 / 0.18), 0 4px 10px -4px rgb(15 23 42 / 0.30);
+  --raise-soft: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(15 23 42 / 0.08);
+  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 65%);
 }
 .dark {
-  --elev-1: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 14px -6px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.03);
-  --elev-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 34px -14px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.04);
-  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.10), rgb(255 255 255 / 0) 65%);
+  --elev-1: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4),
+    0 6px 14px -6px rgb(0 0 0 / 0.55), 0 18px 32px -16px rgb(0 0 0 / 0.65);
+  --elev-2: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.45),
+    0 10px 20px -8px rgb(0 0 0 / 0.6), 0 26px 44px -20px rgb(0 0 0 / 0.8);
+  --raise: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.25),
+    0 1px 2px rgb(0 0 0 / 0.45), 0 4px 10px -4px rgb(0 0 0 / 0.6);
+  --raise-soft: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.35);
+  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 65%);
 }
 
 @media screen {
@@ -560,18 +571,55 @@
       inset 0 1px 0 rgb(255 255 255 / 0.18);
   }
 
-  /* Top bar: frosted glass above the page */
+  /* Top bar: frosted glass with a gentle top-to-bottom gradient and a hint of blue at its edge */
   .app-topbar {
-    background-color: color-mix(in oklab, var(--t-surface) 80%, transparent);
+    background-color: transparent;
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, color-mix(in oklab, var(--t-surface), white 4%) 88%, transparent) 0%,
+      color-mix(in oklab, color-mix(in oklab, var(--t-surface), var(--t-accent) 5%) 78%, transparent) 100%
+    );
     backdrop-filter: saturate(1.4) blur(12px);
     -webkit-backdrop-filter: saturate(1.4) blur(12px);
-    border-bottom-color: color-mix(in oklab, var(--t-border) 70%, transparent);
-    box-shadow: 0 8px 20px -16px rgb(15 23 42 / 0.35);
+    border-bottom-color: color-mix(in oklab, var(--t-accent) 18%, var(--t-border));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 10px 24px -18px rgb(15 23 42 / 0.45);
   }
 
   /* Blue (accent) buttons and selected items: a soft sheen */
   .bg-th-accent {
     background-image: var(--sheen);
+  }
+
+  /* Coloured buttons look slightly raised and press down when clicked */
+  button.bg-th-accent,
+  button.bg-th-primary,
+  button.bg-th-excel,
+  button.bg-emerald-600,
+  a.bg-th-accent,
+  a.bg-th-excel {
+    background-image: var(--sheen);
+    box-shadow: var(--raise);
+    transition: transform 80ms ease, box-shadow 120ms ease, background-color 150ms ease;
+  }
+  button.bg-th-accent:active:not(:disabled),
+  button.bg-th-primary:active:not(:disabled),
+  button.bg-th-excel:active:not(:disabled),
+  button.bg-emerald-600:active:not(:disabled),
+  a.bg-th-accent:active,
+  a.bg-th-excel:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.2);
+  }
+
+  /* Plain bordered buttons: a faint raised edge */
+  button.bg-th-surface.border,
+  button.bg-th-subtle.border {
+    box-shadow: var(--raise-soft);
+  }
+  button.bg-th-surface.border:active:not(:disabled),
+  button.bg-th-subtle.border:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: none;
   }
 
   /* Text boxes sit slightly into the page */

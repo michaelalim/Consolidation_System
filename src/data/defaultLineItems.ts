@@ -3216,6 +3216,7 @@ export const DEFAULT_LINE_ITEMS: LineItemDefinition[] = [
   {
     id: 'acc_dep_reforestation',
     name: 'Accumulated Depreciation-Reforestation Projects',
+    uacs: '1060202100',
     section: 'ASSETS',
     subsection: 'Non-Current Assets',
     group: 'Property, Plant and Equipment',
