@@ -8,6 +8,7 @@ import {
   Moon,
   X,
   Info,
+  Settings,
 } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
@@ -60,15 +61,50 @@ interface SidebarNavProps {
   onCloseMobile: () => void;
 }
 
-const NAV_ITEMS: {
-  id: ActiveTab;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'entry', label: 'Encode & Upload Data', icon: PenSquare },
-  { id: 'divisional', label: 'Single Office Report', icon: FileText },
-  { id: 'consolidated', label: 'Region VI Consolidated', icon: Building2 },
-  { id: 'matrix', label: 'Compare Offices Table', icon: Table2 },
+/**
+ * Plain-language title + one-line explanation for every page. Shared by the
+ * sidebar and the page header so the wording is always identical.
+ */
+export const PAGE_INFO: Record<
+  ActiveTab,
+  { label: string; description: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  entry: {
+    label: 'Encode & Upload Data',
+    description: 'Type amounts or upload Excel',
+    icon: PenSquare,
+  },
+  divisional: {
+    label: 'Single Office Report',
+    description: "One office's statements",
+    icon: FileText,
+  },
+  consolidated: {
+    label: 'Region VI Consolidated',
+    description: 'All offices added together',
+    icon: Building2,
+  },
+  matrix: {
+    label: 'Compare Offices Table',
+    description: 'See every office side by side',
+    icon: Table2,
+  },
+  options: {
+    label: 'Settings',
+    description: 'Offices, accounts and data',
+    icon: Settings,
+  },
+  about: {
+    label: 'About & User Guide',
+    description: 'How to use this system',
+    icon: Info,
+  },
+};
+
+const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
+  { heading: 'Enter data', items: ['entry'] },
+  { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix'] },
+  { heading: 'Help & settings', items: ['options', 'about'] },
 ];
 
 const TEXT_SCALE_OPTIONS: { id: TextScaleMode; label: string; title: string }[] = [
@@ -102,13 +138,13 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             src="/deped-logo.svg"
             alt="Department of Education Seal"
             referrerPolicy="no-referrer"
-            className="w-9 h-9 rounded-full bg-white p-0.5 object-contain shrink-0 shadow-xs"
+            className="w-10 h-10 rounded-full bg-white p-0.5 object-contain shrink-0 shadow-xs"
           />
           <div className="min-w-0">
-            <div className="font-display text-sm font-bold text-th-primary-fg leading-tight truncate">
+            <div className="font-display text-base font-bold text-th-primary-fg leading-tight truncate">
               DepEd Region VI
             </div>
-            <div className="text-[11px] text-th-primary-fg/70 truncate">
+            <div className="text-xs text-th-primary-fg/75 truncate">
               Financial Statements
             </div>
           </div>
@@ -124,51 +160,72 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </button>
       </div>
 
-      {/* Scrollable Workspace Navigation */}
+      {/* Scrollable Workspace Navigation, grouped by what the user wants to do */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
-        <nav className="space-y-1" aria-label="Main workspace tasks">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  onTabChange(item.id);
-                  onCloseMobile();
-                }}
-                className={`w-full min-h-[42px] px-3 py-2 rounded-lg text-left flex items-center gap-3 transition-colors duration-150 cursor-pointer ${
-                  isActive
-                    ? 'bg-th-accent text-th-accent-fg shadow-xs'
-                    : 'text-th-primary-fg/85 hover:bg-white/10 hover:text-th-primary-fg'
-                }`}
-              >
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    isActive ? 'text-th-accent-fg' : 'text-th-primary-fg/70'
-                  }`}
-                />
-                <span className="text-[13px] font-semibold leading-snug truncate">
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
+        <nav className="space-y-5" aria-label="Main workspace tasks">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading}>
+              <div className="px-3 mb-1.5 text-xs font-semibold text-th-primary-fg/60">
+                {group.heading}
+              </div>
+              <ul className="space-y-1">
+                {group.items.map((id) => {
+                  const item = PAGE_INFO[id];
+                  const Icon = item.icon;
+                  const isActive = activeTab === id;
+                  return (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => {
+                          onTabChange(id);
+                          onCloseMobile();
+                        }}
+                        className={`w-full min-h-[52px] px-3 py-2 rounded-lg text-left flex items-start gap-3 transition-colors duration-150 cursor-pointer ${
+                          isActive
+                            ? 'bg-th-accent text-th-accent-fg shadow-xs'
+                            : 'text-th-primary-fg hover:bg-white/10'
+                        }`}
+                      >
+                        <Icon
+                          className={`w-5 h-5 mt-0.5 shrink-0 ${
+                            isActive ? 'text-th-accent-fg' : 'text-th-primary-fg/75'
+                          }`}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold leading-snug">
+                            {item.label}
+                          </span>
+                          <span
+                            className={`block text-xs leading-snug mt-0.5 ${
+                              isActive ? 'text-th-accent-fg/85' : 'text-th-primary-fg/65'
+                            }`}
+                          >
+                            {item.description}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
       </div>
 
       {/* Bottom Readability & Theme Comfort Footer */}
       <div className="p-3.5 border-t border-white/10 bg-black/15 space-y-3">
         <div>
-          <div className="text-[11px] font-semibold text-th-primary-fg/65 mb-1.5">
+          <div className="text-xs font-semibold text-th-primary-fg/70 mb-1.5">
             Appearance
           </div>
           <div className="grid grid-cols-2 gap-1 p-1 bg-black/25 border border-white/10 rounded-lg">
             <button
               type="button"
               onClick={() => setMode('light')}
-              className={`min-h-[34px] px-2 py-1 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[38px] px-2 py-1 rounded-md text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 !isDark
                   ? 'bg-white text-slate-900 shadow-2xs'
                   : 'text-th-primary-fg/75 hover:text-th-primary-fg'
@@ -180,7 +237,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             <button
               type="button"
               onClick={() => setMode('dark')}
-              className={`min-h-[34px] px-2 py-1 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[38px] px-2 py-1 rounded-md text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 isDark
                   ? 'bg-th-accent text-th-accent-fg shadow-2xs'
                   : 'text-th-primary-fg/75 hover:text-th-primary-fg'
@@ -193,7 +250,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </div>
 
         <div>
-          <div className="text-[11px] font-semibold text-th-primary-fg/65 mb-1.5">
+          <div className="text-xs font-semibold text-th-primary-fg/70 mb-1.5">
             Text Size
           </div>
           <div className="grid grid-cols-4 gap-1 p-1 bg-black/25 border border-white/10 rounded-lg">
@@ -205,7 +262,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   type="button"
                   onClick={() => setTextScale(opt.id)}
                   title={opt.title}
-                  className={`min-h-[32px] rounded-md text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[38px] rounded-md text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-th-accent text-th-accent-fg shadow-2xs'
                       : 'text-th-primary-fg/75 hover:text-th-primary-fg hover:bg-white/10'
@@ -218,30 +275,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </div>
         </div>
 
-        {/* About & User Guide + Desktop App Installer */}
+        {/* Desktop App Installer */}
         <div className="pt-2 border-t border-white/10 space-y-1">
-          <button
-            type="button"
-            onClick={() => {
-              onTabChange('about');
-              onCloseMobile();
-            }}
-            className={`w-full min-h-[38px] px-3 py-1.5 rounded-lg text-left flex items-center gap-2.5 transition-colors duration-150 cursor-pointer ${
-              activeTab === 'about'
-                ? 'bg-th-accent text-th-accent-fg shadow-xs'
-                : 'text-th-primary-fg/85 hover:bg-white/10 hover:text-th-primary-fg'
-            }`}
-          >
-            <Info
-              className={`w-4 h-4 shrink-0 ${
-                activeTab === 'about' ? 'text-th-accent-fg' : 'text-th-primary-fg/75'
-              }`}
-            />
-            <span className="text-xs font-semibold leading-snug truncate">
-              About &amp; User Guide
-            </span>
-          </button>
-
           <PWAInstallButton />
         </div>
       </div>
@@ -251,7 +286,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   return (
     <>
       {/* Desktop Persistent Command Rail */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen no-print z-30">
+      <aside className="hidden lg:block w-72 shrink-0 sticky top-0 h-screen no-print z-30">
         {sidebarBody}
       </aside>
 

@@ -36,7 +36,7 @@ import { BENCHMARK_FINANCIAL_DATA } from './data/benchmarkData';
 import { buildCrossStatementAuditReport } from './utils/auditChecks';
 import { YEAR_RANGE, getDefaultFiscalYear } from './utils/yearUtils';
 import { ActiveTab } from './components/Navbar';
-import { SidebarNav } from './components/SidebarNav';
+import { SidebarNav, PAGE_INFO } from './components/SidebarNav';
 import { TopContextBar } from './components/TopContextBar';
 import { StatementSwitcherBar } from './components/StatementSwitcherBar';
 import { AccountingAuditDrawer } from './components/AccountingAuditDrawer';
@@ -2059,6 +2059,21 @@ export default function App() {
         >
           <div className="flex gap-6 items-start print:block">
             <main className="flex-1 min-w-0 w-full space-y-5 print:space-y-0">
+              {/* Page title: tells the user where they are and what this page is for */}
+              {activeTab !== 'options' && activeTab !== 'about' && (
+              <div className="no-print">
+                <h1 className="font-display text-2xl font-bold text-th-text leading-tight">
+                  {PAGE_INFO[activeTab].label}
+                </h1>
+                <p className="mt-1 text-[0.95rem] text-th-muted">
+                  {PAGE_INFO[activeTab].description}
+                  {(activeTab === 'entry' || activeTab === 'divisional') &&
+                    ` — ${currentEntityName}, FY ${selectedYear}`}
+                  {(activeTab === 'consolidated' || activeTab === 'matrix') &&
+                    ` — FY ${selectedYear}`}
+                </p>
+              </div>
+              )}
               {(activeTab === 'entry' ||
                 activeTab === 'divisional' ||
                 activeTab === 'consolidated') && (

@@ -1650,6 +1650,50 @@
   }
 }
 
+/*
+ * Readability floor for on-screen use (users aged 25–55+).
+ * Tiny fixed pixel sizes are lifted to rem-based minimums so they also grow
+ * with the Text Size setting, and small spaced-out ALL-CAPS labels are shown
+ * in normal case, which is easier to read. Printed statements are untouched.
+ */
+@media screen {
+  .text-\[9px\],
+  .text-\[10px\],
+  .text-\[10\.5px\] {
+    font-size: 0.75rem !important;
+    line-height: 1.35;
+  }
+  .text-\[11px\] {
+    font-size: 0.8125rem !important;
+    line-height: 1.4;
+  }
+  .text-\[13px\] {
+    font-size: 0.875rem !important;
+  }
+
+  :not(.fs-a4-sheet *).uppercase.tracking-wider,
+  :not(.fs-a4-sheet *).uppercase.tracking-widest,
+  :not(.fs-a4-sheet *).uppercase.tracking-wide,
+  :not(.fs-a4-sheet *).uppercase[class*="tracking-["] {
+    text-transform: none;
+    letter-spacing: 0.01em;
+  }
+
+  /* Generous click targets for form controls */
+  select,
+  input[type="text"],
+  input[type="search"],
+  input[type="number"] {
+    min-height: 2.5rem;
+  }
+
+  /* Placeholder text dark enough to read, light enough to tell apart */
+  ::placeholder {
+    color: color-mix(in oklab, var(--t-muted) 80%, transparent);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
