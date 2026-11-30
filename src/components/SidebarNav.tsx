@@ -110,7 +110,7 @@ export const PAGE_INFO: Record<
 const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
   { heading: 'Enter data', items: ['entry'] },
   { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix'] },
-  { heading: 'Help & settings', items: ['install', 'options'] },
+  { heading: 'Help', items: ['install'] },
 ];
 
 const TEXT_SCALE_OPTIONS: { id: TextScaleMode; label: string; title: string }[] = [
