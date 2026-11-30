@@ -374,6 +374,25 @@ export const DEFAULT_HIERARCHY_META: HierarchyMetaStore = {
   )]: {
     uacs: '1069900000',
   },
+  [getGroupMetaKey('position', 'Non-Current Assets', 'Biological Assets')]: {
+    uacs: '1070000000',
+  },
+  [getSubgroupMetaKey(
+    'position',
+    'Non-Current Assets',
+    'Biological Assets',
+    'Bearer Biological Assets'
+  )]: {
+    uacs: '1070100000',
+  },
+  [getSubgroupMetaKey(
+    'position',
+    'Non-Current Assets',
+    'Biological Assets',
+    'Consumable Biological Assets'
+  )]: {
+    uacs: '1070200000',
+  },
   [getGroupMetaKey('position', 'Non-Current Assets', 'Intangible Assets')]: {
     uacs: '1080000000',
   },
