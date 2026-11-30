@@ -27,6 +27,7 @@ Last updated: 2026-11-30.
 
 ## Done recently (for context)
 
+- Statement headings follow the DepEd pattern everywhere (Single Office Report, Consolidated, Excel export, upload preview, Live Preview); the upload preview ignores the file's own heading.
 - Fiscal years now 2024–2026 by default; "+ Add FY …" in the Fiscal year picker adds the next year (remembered; years with saved amounts always stay listed).
 - Sub-accounts: uploads save CNA/PEI/PBB and semi-expendable items to their own accounts; upload review can combine them; statements (Detailed Income & Expenses, Single Office Report and Consolidated) collapse them with ▸/▾. Notes shared everywhere; Without UACS filter; unused files removed.
 - Merged to main 2026-11-30: install guide in one place, editable upload amounts, due-from/due-to fix; installers rebuilt and published.
