@@ -64,6 +64,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Info,
   ChevronUp,
   SlidersHorizontal,
   FileText,
@@ -1097,6 +1098,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   const [collapsedDiffTargets, setCollapsedDiffTargets] = useState<Record<string, boolean>>({});
   const [isDbCheckOpen, setIsDbCheckOpen] = useState<boolean>(false);
   const [isSummaryTotalsOpen, setIsSummaryTotalsOpen] = useState<boolean>(false);
+  const [isChecksCollapsed, setIsChecksCollapsed] = useState<boolean>(false);
   const [expandedAggRowIds, setExpandedAggRowIds] = useState<Record<string, boolean>>({});
   const [manualBegCash2024, setManualBegCash2024] = useState<number | null>(null);
   const [isEditingModalBegCash2024, setIsEditingModalBegCash2024] = useState<boolean>(false);
@@ -4186,11 +4188,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     : 'text-th-muted'
                 }`}
               >
-                {showDivisionConfirmPrompt
-                  ? 'Classified:'
-                  : detectedWorkbookDivision?.divisionId === effectiveDivisionId
-                  ? 'Detected:'
-                  : 'Office:'}
+                Office:
               </span>
               <select
                 value={effectiveDivisionId}
@@ -4228,59 +4226,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
         {/* Single Unified Scrollable Workspace (clean, calm, zoom-aligned) */}
         <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
-          {showDivisionConfirmPrompt && detectedWorkbookDivision && (
-            <div
-              role="status"
-              className="rounded-xl border border-amber-400/90 dark:border-amber-600/80 bg-amber-50/75 dark:bg-amber-950/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Building2 className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
-                <p className="text-xs sm:text-sm text-th-text leading-snug">
-                  Classified as{' '}
-                  <strong className="text-amber-900 dark:text-amber-200">
-                    {detectedWorkbookDivision.divisionName}
-                  </strong>
-                  {detectedWorkbookDivision.matchedLine && (
-                    <span className="text-th-muted">
-                      {' '}
-                      (&quot;{detectedWorkbookDivision.matchedLine}&quot;)
-                    </span>
-                  )}
-                  <span className="text-th-muted">
-                    {' '}
-                    · Page is currently on <strong className="text-th-text">{divisionName}</strong>
-                  </span>
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (detectedWorkbookDivision.divisionId) {
-                      setTargetDivisionId(detectedWorkbookDivision.divisionId);
-                    }
-                    setIsDivisionConfirmed(true);
-                    setPendingSaveConfirmAction(null);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs cursor-pointer transition-colors"
-                >
-                  <Check className="w-3.5 h-3.5 shrink-0" />
-                  <span>Confirm {detectedWorkbookDivision.divisionName}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTargetDivisionId(divisionId);
-                    setIsDivisionConfirmed(true);
-                    setPendingSaveConfirmAction(null);
-                  }}
-                  className="px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong cursor-pointer transition-colors"
-                >
-                  Keep {divisionName}
-                </button>
-              </div>
-            </div>
-          )}
           {/* Section 0: Compact Workbook Sheets Summary + Aligned Statement Tabs */}
           {showWorkbookPlanSection && (
             <section className="bg-th-subtle border border-th-border-strong rounded-xl p-3 sm:p-4 space-y-3">
@@ -5151,37 +5096,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   <span>
                     <strong className="text-emerald-700 dark:text-emerald-300">{stats.exactOrAlias + stats.suggested}</strong> matched
                   </span>
-                  {stats.unmatched > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStep3ViewMode('accounts');
-                          setFilterMode('attention');
-                        }}
-                        className="font-bold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
-                      >
-                        {stats.unmatched} need match
-                      </button>
-                    </>
-                  )}
-                  {duplicateLineItemIds.size > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStep3ViewMode('accounts');
-                          setFilterMode((prev) => (prev === 'duplicates' ? 'all' : 'duplicates'));
-                        }}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-800 dark:text-amber-200 font-bold text-xs cursor-pointer"
-                      >
-                        <AlertTriangle className="w-3 h-3 shrink-0" />
-                        <span>{duplicateLineItemIds.size} repeated</span>
-                      </button>
-                    </>
-                  )}
                 </div>
               </div>
 
@@ -5617,68 +5531,296 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             )}
           </section>
 
-          {/* Lumped Accumulated Depreciation Alert */}
-          {lumpedDepRows.length > 0 && (
-            <section className="p-3.5 sm:px-4 bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
-              <div className="flex items-start gap-2.5 text-red-950 dark:text-red-100 min-w-0">
-                <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-                <div className="space-y-0.5 min-w-0">
-                  <div className="font-bold text-red-800 dark:text-red-200">
-                    Temporary Classification: Aggregated Accumulated Depreciation
-                  </div>
-                  <p className="text-xs sm:text-sm leading-relaxed">
-                    {lumpedDepRows
-                      .map((r) => `Row ${r.excelRowNumber} ("${r.rawName}")`)
-                      .join(', ')}{' '}
-                    temporarily mapped to <strong>Aggregated Accumulated Depreciation</strong>. Excluded from Consolidated FS until per-PPE breakdown is provided.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsLumpedDepPromptOpen(true)}
-                className="px-3 py-1.5 min-h-[34px] rounded-lg bg-red-100 dark:bg-red-900/70 hover:bg-red-200 dark:hover:bg-red-900 text-red-950 dark:text-red-100 font-bold text-xs border border-red-400 dark:border-red-700 cursor-pointer shrink-0 self-start sm:self-center"
-              >
-                Read Notice
-              </button>
-            </section>
-          )}
+          {/* Things to check: every problem in one tidy box, one line and one button each */}
+          {(() => {
+            type Check = { key: string; tone: 'warn' | 'info'; title: React.ReactNode; detail?: React.ReactNode; actions: React.ReactNode };
+            const btn =
+              'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-lg text-sm font-bold cursor-pointer transition-colors whitespace-nowrap';
+            const primaryBtn = `${btn} bg-th-accent text-th-accent-fg hover:bg-th-accent-hover`;
+            const plainBtn = `${btn} bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle-hover`;
+            const checks: Check[] = [];
 
+            if (showDivisionConfirmPrompt && detectedWorkbookDivision) {
+              checks.push({
+                key: 'office',
+                tone: 'warn',
+                title: (
+                  <>
+                    This file looks like it is for <strong>{detectedWorkbookDivision.divisionName}</strong>.
+                  </>
+                ),
+                detail: <>You are on {divisionName}. Which office should it be saved to?</>,
+                actions: (
+                  <>
+                    <button
+                      type="button"
+                      className={primaryBtn}
+                      onClick={() => {
+                        if (detectedWorkbookDivision.divisionId) setTargetDivisionId(detectedWorkbookDivision.divisionId);
+                        setIsDivisionConfirmed(true);
+                        setPendingSaveConfirmAction(null);
+                      }}
+                    >
+                      {detectedWorkbookDivision.divisionName}
+                    </button>
+                    <button
+                      type="button"
+                      className={plainBtn}
+                      onClick={() => {
+                        setTargetDivisionId(divisionId);
+                        setIsDivisionConfirmed(true);
+                        setPendingSaveConfirmAction(null);
+                      }}
+                    >
+                      {divisionName}
+                    </button>
+                  </>
+                ),
+              });
+            }
+
+            if (auditDiscrepancies.length > 0) {
+              const years = Array.from(new Set(auditDiscrepancies.map((d) => d.yearLabel)));
+              const isActive = auditDiscrepancies.some((d) => d.id === activeDiscrepancy?.id);
+              checks.push({
+                key: 'totals',
+                tone: 'warn',
+                title: <>Some totals don&apos;t match your Excel file ({years.join(', ')}).</>,
+                detail: (
+                  <>
+                    {years
+                      .map((y) => {
+                        const first = auditDiscrepancies.find((d) => d.yearLabel === y)!;
+                        return `${y}: ${first.sectionLabel} is off by ₱${formatAccounting(Math.abs(first.diffAmount))}`;
+                      })
+                      .join(' · ')}
+                    . Usually an account is missing, repeated or has a wrong amount.
+                  </>
+                ),
+                actions: (
+                  <button
+                    type="button"
+                    className={isActive ? plainBtn : primaryBtn}
+                    onClick={() => handleReviewDiscrepancy(auditDiscrepancies[0])}
+                  >
+                    <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                    {isActive ? 'Shown in Excel' : 'Show in Excel'}
+                  </button>
+                ),
+              });
+            }
+
+            if (stats.unmatched > 0) {
+              checks.push({
+                key: 'unmatched',
+                tone: 'warn',
+                title: (
+                  <>
+                    {stats.unmatched} row{stats.unmatched === 1 ? ' has' : 's have'} no account yet.
+                  </>
+                ),
+                detail: <>Pick the right account, or it will not be saved.</>,
+                actions: (
+                  <button
+                    type="button"
+                    className={primaryBtn}
+                    onClick={() => {
+                      setStep3ViewMode('accounts');
+                      setFilterMode('attention');
+                    }}
+                  >
+                    Choose account{stats.unmatched === 1 ? '' : 's'}
+                  </button>
+                ),
+              });
+            }
+
+            if (duplicateLineItemIds.size > 0) {
+              checks.push({
+                key: 'repeated',
+                tone: 'warn',
+                title: (
+                  <>
+                    {duplicateLineItemIds.size} account{duplicateLineItemIds.size === 1 ? ' appears' : 's appear'} more
+                    than once.
+                  </>
+                ),
+                detail: <>Combine the rows, or change one of them to a different account.</>,
+                actions: (
+                  <button
+                    type="button"
+                    className={primaryBtn}
+                    onClick={() => {
+                      setStep3ViewMode('accounts');
+                      setFilterMode('duplicates');
+                    }}
+                  >
+                    Review
+                  </button>
+                ),
+              });
+            }
+
+            if (lumpedDepRows.length > 0) {
+              checks.push({
+                key: 'lumped',
+                tone: 'warn',
+                title: <>Depreciation is one total in this file.</>,
+                detail: <>This office is left out of Region VI Consolidated until it is listed per PPE account.</>,
+                actions: (
+                  <button type="button" className={plainBtn} onClick={() => setIsLumpedDepPromptOpen(true)}>
+                    Read more
+                  </button>
+                ),
+              });
+            }
+
+            const savedDiffering = existingDbComparisons.filter(({ comparison }) => !comparison.isFullMatch);
+            if (savedDiffering.length > 0) {
+              const yrs = savedDiffering.map(({ target }) => `FY ${target.targetYear}`).join(' and ');
+              const replacing = savedDiffering.filter((c) => !c.isVerifyOnly).map(({ target }) => `FY ${target.targetYear}`);
+              const keeping = savedDiffering.filter((c) => c.isVerifyOnly).map(({ target }) => `FY ${target.targetYear}`);
+              checks.push({
+                key: 'saved',
+                tone: 'info',
+                title: (
+                  <>
+                    {yrs} {savedDiffering.length === 1 ? 'is' : 'are'} already saved, with different amounts.
+                  </>
+                ),
+                detail: (
+                  <>
+                    {replacing.length > 0 && <>Saving replaces {replacing.join(' and ')}. </>}
+                    {keeping.length > 0 && <>{keeping.join(' and ')} is only compared and stays as saved.</>}
+                    {' '}Tick a year to save it.
+                  </>
+                ),
+                actions: (
+                  <>
+                    {savedDiffering.map(({ target, isVerifyOnly, overrideKey }) => (
+                      <label key={overrideKey} className={`${plainBtn} select-none`}>
+                        <input
+                          type="checkbox"
+                          checked={!isVerifyOnly}
+                          onChange={(e) =>
+                            setVerifyOnlyOverrides((prev) => ({ ...prev, [overrideKey]: !e.target.checked }))
+                          }
+                          className="w-4 h-4 cursor-pointer"
+                        />
+                        Save FY {target.targetYear}
+                      </label>
+                    ))}
+                    <button type="button" className={plainBtn} onClick={() => setIsDbCheckOpen((v) => !v)}>
+                      {isDbCheckOpen ? 'Hide changes' : 'See changes'}
+                    </button>
+                  </>
+                ),
+              });
+            }
+
+            const problems = checks.filter((c) => c.tone === 'warn').length;
+            const hasTotals =
+              (activeSheetStatement === 'position' && accountingVerificationByTarget.length > 0) ||
+              (activeSheetStatement !== 'position' && otherStatementVerificationByTarget.length > 0);
+
+            if (checks.length === 0) {
+              return (
+                <section className="rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-emerald-900 dark:text-emerald-200">
+                    <CheckCircle2 className="w-5 h-5 shrink-0" />
+                    Everything checks out. You can save.
+                  </div>
+                  {hasTotals && (
+                    <button type="button" className={plainBtn} onClick={() => setIsSummaryTotalsOpen((v) => !v)}>
+                      {isSummaryTotalsOpen ? 'Hide totals' : 'See totals'}
+                    </button>
+                  )}
+                </section>
+              );
+            }
+
+            return (
+              <section
+                className={`rounded-2xl border shadow-sm ${
+                  problems > 0
+                    ? 'border-amber-400/80 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/25'
+                    : 'border-th-border-strong bg-th-subtle'
+                }`}
+                aria-label="Things to check"
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsChecksCollapsed((v) => !v)}
+                  aria-expanded={!isChecksCollapsed}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    {problems > 0 ? (
+                      <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    ) : (
+                      <Info className="w-5 h-5 shrink-0 text-th-accent-text" />
+                    )}
+                    <span className="text-base font-bold text-th-text">
+                      {problems > 0
+                        ? `${problems} thing${problems === 1 ? '' : 's'} to check before saving`
+                        : 'Good to know before saving'}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-sm font-bold text-th-muted shrink-0">
+                    {isChecksCollapsed ? 'Show' : 'Hide'}
+                    {isChecksCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                  </span>
+                </button>
+                {!isChecksCollapsed && (
+                  <>
+                    <ol className="px-3 pb-2 space-y-1.5">
+                      {checks.map((c, i) => (
+                        <li
+                          key={c.key}
+                          className="rounded-xl bg-th-surface border border-th-border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+                        >
+                          <div className="flex items-start gap-3 min-w-0 flex-[1_1_22rem]">
+                            <span
+                              className={`mt-0.5 w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                                c.tone === 'warn'
+                                  ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
+                                  : 'bg-th-accent/15 text-th-accent-text'
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {c.tone === 'warn' ? i + 1 : 'i'}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm sm:text-base font-semibold text-th-text leading-snug">{c.title}</div>
+                              {c.detail && <div className="text-sm text-th-muted leading-snug mt-0.5">{c.detail}</div>}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">{c.actions}</div>
+                        </li>
+                      ))}
+                    </ol>
+                    {hasTotals && (
+                      <div className="px-4 pb-3">
+                        <button
+                          type="button"
+                          onClick={() => setIsSummaryTotalsOpen((v) => !v)}
+                          className="text-sm font-bold text-th-accent-text hover:underline cursor-pointer"
+                        >
+                          {isSummaryTotalsOpen ? 'Hide totals' : 'See totals from your file'}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+            );
+          })()}
           {/* Compact Audit & Tally Verification Strip (Collapsed when healthy; calm actionable list when flagged) */}
           {activeSheetStatement === 'position' &&
             accountingVerificationByTarget.length > 0 &&
             (() => {
-              const hasPositionIssue = accountingVerificationByTarget.some(
-                (v) =>
-                  !v.isLooseBalanced ||
-                  (v.excelAssetsVal !== null && v.assetsDiff !== null && v.assetsDiff > 1.0) ||
-                  v.unmatchedCount > 0
-              );
-              const totalUnmatchedPos = accountingVerificationByTarget.reduce(
-                (max, v) => Math.max(max, v.unmatchedCount),
-                0
-              );
 
-              if (!hasPositionIssue && !isSummaryTotalsOpen) {
-                return (
-                  <section className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 min-w-0">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
-                      <span>
-                        Balance check passed ({accountingVerificationByTarget.map((v) => `FY ${v.target.targetYear}`).join(' & ')}): Assets = Liabilities + Equity
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsSummaryTotalsOpen(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
-                    >
-                      <span>See totals</span>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-                  </section>
-                );
-              }
+              if (!isSummaryTotalsOpen) return null;
 
               return (
                 <section
@@ -5688,93 +5830,17 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       : ''
                   }`}
                 >
-                  {hasPositionIssue ? (
-                    <div className="rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/35 px-3.5 py-2.5 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100">
-                          <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
-                          <span>Balance Sheet check</span>
-                          <span className="font-medium text-amber-800/80 dark:text-amber-200/70">· updates as you fix</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setIsSummaryTotalsOpen((prev) => !prev)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-amber-300 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer"
-                        >
-                          <span>{isSummaryTotalsOpen ? 'Hide totals' : 'See totals'}</span>
-                          {isSummaryTotalsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-
-                      <div className="divide-y divide-amber-300/60 dark:divide-amber-800/60">
-                        {/* One line per year: every problem for that year, and one button */}
-                        {Object.values(
-                          auditDiscrepancies.reduce(
-                            (acc, d) => {
-                              const k = `${d.yearLabel}|${d.colLetter}`;
-                              (acc[k] ||= { key: k, label: d.yearLabel, items: [] as typeof auditDiscrepancies }).items.push(d);
-                              return acc;
-                            },
-                            {} as Record<string, { key: string; label: string; items: typeof auditDiscrepancies }>
-                          )
-                        ).map((g) => {
-                          const isActive = g.items.some((d) => activeDiscrepancy?.id === d.id);
-                          return (
-                            <div
-                              key={g.key}
-                              className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm"
-                            >
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-amber-950 dark:text-amber-100 min-w-0">
-                                <span className="font-bold whitespace-nowrap">{g.label}:</span>
-                                <span className="font-medium">{g.items.map((d) => d.shortMessage).join(' · ')}</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleReviewDiscrepancy(g.items[0])}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
-                                  isActive
-                                    ? 'bg-amber-600 text-white border-amber-600'
-                                    : 'bg-th-surface hover:bg-th-subtle-hover text-th-text border-amber-400 dark:border-amber-700'
-                                }`}
-                              >
-                                <span>{isActive ? 'Shown in Excel' : 'Show in Excel'}</span>
-                                <ArrowRight className="w-3 h-3" />
-                              </button>
-                            </div>
-                          );
-                        })}
-
-                        {totalUnmatchedPos > 0 && (
-                          <div className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="font-medium text-amber-950 dark:text-amber-100">
-                              {totalUnmatchedPos} included row{totalUnmatchedPos === 1 ? '' : 's'} still need{totalUnmatchedPos === 1 ? 's' : ''} an official account match.
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStep3ViewMode('accounts');
-                                setFilterMode('attention');
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
-                            >
-                              Match {totalUnmatchedPos === 1 ? 'it' : 'them'}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  {(                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-sm font-bold text-th-text">
                         <Scale className="w-4 h-4 text-th-accent-text shrink-0" />
-                        <span>Balance Sheet Audit Check (Assets = Liabilities + Equity)</span>
+                        <span>Totals from your file</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setIsSummaryTotalsOpen(false)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-th-border-strong text-xs font-bold text-th-text cursor-pointer"
                       >
-                        <span>Collapse Totals</span>
+                        <span>Hide totals</span>
                         <ChevronUp className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -5894,11 +5960,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           {activeSheetStatement !== 'position' &&
             otherStatementVerificationByTarget.length > 0 &&
             (() => {
-              const hasOtherIssue = otherStatementVerificationByTarget.some((s) => !s.isHealthy);
-              const totalUnmatchedOther = otherStatementVerificationByTarget.reduce(
-                (max, s) => Math.max(max, s.unmatchedCount),
-                0
-              );
               const auditHeading =
                 activeSheetStatement === 'performance'
                   ? 'Performance Audit Check'
@@ -5906,133 +5967,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   ? 'Cash Flow Audit Check'
                   : 'Net Assets / Equity Audit Check';
 
-              if (!hasOtherIssue && !isSummaryTotalsOpen) {
-                return (
-                  <section className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 min-w-0">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
-                      <span>
-                        {auditHeading} passed ({otherStatementVerificationByTarget.map((s) => `FY ${s.target.targetYear}`).join(' & ')}): Totals Verified
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsSummaryTotalsOpen(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
-                    >
-                      <span>See totals</span>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-                  </section>
-                );
-              }
+              if (!isSummaryTotalsOpen) return null;
 
               return (
                 <section className="space-y-2.5">
-                  {hasOtherIssue ? (
-                    <div className="rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/35 px-3.5 py-2.5 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100">
-                          <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
-                          <span>{auditHeading}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setIsSummaryTotalsOpen((prev) => !prev)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-amber-300 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer"
-                        >
-                          <span>{isSummaryTotalsOpen ? 'Hide totals' : 'See totals'}</span>
-                          {isSummaryTotalsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-
-                      <div className="divide-y divide-amber-300/60 dark:divide-amber-800/60">
-                        {/* One line per year: every problem for that year, and one button */}
-                        {Object.values(
-                          auditDiscrepancies.reduce(
-                            (acc, d) => {
-                              const k = `${d.yearLabel}|${d.colLetter}`;
-                              (acc[k] ||= { key: k, label: d.yearLabel, items: [] as typeof auditDiscrepancies }).items.push(d);
-                              return acc;
-                            },
-                            {} as Record<string, { key: string; label: string; items: typeof auditDiscrepancies }>
-                          )
-                        ).map((g) => {
-                          const isActive = g.items.some((d) => activeDiscrepancy?.id === d.id);
-                          return (
-                            <div
-                              key={g.key}
-                              className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-sm"
-                            >
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-amber-950 dark:text-amber-100 min-w-0">
-                                <span className="font-bold whitespace-nowrap">{g.label}:</span>
-                                <span className="font-medium">{g.items.map((d) => d.shortMessage).join(' · ')}</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleReviewDiscrepancy(g.items[0])}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
-                                  isActive
-                                    ? 'bg-amber-600 text-white border-amber-600'
-                                    : 'bg-th-surface hover:bg-th-subtle-hover text-th-text border-amber-400 dark:border-amber-700'
-                                }`}
-                              >
-                                <span>{isActive ? 'Shown in Excel' : 'Show in Excel'}</span>
-                                <ArrowRight className="w-3 h-3" />
-                              </button>
-                            </div>
-                          );
-                        })}
-
-                        {auditDiscrepancies.length === 0 &&
-                          otherStatementVerificationByTarget
-                            .filter((s) => !s.isHealthy && s.warnings.length > 0)
-                            .map((s) => (
-                              <div
-                                key={`warn-${s.target.id}`}
-                                className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
-                              >
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-amber-950 dark:text-amber-100 min-w-0">
-                                  <span className="font-bold whitespace-nowrap">
-                                    FY {s.target.targetYear} ({s.target.colLetter})
-                                  </span>
-                                  <span aria-hidden="true" className="opacity-50">·</span>
-                                  <span className="font-medium">{s.warnings[0]}</span>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setStep3ViewMode('accounts');
-                                    if (s.unmatchedCount > 0) setFilterMode('attention');
-                                  }}
-                                  className="px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
-                                >
-                                  Review Line Items
-                                </button>
-                              </div>
-                            ))}
-
-                        {totalUnmatchedOther > 0 && auditDiscrepancies.length > 0 && (
-                          <div className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span className="font-medium text-amber-950 dark:text-amber-100">
-                              {totalUnmatchedOther} included row{totalUnmatchedOther === 1 ? '' : 's'} still need{totalUnmatchedOther === 1 ? 's' : ''} an official account match.
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStep3ViewMode('accounts');
-                                setFilterMode('attention');
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
-                            >
-                              Match {totalUnmatchedOther === 1 ? 'it' : 'them'}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  {(                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-sm font-bold text-th-text">
                         <Scale className="w-4 h-4 text-th-accent-text shrink-0" />
                         <span>{auditHeading}</span>
@@ -6042,7 +5981,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                         onClick={() => setIsSummaryTotalsOpen(false)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-th-border-strong text-xs font-bold text-th-text cursor-pointer"
                       >
-                        <span>Collapse Totals</span>
+                        <span>Hide totals</span>
                         <ChevronUp className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -6329,13 +6268,13 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             })()}
 
           {/* Compact Database Match Strip (Expandable on demand) */}
-          {existingDbComparisons.length > 0 && (
+          {existingDbComparisons.length > 0 && isDbCheckOpen && (
             <section className="rounded-xl border border-th-border-strong bg-th-subtle p-3 sm:px-4 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
                   <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-th-text shrink-0">
                     <Database className="w-4 h-4 text-th-accent-text shrink-0" />
-                    <span>Saved DB Check:</span>
+                    <span>Already saved:</span>
                   </div>
 
                   {existingDbComparisons.map(({ target, comparison, isVerifyOnly, overrideKey }) => {
@@ -6398,7 +6337,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   onClick={() => setIsDbCheckOpen((prev) => !prev)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong text-xs font-bold text-th-text cursor-pointer shrink-0"
                 >
-                  <span>{isDbCheckOpen ? 'Hide DB Details' : 'DB Details'}</span>
+                  <span>{isDbCheckOpen ? 'Hide' : 'Details'}</span>
                   {isDbCheckOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
               </div>
@@ -7164,7 +7103,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 ) : verifyOnlyTargets.length > 0 ? (
                   `Ready to save ${stats.exactOrAlias + stats.suggested} matched accounts for ${targetsToSave
                     .map((t) => `FY ${t.targetYear}`)
-                    .join(' & ')} (${verifyOnlyTargets.map((t) => `FY ${t.targetYear}`).join(' & ')} checked against database).`
+                    .join(' & ')} (${verifyOnlyTargets.map((t) => `FY ${t.targetYear}`).join(' & ')} only compared).`
                 ) : targetsToSave.length > 1 ? (
                   `Ready to save ${stats.exactOrAlias + stats.suggested} matched accounts for ${targetsToSave
                     .map((t) => `FY ${t.targetYear}`)

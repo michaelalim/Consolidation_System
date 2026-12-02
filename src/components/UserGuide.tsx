@@ -67,7 +67,8 @@ const STEPS: GuideStep[] = [
     body: (
       <>
         <p>
-          A review window opens. Look at the preview. If an amount or account is wrong, click{' '}
+          A review window opens. The box <Strong>things to check</Strong> lists anything that needs a look, each with
+          one button to fix it. Look at the preview. If an amount or account is wrong, click{' '}
           <Strong>Edit accounts &amp; amounts</Strong> and click the amount to change it. Changed amounts turn
           yellow, and <Strong>Undo</Strong> puts back the Excel value.
         </p>
