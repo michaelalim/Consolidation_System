@@ -3,9 +3,8 @@ import { Division, LineItemDefinition, FinancialDataStore } from '../types/fs';
 import { calculateReport } from '../utils/calculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import { getComparativeYear, YEAR_RANGE } from '../utils/yearUtils';
-import { AccountingBalanceCheck } from './AccountingBalanceCheck';
 import { TipsButton } from './TipsButton';
-import { Search, Database, Download, Edit3, Check, Filter, X } from 'lucide-react';
+import { Search, Database, Download, Edit3, Check, Filter, Trash2, X } from 'lucide-react';
 
 interface DataBankViewProps {
   divisions: Division[];
@@ -14,6 +13,8 @@ interface DataBankViewProps {
   onSelectYear: (year: string) => void;
   dataStore: FinancialDataStore;
   onSaveAmount: (year: string, divisionId: string, lineItemId: string, amount: number) => void;
+  /** Asks to delete every saved amount (all offices, all years). */
+  onDeleteAll: () => void;
 }
 
 export const DataBankView: React.FC<DataBankViewProps> = ({
@@ -23,6 +24,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
   onSelectYear,
   dataStore,
   onSaveAmount,
+  onDeleteAll,
 }) => {
   const [selectedDivisionFilter, setSelectedDivisionFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -67,12 +69,6 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
       return matchesSearch && matchesClass;
     });
   }, [lineItems, searchQuery, selectedClassificationFilter]);
-
-  // Highlighted quick lookup item (e.g. Cash - Collecting Officer)
-  const highlightedItem = useMemo(() => {
-    if (filteredBankedItems.length > 0) return filteredBankedItems[0];
-    return lineItems[0];
-  }, [filteredBankedItems, lineItems]);
 
   const handleStartEdit = (item: LineItemDefinition) => {
     setEditingItemId(item.id);
@@ -248,177 +244,28 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
         </div>
       </div>
 
-      {/* Accounting Balance Check */}
-      <AccountingBalanceCheck
-        totalAssets={reportCurrent.totalAssets}
-        totalLiabilities={reportCurrent.totalLiabilities}
-        totalEquity={reportCurrent.totalEquity}
-      />
-
-      {/* Highlighted Account Inquiry Card */}
-      {highlightedItem && (
-        <div className="civic-card p-5 transition-colors">
-          <div className="flex flex-wrap items-start sm:items-center justify-between gap-4 pb-4 border-b border-th-border">
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-th-muted font-bold mb-1">
-                Account Inquiry
-              </div>
-              <h3 className="text-lg font-bold text-th-text flex items-baseline gap-2.5 flex-wrap">
-                <span>{highlightedItem.name}</span>
-                {highlightedItem.uacs && (
-                  <span className="text-xs font-mono font-semibold text-th-accent-text">
-                    UACS {highlightedItem.uacs}
-                  </span>
-                )}
-                {highlightedItem.isContra && (
-                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-                    · Contra
-                  </span>
-                )}
-              </h3>
-              <p className="text-xs text-th-muted mt-1">
-                {highlightedItem.subsection} · {highlightedItem.group}
-                {highlightedItem.subgroup ? ` · ${highlightedItem.subgroup}` : ''}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleStartEdit(highlightedItem)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-primary hover:text-th-primary-fg border border-th-border-strong rounded-lg transition-colors cursor-pointer"
-            >
-              <Edit3 className="w-4 h-4" />
-              <span>Update Balance</span>
-            </button>
-          </div>
-
-          {/* Flat Single-Elevation Summary Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-th-border rounded-xl bg-th-subtle/40 divide-y sm:divide-y-0 sm:divide-x divide-th-border mt-4">
-            <div className="p-4">
-              <div className="text-[11px] text-th-muted font-bold uppercase tracking-wider truncate">
-                {highlightedItem.name} ({selectedYear})
-              </div>
-              <div className="text-lg font-bold font-mono tabular-nums text-th-text mt-1">
-                ₱ {formatAccounting(reportCurrent.values[highlightedItem.id])}
-              </div>
-              <div className="text-xs text-th-muted mt-0.5 tabular-nums">
-                {priorYear}: ₱ {formatAccounting(reportPrior.values[highlightedItem.id])}
-              </div>
-            </div>
-
-            {highlightedItem.subgroup && (
-              <div className="p-4">
-                <div className="text-[11px] text-th-muted font-bold uppercase tracking-wider truncate">
-                  Subgroup · {highlightedItem.subgroup}
-                </div>
-                <div className="text-lg font-bold font-mono tabular-nums text-th-text mt-1">
-                  ₱{' '}
-                  {formatAccounting(
-                    reportCurrent.subgroupTotals[
-                      `${highlightedItem.subsection}__${highlightedItem.group}__${highlightedItem.subgroup}`
-                    ]
-                  )}
-                </div>
-                <div className="text-xs text-th-muted mt-0.5 tabular-nums">
-                  {priorYear}: ₱{' '}
-                  {formatAccounting(
-                    reportPrior.subgroupTotals[
-                      `${highlightedItem.subsection}__${highlightedItem.group}__${highlightedItem.subgroup}`
-                    ]
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="p-4">
-              <div className="text-[11px] text-th-muted font-bold uppercase tracking-wider truncate">
-                Group · {highlightedItem.group}
-              </div>
-              <div className="text-lg font-bold font-mono tabular-nums text-th-text mt-1">
-                ₱{' '}
-                {formatAccounting(
-                  reportCurrent.groupTotals[`${highlightedItem.subsection}__${highlightedItem.group}`]
-                )}
-              </div>
-              <div className="text-xs text-th-muted mt-0.5 tabular-nums">
-                {priorYear}: ₱{' '}
-                {formatAccounting(
-                  reportPrior.groupTotals[`${highlightedItem.subsection}__${highlightedItem.group}`]
-                )}
-              </div>
-            </div>
-
-            <div className="p-4">
-              <div className="text-[11px] text-th-muted font-bold uppercase tracking-wider">
-                YoY Variance
-              </div>
-              {(() => {
-                const curr = reportCurrent.values[highlightedItem.id] || 0;
-                const prev = reportPrior.values[highlightedItem.id] || 0;
-                const diff = curr - prev;
-                return (
-                  <>
-                    <div
-                      className={`text-lg font-bold font-mono tabular-nums mt-1 ${
-                        diff >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
-                      }`}
-                    >
-                      {diff >= 0 ? '+' : ''}₱ {formatAccounting(diff)}
-                    </div>
-                    <div className="text-xs text-th-muted mt-0.5">
-                      {prev !== 0 ? `${((diff / Math.abs(prev)) * 100).toFixed(2)}% change` : 'New entry'}
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-          </div>
-
-          {/* Division Breakdown for Highlighted Item */}
-          <div className="mt-4 pt-4 border-t border-th-border">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-th-muted mb-2.5">
-              Division Breakdown · FY {selectedYear}
-            </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-sm">
-              {divisions.map((div) => {
-                const divAmt =
-                  (dataStore[selectedYear] &&
-                    dataStore[selectedYear][div.id] &&
-                    dataStore[selectedYear][div.id][highlightedItem.id]) ||
-                  0;
-                return (
-                  <div
-                    key={div.id}
-                    className="px-3 py-2 bg-th-subtle/50 border border-th-border rounded-lg flex flex-col justify-between"
-                  >
-                    <span className="text-xs text-th-muted font-medium truncate" title={div.name}>
-                      {div.name}
-                    </span>
-                    <span className="font-mono tabular-nums font-bold text-th-text mt-0.5">
-                      {formatAccounting(divAmt)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Banked Ledger Table */}
       <div className="bg-th-surface border border-th-border rounded-xl shadow-xs overflow-hidden transition-colors">
         <div className="px-6 py-4 border-b border-th-border bg-th-subtle flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-base font-bold text-th-text">
-              Banked Line Items Catalog
+              Saved amounts
             </span>
             <span className="text-sm font-medium text-th-muted">
-              ({filteredBankedItems.length} accounts found)
+              ({filteredBankedItems.length} accounts)
             </span>
             <TipsButton>
-              <p>Click on any account row to inspect subgroup details or edit its balance.</p>
+              <p>Click the pencil on a row to change that amount.</p>
             </TipsButton>
           </div>
+          <button
+            type="button"
+            onClick={onDeleteAll}
+            className="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 text-sm font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800 rounded-lg cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <Trash2 className="w-4 h-4 shrink-0" />
+            Delete all data
+          </button>
         </div>
 
         <div className="overflow-x-auto max-h-[600px]">
@@ -438,18 +285,9 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
                 const curr = reportCurrent.values[item.id] || 0;
                 const prev = reportPrior.values[item.id] || 0;
                 const diff = curr - prev;
-                const isSelected = highlightedItem?.id === item.id;
 
                 return (
-                  <tr
-                    key={item.id}
-                    onClick={() => {
-                      setSearchQuery(item.name);
-                    }}
-                    className={`hover:bg-th-subtle cursor-pointer transition-colors ${
-                      isSelected ? 'bg-th-subtle' : ''
-                    }`}
-                  >
+                  <tr key={item.id} className="hover:bg-th-subtle transition-colors">
                     <td className="py-3 px-4 font-medium text-th-text">
                       <div className="flex items-baseline gap-2 flex-wrap">
                         <span className="text-sm font-semibold">{item.name}</span>
