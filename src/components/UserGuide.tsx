@@ -78,8 +78,9 @@ const STEPS: GuideStep[] = [
     ),
     tip: (
       <>
-        Make sure the office at the top right is the right one. The statement heading is made from the office and
-        year you choose, so a wrong heading inside the Excel file does not matter.
+        A total does not match your Excel file? Click <Strong>Show in Excel</Strong>: your sheet opens beside the
+        window with the row highlighted. Click <Strong>Hide</Strong> to fold it away. Also check that the office at the
+        top right is the right one.
       </>
     ),
   },

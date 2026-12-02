@@ -62,6 +62,8 @@ import {
   Scale,
   Search,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   SlidersHorizontal,
   FileText,
@@ -1082,6 +1084,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     nonce: number;
   } | null>(null);
   const [activeDiscrepancyId, setActiveDiscrepancyId] = useState<string | null>(null);
+  // The Excel sheet panel beside the review window can be folded to a thin tab
+  const [isSheetPanelCollapsed, setIsSheetPanelCollapsed] = useState(false);
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
   const [pendingDupPeersByRowId, setPendingDupPeersByRowId] = useState<Record<string, string[]>>({});
   const [acceptedDuplicateItemIds, setAcceptedDuplicateItemIds] = useState<Record<string, boolean>>({});
@@ -2523,19 +2527,24 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   }, [activeDiscrepancyId, activeDiscrepancy]);
 
   useEffect(() => {
-    if (!activeDiscrepancy?.excelRowNumber || step3ViewMode !== 'draft') return;
+    if (!activeDiscrepancy?.excelRowNumber || isSheetPanelCollapsed) return;
     const rowId = `excel-sheet-row-${activeDiscrepancy.excelRowNumber}`;
     const timer = window.setTimeout(() => {
       const el = document.getElementById(rowId);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const box = document.getElementById('excel-sheet-scroll');
+      if (!el || !box) return;
+      const offset =
+        el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
+      box.scrollBy({ top: offset, behavior: 'smooth' });
     }, 90);
     return () => window.clearTimeout(timer);
-  }, [activeDiscrepancy?.id, activeDiscrepancy?.excelRowNumber, activeAuditScrollTarget?.nonce, step3ViewMode]);
+  }, [activeDiscrepancy?.id, activeDiscrepancy?.excelRowNumber, activeAuditScrollTarget?.nonce, isSheetPanelCollapsed]);
 
   const handleReviewDiscrepancy = useCallback(
     (item: (typeof auditDiscrepancies)[number]) => {
       setStep3ViewMode('draft');
       setActiveDiscrepancyId(item.id);
+      setIsSheetPanelCollapsed(false);
       setActiveAuditScrollTarget({
         anchorId: item.scrollAnchorId,
         nonce: Date.now(),
@@ -4132,9 +4141,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     enabledTargets[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center gap-3 p-2 sm:p-4 bg-black/70 backdrop-blur-xs">
       <div
-        className="w-full max-w-[92rem] max-h-[94vh] bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full min-w-0 max-w-[92rem] max-h-[94vh] bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl flex flex-col overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="excel-import-modal-title"
@@ -5178,7 +5187,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
               {/* Right: Add Line + Correlated Sheet/Column Details + Change Columns */}
               <div className="flex flex-wrap items-center gap-2.5 shrink-0 min-w-0">
-                {enabledTargets.length > 0 && (
+                {enabledTargets.length > 0 && step3ViewMode === 'accounts' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -5664,7 +5673,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       onClick={() => setIsSummaryTotalsOpen(true)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
                     >
-                      <span>Show Totals</span>
+                      <span>See totals</span>
                       <ChevronDown className="w-3.5 h-3.5" />
                     </button>
                   </section>
@@ -5685,14 +5694,14 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                         <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-100">
                           <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
                           <span>Balance Sheet check</span>
-                          <span className="font-medium text-amber-800/80 dark:text-amber-200/70">· updates as you edit</span>
+                          <span className="font-medium text-amber-800/80 dark:text-amber-200/70">· updates as you fix</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setIsSummaryTotalsOpen((prev) => !prev)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-amber-300 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer"
                         >
-                          <span>{isSummaryTotalsOpen ? 'Hide Totals' : 'Show Totals'}</span>
+                          <span>{isSummaryTotalsOpen ? 'Hide totals' : 'See totals'}</span>
                           {isSummaryTotalsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                         </button>
                       </div>
@@ -5728,7 +5737,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                                     : 'bg-th-surface hover:bg-th-subtle-hover text-th-text border-amber-400 dark:border-amber-700'
                                 }`}
                               >
-                                <span>{isActive ? 'Showing in statement' : 'Show where'}</span>
+                                <span>{isActive ? 'Shown in Excel' : 'Show in Excel'}</span>
                                 <ArrowRight className="w-3 h-3" />
                               </button>
                             </div>
@@ -5748,7 +5757,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                               }}
                               className="px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
                             >
-                              Match {totalUnmatchedPos} Row{totalUnmatchedPos === 1 ? '' : 's'}
+                              Match {totalUnmatchedPos === 1 ? 'it' : 'them'}
                             </button>
                           </div>
                         )}
@@ -5911,7 +5920,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       onClick={() => setIsSummaryTotalsOpen(true)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
                     >
-                      <span>Show Totals</span>
+                      <span>See totals</span>
                       <ChevronDown className="w-3.5 h-3.5" />
                     </button>
                   </section>
@@ -5932,7 +5941,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                           onClick={() => setIsSummaryTotalsOpen((prev) => !prev)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle border border-amber-300 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer"
                         >
-                          <span>{isSummaryTotalsOpen ? 'Hide Totals' : 'Show Totals'}</span>
+                          <span>{isSummaryTotalsOpen ? 'Hide totals' : 'See totals'}</span>
                           {isSummaryTotalsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                         </button>
                       </div>
@@ -5968,7 +5977,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                                     : 'bg-th-surface hover:bg-th-subtle-hover text-th-text border-amber-400 dark:border-amber-700'
                                 }`}
                               >
-                                <span>{isActive ? 'Showing in statement' : 'Show where'}</span>
+                                <span>{isActive ? 'Shown in Excel' : 'Show in Excel'}</span>
                                 <ArrowRight className="w-3 h-3" />
                               </button>
                             </div>
@@ -6016,7 +6025,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                               }}
                               className="px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-xs font-bold text-th-text cursor-pointer shrink-0"
                             >
-                              Match {totalUnmatchedOther} Row{totalUnmatchedOther === 1 ? '' : 's'}
+                              Match {totalUnmatchedOther === 1 ? 'it' : 'them'}
                             </button>
                           </div>
                         )}
@@ -6852,13 +6861,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               )}
 
             {step3ViewMode === 'draft' ? (
-              <div
-                className={
-                  activeDiscrepancy
-                    ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_500px] gap-4 items-start'
-                    : ''
-                }
-              >
+              <div>
                 <div className="min-w-0">
                   <DraftStatementPreview
                     statementType={activeSheetStatement}
@@ -6892,177 +6895,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   />
                 </div>
 
-                {activeDiscrepancy && sheetPreviewSnapshot && (() => {
-                  const targetObj = yearTargets.find((t) => t.id === activeDiscrepancy.targetId);
-                  const targetColIndex = targetObj?.colIndex ?? -1;
-                  const excelTotalRowNum = activeDiscrepancy.excelRowNumber;
-                  const cellRef =
-                    excelTotalRowNum !== null
-                      ? `${activeDiscrepancy.colLetter}${excelTotalRowNum}`
-                      : activeDiscrepancy.colLetter;
 
-                  return (
-                    <aside className="xl:sticky xl:top-2 rounded-xl border border-[#b6c2cf] bg-white text-slate-900 shadow-sm overflow-hidden flex flex-col">
-                      {/* Microsoft Excel-style Window Header */}
-                      <div className="px-3 py-2 bg-[#217346] text-white flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                          <span className="text-xs sm:text-sm font-bold truncate">
-                            {selectedSheetName || 'Uploaded Excel'}
-                          </span>
-                          <span className="text-[11px] text-white/85 whitespace-nowrap">
-                            · {activeDiscrepancy.yearLabel} (Col {activeDiscrepancy.colLetter})
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setStep3ViewMode('accounts')}
-                            className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px] font-bold text-white cursor-pointer whitespace-nowrap"
-                          >
-                            Edit Line Items
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setActiveDiscrepancyId(null)}
-                            className="p-1 rounded text-white/90 hover:bg-white/20 cursor-pointer"
-                            title="Close Excel View"
-                            aria-label="Close Excel View"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Optional multi-discrepancy selector strip */}
-                      {auditDiscrepancies.length > 1 && (
-                        <div className="px-2.5 py-1.5 bg-[#f1f5f9] border-b border-[#cbd5e1] flex flex-wrap gap-1.5">
-                          {auditDiscrepancies.map((d) => {
-                            const selected = d.id === activeDiscrepancy.id;
-                            return (
-                              <button
-                                key={`comp-tab-${d.id}`}
-                                type="button"
-                                onClick={() => handleReviewDiscrepancy(d)}
-                                className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-colors cursor-pointer ${
-                                  selected
-                                    ? 'bg-[#217346] text-white border-[#217346]'
-                                    : 'bg-white text-slate-700 border-[#cbd5e1] hover:bg-slate-50'
-                                }`}
-                              >
-                                {d.yearLabel} · {d.sectionLabel}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {/* Excel Name Box + Formula Bar */}
-                      <div className="px-2.5 py-1.5 bg-[#f8fafc] border-b border-[#cbd5e1] flex items-center gap-2 text-xs">
-                        <span className="px-2 py-0.5 rounded-xs bg-white border border-[#cbd5e1] font-mono font-bold text-slate-800 shrink-0">
-                          {cellRef}
-                        </span>
-                        <span className="text-slate-400 font-serif italic shrink-0">fx</span>
-                        <div className="flex-1 min-w-0 px-2 py-0.5 rounded-xs bg-white border border-[#e2e8f0] text-[11px] text-slate-700 truncate">
-                          <span className="font-semibold">{activeDiscrepancy.sectionLabel}:</span>{' '}
-                          <span className="font-mono font-bold text-slate-900">
-                            {activeDiscrepancy.excelAmount !== null
-                              ? formatAccounting(activeDiscrepancy.excelAmount)
-                              : '—'}
-                          </span>
-                          <span className="text-slate-500 ml-2">
-                            (Draft FS: {formatAccounting(activeDiscrepancy.computedAmount)} · Diff:{' '}
-                            {formatAccounting(activeDiscrepancy.diffAmount)})
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Authentic Microsoft Excel Spreadsheet Grid */}
-                      <div className="max-h-[560px] overflow-auto bg-white">
-                        <table className="w-full border-collapse text-[11px] sm:text-xs text-slate-900">
-                          <thead className="sticky top-0 z-10 bg-[#f3f4f6] text-[#374151] border-b border-[#cbd5e1]">
-                            <tr>
-                              <th className="py-1 px-2 text-center font-mono font-semibold w-10 border-r border-[#cbd5e1] bg-[#e5e7eb]/70" />
-                              {sheetPreviewSnapshot.columns.map((col) => {
-                                const isFocusCol = col.colIndex === targetColIndex;
-                                const isLabelCol = col.colIndex === detectedLabelColIndex;
-                                return (
-                                  <th
-                                    key={`cmp-sheet-h-${col.colIndex}`}
-                                    className={`py-1 px-2 text-center font-semibold border-r border-[#cbd5e1] last:border-r-0 whitespace-nowrap ${
-                                      isFocusCol
-                                        ? 'bg-[#dcfce7] text-[#14532d] border-b-2 border-b-[#217346]'
-                                        : isLabelCol
-                                        ? 'bg-[#e0f2fe] text-[#0c4a6e]'
-                                        : ''
-                                    }`}
-                                  >
-                                    {col.colLetter}
-                                    {isFocusCol ? ` · ${activeDiscrepancy.yearLabel}` : ''}
-                                  </th>
-                                );
-                              })}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {sheetPreviewSnapshot.rows.map((pRow) => {
-                              const isFlaggedRow =
-                                excelTotalRowNum !== null && pRow.rowNumber1Based === excelTotalRowNum;
-                              return (
-                                <tr
-                                  key={`cmp-sheet-r-${pRow.rowNumber1Based}`}
-                                  id={`excel-sheet-row-${pRow.rowNumber1Based}`}
-                                  className={isFlaggedRow ? 'bg-[#fef9c3]/75 font-bold' : 'hover:bg-slate-50'}
-                                >
-                                  <td
-                                    className={`py-1 px-1.5 text-center font-mono text-[11px] border-r border-b border-[#cbd5e1] select-none ${
-                                      isFlaggedRow
-                                        ? 'bg-[#217346] text-white font-bold'
-                                        : 'bg-[#f3f4f6] text-[#4b5563]'
-                                    }`}
-                                  >
-                                    {pRow.rowNumber1Based}
-                                  </td>
-                                  {sheetPreviewSnapshot.columns.map((col) => {
-                                    const cellVal = pRow.cells[col.colIndex] || '';
-                                    const isFocusCol = col.colIndex === targetColIndex;
-                                    const isActiveCell = isFlaggedRow && isFocusCol;
-                                    const looksNumeric = /^[-₱(]?\d/.test(cellVal.trim());
-                                    return (
-                                      <td
-                                        key={`cmp-sheet-c-${pRow.rowNumber1Based}-${col.colIndex}`}
-                                        className={`py-1 px-2 border-r border-b border-[#e2e8f0] last:border-r-0 max-w-[240px] truncate ${
-                                          isActiveCell
-                                            ? 'bg-[#fef08a] ring-2 ring-inset ring-[#217346] text-slate-950 font-bold'
-                                            : isFocusCol
-                                            ? 'bg-[#f0fdf4]/70 text-slate-900'
-                                            : 'text-slate-900'
-                                        } ${looksNumeric || isFocusCol ? 'font-mono tabular-nums text-right' : 'text-left'}`}
-                                        title={cellVal || undefined}
-                                      >
-                                        {cellVal}
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {/* Excel Bottom Sheet Tab Strip */}
-                      <div className="px-3 py-1 bg-[#f1f5f9] border-t border-[#cbd5e1] flex items-center justify-between text-[11px] text-slate-600">
-                        <span className="px-2.5 py-0.5 bg-white border border-t-0 border-[#cbd5e1] font-bold text-[#217346] rounded-b">
-                          {selectedSheetName}
-                        </span>
-                        <span className="font-mono">
-                          {excelTotalRowNum ? `Highlighted: ${activeDiscrepancy.colLetter}${excelTotalRowNum}` : `Col ${activeDiscrepancy.colLetter}`}
-                        </span>
-                      </div>
-                    </aside>
-                  );
-                })()}
               </div>
             ) : enabledTargets.length === 0 ? (
               <div className="py-12 px-6 text-center text-base sm:text-lg text-th-muted font-medium border-2 border-dashed border-th-border-strong rounded-2xl">
@@ -7310,7 +7143,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             </>
           ) : (
             <>
-              <div className="text-sm sm:text-base text-th-text font-semibold">
+              <div className="min-w-0 text-sm text-th-text font-semibold">
                 {hasTypoGateBlock ? (
                   <span className="text-amber-800 dark:text-amber-300 font-bold">
                     Confirm or skip {unconfirmedTypoPlans.length} misspelled sheet title
@@ -7341,7 +7174,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
@@ -7431,22 +7264,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   </>
                 ) : (
                   <>
-                    {activeYearTarget && targetsToSave.length > 0 && (
-                      <button
-                        type="button"
-                        disabled={
-                          hasTypoGateBlock ||
-                          includedPlans.length === 0 ||
-                          (stats.includedCount === 0 &&
-                            !(activeSheetStatement === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
-                            !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
-                        }
-                        onClick={() => requestStageTargetWithDivisionCheck(activeYearTarget)}
-                        className="px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border border-th-border-strong rounded-xl cursor-pointer transition-colors"
-                      >
-                        Load FY {activeYearTarget.targetYear} to Form
-                      </button>
-                    )}
                     <button
                       type="button"
                       disabled={
@@ -7461,7 +7278,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       className="px-5 py-2.5 min-h-[42px] text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
                     >
                       {targetsToSave.length > 0
-                        ? `Save Matched (${targetsToSave.map((t) => `FY ${t.targetYear}`).join(' & ')})`
+                        ? `Save ${targetsToSave.map((t) => `FY ${t.targetYear}`).join(' & ')}`
                         : 'Verify Only Mode'}
                     </button>
                   </>
@@ -7471,6 +7288,197 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           )}
         </div>
       </div>
+
+      {/* Your Excel sheet, beside the review window (slides over it on smaller screens) */}
+                {activeDiscrepancy && sheetPreviewSnapshot && !isSheetPanelCollapsed && (() => {
+        const targetObj = yearTargets.find((t) => t.id === activeDiscrepancy.targetId);
+        const targetColIndex = targetObj?.colIndex ?? -1;
+        const excelTotalRowNum = activeDiscrepancy.excelRowNumber;
+        const cellRef =
+          excelTotalRowNum !== null
+            ? `${activeDiscrepancy.colLetter}${excelTotalRowNum}`
+            : activeDiscrepancy.colLetter;
+
+        return (
+          <aside
+            aria-label="Your Excel sheet"
+            className="max-xl:fixed max-xl:top-2 max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] xl:relative xl:w-[min(38vw,640px)] xl:h-[94vh] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
+          >
+            {/* Microsoft Excel-style Window Header */}
+            <div className="px-3 py-2 bg-[#217346] text-white flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span className="text-xs sm:text-sm font-bold truncate">
+                  {selectedSheetName || 'Uploaded Excel'}
+                </span>
+                <span className="text-[11px] text-white/85 whitespace-nowrap">
+                  · {activeDiscrepancy.yearLabel} (Col {activeDiscrepancy.colLetter})
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsSheetPanelCollapsed(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/15 hover:bg-white/25 text-xs font-bold text-white cursor-pointer whitespace-nowrap"
+                  title="Fold the Excel sheet to the side"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                  Hide
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveDiscrepancyId(null)}
+                  className="p-1 rounded text-white/90 hover:bg-white/20 cursor-pointer"
+                  title="Close the Excel sheet"
+                  aria-label="Close the Excel sheet"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Optional multi-discrepancy selector strip */}
+            {auditDiscrepancies.length > 1 && (
+              <div className="px-2.5 py-1.5 bg-[#f1f5f9] border-b border-[#cbd5e1] flex flex-wrap gap-1.5">
+                {auditDiscrepancies.map((d) => {
+                  const selected = d.id === activeDiscrepancy.id;
+                  return (
+                    <button
+                      key={`comp-tab-${d.id}`}
+                      type="button"
+                      onClick={() => handleReviewDiscrepancy(d)}
+                      className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[#217346] text-white border-[#217346]'
+                          : 'bg-white text-slate-700 border-[#cbd5e1] hover:bg-slate-50'
+                      }`}
+                    >
+                      {d.yearLabel} · {d.sectionLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Excel Name Box + Formula Bar */}
+            <div className="px-2.5 py-1.5 bg-[#f8fafc] border-b border-[#cbd5e1] flex items-center gap-2 text-xs">
+              <span className="px-2 py-0.5 rounded-xs bg-white border border-[#cbd5e1] font-mono font-bold text-slate-800 shrink-0">
+                {cellRef}
+              </span>
+              <span className="text-slate-400 font-serif italic shrink-0">fx</span>
+              <div className="flex-1 min-w-0 px-2 py-0.5 rounded-xs bg-white border border-[#e2e8f0] text-[11px] text-slate-700 truncate">
+                <span className="font-semibold">{activeDiscrepancy.sectionLabel}:</span>{' '}
+                <span className="font-mono font-bold text-slate-900">
+                  {activeDiscrepancy.excelAmount !== null
+                    ? formatAccounting(activeDiscrepancy.excelAmount)
+                    : '—'}
+                </span>
+                <span className="text-slate-500 ml-2">
+                  (Draft FS: {formatAccounting(activeDiscrepancy.computedAmount)} · Diff:{' '}
+                  {formatAccounting(activeDiscrepancy.diffAmount)})
+                </span>
+              </div>
+            </div>
+
+            {/* Authentic Microsoft Excel Spreadsheet Grid */}
+            <div id="excel-sheet-scroll" className="flex-1 min-h-0 overflow-auto bg-white">
+              <table className="w-full border-collapse text-[11px] sm:text-xs text-slate-900">
+                <thead className="sticky top-0 z-10 bg-[#f3f4f6] text-[#374151] border-b border-[#cbd5e1]">
+                  <tr>
+                    <th className="py-1 px-2 text-center font-mono font-semibold w-10 border-r border-[#cbd5e1] bg-[#e5e7eb]/70" />
+                    {sheetPreviewSnapshot.columns.map((col) => {
+                      const isFocusCol = col.colIndex === targetColIndex;
+                      const isLabelCol = col.colIndex === detectedLabelColIndex;
+                      return (
+                        <th
+                          key={`cmp-sheet-h-${col.colIndex}`}
+                          className={`py-1 px-2 text-center font-semibold border-r border-[#cbd5e1] last:border-r-0 whitespace-nowrap ${
+                            isFocusCol
+                              ? 'bg-[#dcfce7] text-[#14532d] border-b-2 border-b-[#217346]'
+                              : isLabelCol
+                              ? 'bg-[#e0f2fe] text-[#0c4a6e]'
+                              : ''
+                          }`}
+                        >
+                          {col.colLetter}
+                          {isFocusCol ? ` · ${activeDiscrepancy.yearLabel}` : ''}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sheetPreviewSnapshot.rows.map((pRow) => {
+                    const isFlaggedRow =
+                      excelTotalRowNum !== null && pRow.rowNumber1Based === excelTotalRowNum;
+                    return (
+                      <tr
+                        key={`cmp-sheet-r-${pRow.rowNumber1Based}`}
+                        id={`excel-sheet-row-${pRow.rowNumber1Based}`}
+                        className={isFlaggedRow ? 'bg-[#fef9c3]/75 font-bold' : 'hover:bg-slate-50'}
+                      >
+                        <td
+                          className={`py-1 px-1.5 text-center font-mono text-[11px] border-r border-b border-[#cbd5e1] select-none ${
+                            isFlaggedRow
+                              ? 'bg-[#217346] text-white font-bold'
+                              : 'bg-[#f3f4f6] text-[#4b5563]'
+                          }`}
+                        >
+                          {pRow.rowNumber1Based}
+                        </td>
+                        {sheetPreviewSnapshot.columns.map((col) => {
+                          const cellVal = pRow.cells[col.colIndex] || '';
+                          const isFocusCol = col.colIndex === targetColIndex;
+                          const isActiveCell = isFlaggedRow && isFocusCol;
+                          const looksNumeric = /^[-₱(]?\d/.test(cellVal.trim());
+                          return (
+                            <td
+                              key={`cmp-sheet-c-${pRow.rowNumber1Based}-${col.colIndex}`}
+                              className={`py-1 px-2 border-r border-b border-[#e2e8f0] last:border-r-0 max-w-[240px] truncate ${
+                                isActiveCell
+                                  ? 'bg-[#fef08a] ring-2 ring-inset ring-[#217346] text-slate-950 font-bold'
+                                  : isFocusCol
+                                  ? 'bg-[#f0fdf4]/70 text-slate-900'
+                                  : 'text-slate-900'
+                              } ${looksNumeric || isFocusCol ? 'font-mono tabular-nums text-right' : 'text-left'}`}
+                              title={cellVal || undefined}
+                            >
+                              {cellVal}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Excel Bottom Sheet Tab Strip */}
+            <div className="px-3 py-1 bg-[#f1f5f9] border-t border-[#cbd5e1] flex items-center justify-between text-[11px] text-slate-600">
+              <span className="px-2.5 py-0.5 bg-white border border-t-0 border-[#cbd5e1] font-bold text-[#217346] rounded-b">
+                {selectedSheetName}
+              </span>
+              <span className="font-mono">
+                {excelTotalRowNum ? `Highlighted: ${activeDiscrepancy.colLetter}${excelTotalRowNum}` : `Col ${activeDiscrepancy.colLetter}`}
+              </span>
+            </div>
+          </aside>
+        );
+      })()}
+
+      {activeDiscrepancy && sheetPreviewSnapshot && isSheetPanelCollapsed && (
+        <button
+          type="button"
+          onClick={() => setIsSheetPanelCollapsed(false)}
+          className="max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[94vh] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
+          title="Show the Excel sheet again"
+        >
+          <ChevronLeft className="w-5 h-5" />
+          <FileSpreadsheet className="w-5 h-5" />
+          <span className="text-sm font-bold [writing-mode:vertical-rl] rotate-180">Excel sheet</span>
+        </button>
+      )}
 
       {/* Prompt Dialog for Lumped Accumulated Depreciation */}
       {isLumpedDepPromptOpen && lumpedDepRows.length > 0 && (

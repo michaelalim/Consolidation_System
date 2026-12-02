@@ -69,7 +69,7 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 ## Good to know
 
 - **Your data is saved in this browser or app on this computer only.** It is not uploaded anywhere. Use **Settings → Data Bank → Export Data Bank** regularly to keep a copy in Excel.
-- **Uploaded an Excel file with a mistake?** Before saving, open **Edit accounts & amounts** and click any account or amount to change it. Changed amounts turn yellow, and **Undo** puts back the Excel value. The balance check at the top updates as you type.
+- **Uploaded an Excel file with a mistake?** Before saving, open **Edit accounts & amounts** and click any account or amount to change it. Changed amounts turn yellow, and **Undo** puts back the Excel value. The balance check at the top updates as you type. If a total doesn't match, click **Show in Excel** to open your sheet beside the window (click **Hide** to fold it away).
 - **Statement headings** are always made from the office and fiscal year you choose, so a wrong heading in an uploaded Excel file doesn't matter.
 - **Notes on condensed statements:** click a light-blue box (✎) in the **Note** column of the condensed Balance Sheet or Income & Expenses and type, for example `6a`. The boxes don't show when printed.
 - **Sub-accounts** (for example CNA, PEI and PBB under Other Bonuses and Allowances) are saved separately when your Excel file lists them. On the Detailed Income & Expenses statement, click **▾** next to the parent account to show them as one line, and **▸** to show them again.
