@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Division, LineItemDefinition, FinancialDataStore, HierarchyMetaStore, HierarchyNodeUpdate } from '../types/fs';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { DataBankView } from './DataBankView';
+import { UpdateCheckCard } from './UpdateCheckCard';
 import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
-import { Database, Building2, Sliders, RotateCcw, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type, Download, ClipboardCopy, Terminal, FolderDown } from 'lucide-react';
+import { Database, Building2, Sliders, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type, Download, ClipboardCopy, Terminal, FolderDown } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
 import { TipsButton } from './TipsButton';
 import { WindowsInstallSteps } from './HowToInstallView';
@@ -122,17 +123,10 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               </h2>
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setIsResetBenchmarkModalOpen(true)}
-              className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 text-sm font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-xl transition-colors whitespace-nowrap border border-red-200 dark:border-red-800 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4 shrink-0" />
-              <span>Clear All Saved Data</span>
-            </button>
-          </div>
+        <div className="mt-4">
+          <UpdateCheckCard />
         </div>
 
         {/* Options Sub-Tabs */}
@@ -227,6 +221,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             onSelectYear={onSelectYear}
             dataStore={dataStore}
             onSaveAmount={onSaveAmount}
+            onDeleteAll={() => setIsResetBenchmarkModalOpen(true)}
           />
         )}
 
@@ -826,9 +821,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
       {/* Confirmation Modal for Clearing All Saved Data */}
       <ConfirmModal
         isOpen={isResetBenchmarkModalOpen}
-        title="Clear All Financial Data?"
-        message="Are you sure you want to remove all saved financial balances across all divisions and fiscal years? Every division will be reset to zero."
-        confirmLabel="Yes, Clear All Data"
+        title="Delete all saved data?"
+        message="This deletes every saved amount, for every office and every fiscal year. It cannot be undone. To keep a copy, click Cancel, then Export Data Bank first."
+        confirmLabel="Yes, delete all data"
         cancelLabel="Cancel"
         variant="danger"
         onConfirm={() => {
