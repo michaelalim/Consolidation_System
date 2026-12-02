@@ -114,6 +114,21 @@ Each installer remembers which GitHub build made it, and the download page notes
 
 To give a new installer a new version number, change `"version"` in `desktop/package.json` (for example `1.0.0` to `1.1.0`) before step 1.
 
+### Public download page (one-time setup)
+
+This project is private, so its own Releases page only opens for people with access, and the app's update check can't read it. The installers are therefore published to a separate **public** project, `michaelalim/DepEd-RO6-Downloads`, that holds nothing but the installers. Until the steps below are done, installers keep going to this project's own Releases page.
+
+1. **Create the public project.** Go to [github.com/new](https://github.com/new). Repository name: `DepEd-RO6-Downloads`. Choose **Public**. Tick **Add a README file**. Click **Create repository**.
+2. **Make a key that can publish there.** Click your picture (top right) → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+   - Token name: `DepEd installers`. Expiration: 1 year (note the date; publishing stops when it expires).
+   - Repository access: **Only select repositories** → `DepEd-RO6-Downloads`.
+   - Permissions → Repository permissions → **Contents: Read and write**.
+   - Click **Generate token** and copy it.
+3. **Give the key to this project.** Open this project → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Name: `RELEASES_TOKEN`. Paste the key. Click **Add secret**.
+4. Run a new build (merge to `main`, or **Actions → Build Desktop Installers → Run workflow**). The installers then appear at github.com/michaelalim/DepEd-RO6-Downloads/releases, the app's **How to Install** page and update check point there, and the old private download page is removed.
+
+When the key expires, make a new one (step 2) and replace the secret (step 3).
+
 ### App icon
 
 The app icon is the DepEd logo in `desktop/icons/deped-logo-source.png`. To change it, replace that file (a larger image gives sharper icons) and run:

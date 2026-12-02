@@ -10,6 +10,8 @@ export default defineConfig(() => {
     define: {
       __APP_BUILD_ID__: JSON.stringify(process.env.GITHUB_RUN_ID || ''),
       __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+      // Where the installers are published (the public download project once it is set up)
+      __APP_RELEASES_REPO__: JSON.stringify(process.env.RELEASES_REPO || 'michaelalim/Revamped-version'),
     },
     plugins: [
       react(),

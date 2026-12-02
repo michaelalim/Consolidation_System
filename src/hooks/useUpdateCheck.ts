@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from 'react';
  * with the build that made the installers now on the download page. The download page
  * records its build number in a hidden line of the release notes (see build-desktop.yml).
  */
-const REPO = 'michaelalim/Revamped-version';
+export const RELEASES_REPO =
+  typeof __APP_RELEASES_REPO__ === 'string' && __APP_RELEASES_REPO__ ? __APP_RELEASES_REPO__ : 'michaelalim/Revamped-version';
+const REPO = RELEASES_REPO;
 export const DOWNLOAD_PAGE_URL = `https://github.com/${REPO}/releases/latest`;
 const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
 const STORAGE_KEY = 'deped_ro6_update_check_v1';

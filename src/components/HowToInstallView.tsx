@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Check, Copy, ExternalLink, Info, Lightbulb } from 'lucide-react';
+import { RELEASES_REPO } from '../hooks/useUpdateCheck';
 
-const DOWNLOAD_PAGE_URL = 'https://github.com/michaelalim/Revamped-version/releases/latest';
-const ADDRESS_TO_TYPE = 'github.com/michaelalim/Revamped-version/releases';
+const DOWNLOAD_PAGE_URL = `https://github.com/${RELEASES_REPO}/releases/latest`;
+const ADDRESS_TO_TYPE = `github.com/${RELEASES_REPO}/releases`;
 const WINDOWS_FILE = 'DepEd-RO6-Financial-Statements-Windows-Setup-1.0.0.exe';
 const PORTABLE_FILE = 'DepEd-RO6-Financial-Statements-Windows-Portable-1.0.0.exe';
 const MAC_FILE = 'DepEd-RO6-Financial-Statements-Mac-1.0.0.dmg';

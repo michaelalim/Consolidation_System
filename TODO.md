@@ -10,6 +10,7 @@ Last updated: 2026-11-30.
 
 ## Ready to do
 
+- [ ] **Public download project:** user creates `michaelalim/DepEd-RO6-Downloads` and the `RELEASES_TOKEN` secret (README → Public download page). Then rebuild; afterwards switch README download links and the How-to-Install pictures (`scripts/make-install-guide-pictures.py`) to the new address. The token expires (1 year): renew it.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **GitHub Actions:** checkout, setup-node, upload/download-artifact are on current versions; `softprops/action-gh-release` is still v2 (latest v3). Update it only with a way to test, because the workflow deletes the old download page just before publishing.
