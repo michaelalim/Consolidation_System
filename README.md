@@ -74,6 +74,7 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 - **Notes on condensed statements:** click a light-blue box (✎) in the **Note** column of the condensed Balance Sheet or Income & Expenses and type, for example `6a`. The boxes don't show when printed.
 - **Sub-accounts** (for example CNA, PEI and PBB under Other Bonuses and Allowances) are saved separately when your Excel file lists them. On the Detailed Income & Expenses statement, click **▾** next to the parent account to show them as one line, and **▸** to show them again.
 - **Fiscal years** 2024 to 2026 are listed. To work on a new year, open the **Fiscal year** picker at the top and choose **+ Add FY 2027** (it always offers the next year).
+- **Updates:** the desktop app checks the download page when it opens. If there is a newer version, the **Settings** button shows a dot, and **Settings → Download update** opens the download page. Install the new file over the old one; your saved data stays.
 - **Light or dark:** the app opens in dark mode. Switch with **Light / Dark** at the bottom of the left menu.
 - **Text too small?** Use the **Text Size** buttons (A- to A++) at the bottom of the left menu.
 
@@ -108,6 +109,8 @@ GitHub builds the Windows and Mac installers for you, so you don't need a Window
    The build starts by itself. To start one by hand, open the **Actions** tab, choose **Build Desktop Installers** and click **Run workflow**.
 2. Wait about 5–10 minutes until the run shows a green tick.
 3. The installers appear on the [download page](https://github.com/michaelalim/Revamped-version/releases/latest), replacing the previous ones.
+
+Each installer remembers which GitHub build made it, and the download page notes the newest build number in a hidden line, so the app can tell when an update is available.
 
 To give a new installer a new version number, change `"version"` in `desktop/package.json` (for example `1.0.0` to `1.1.0`) before step 1.
 

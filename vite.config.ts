@@ -6,6 +6,11 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    // Which GitHub build made this copy of the app (used by Settings → Check for updates)
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(process.env.GITHUB_RUN_ID || ''),
+      __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    },
     plugins: [
       react(),
       tailwindcss(),

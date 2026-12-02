@@ -1,4 +1,5 @@
 import React from 'react';
+import { IS_DESKTOP_APP, useUpdateCheck } from '../hooks/useUpdateCheck';
 import {
   Menu,
   ChevronLeft,
@@ -45,6 +46,8 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   totalChecksCount,
   isFullWidth = false,
 }) => {
+  // Checks the download page when the app opens (at most every 6 hours)
+  const updateAvailable = useUpdateCheck(IS_DESKTOP_APP).result?.status === 'available';
   useYearRange(); // re-render when a year is added
   const currentDivisionIndex = divisions.findIndex((d) => d.id === selectedDivisionId);
   const hasPrevDivision = currentDivisionIndex > 0;
@@ -209,8 +212,8 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
             type="button"
             onClick={onOpenOptions}
             aria-label="Data, Offices & Display Settings"
-            title="Data, Offices & Display Settings"
-            className={`min-w-[38px] min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            title={updateAvailable ? 'Settings · a new version is available' : 'Data, Offices & Display Settings'}
+            className={`relative min-w-[38px] min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'options'
                 ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-2xs'
                 : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
@@ -218,6 +221,12 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           >
             <Settings className="w-4 h-4 shrink-0" />
             <span className="hidden md:inline">Settings</span>
+            {updateAvailable && (
+              <span
+                className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-500 ring-2 ring-th-canvas"
+                title="A new version is available. Open Settings to download it."
+              />
+            )}
           </button>
         </div>
       </div>
