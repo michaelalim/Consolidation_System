@@ -18,13 +18,10 @@ import {
   buildCondensedCashFlowsStructure,
 } from '../utils/condensedCashFlows';
 import {
-  Eye,
-  EyeOff,
   FileText,
   Search,
   X,
   AlertTriangle,
-  ArrowLeft,
   ChevronDown,
   ChevronUp,
   Info,
@@ -77,24 +74,24 @@ interface DraftStatementPreviewProps {
 
 const DRAFT_STATEMENT_TITLES: Record<StatementType, { condensed: string; detailed: string }> = {
   position: {
-    condensed: 'Statement of Financial Position (Draft Preview)',
-    detailed: 'Detailed Statement of Financial Position (Draft Preview)',
+    condensed: 'Statement of Financial Position',
+    detailed: 'Detailed Statement of Financial Position',
   },
   performance: {
-    condensed: 'Condensed Statement of Financial Performance (Draft Preview)',
-    detailed: 'Detailed Statement of Financial Performance (Draft Preview)',
+    condensed: 'Condensed Statement of Financial Performance',
+    detailed: 'Detailed Statement of Financial Performance',
   },
   cash_flows: {
-    condensed: 'Condensed Statement of Cash Flows (Draft Preview)',
-    detailed: 'Detailed Statement of Cash Flows (Draft Preview)',
+    condensed: 'Condensed Statement of Cash Flows',
+    detailed: 'Detailed Statement of Cash Flows',
   },
   net_assets: {
-    condensed: 'Statement of Changes in Net Assets/Equity (Draft Preview)',
-    detailed: 'Statement of Changes in Net Assets/Equity (Draft Preview)',
+    condensed: 'Statement of Changes in Net Assets/Equity',
+    detailed: 'Statement of Changes in Net Assets/Equity',
   },
   budget_comparison: {
-    condensed: 'Statement of Comparison of Budget and Actual Amounts (Draft Preview)',
-    detailed: 'Statement of Comparison of Budget and Actual Amounts (Draft Preview)',
+    condensed: 'Statement of Comparison of Budget and Actual Amounts',
+    detailed: 'Statement of Comparison of Budget and Actual Amounts',
   },
 };
 
@@ -769,35 +766,32 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
             </div>
 
             {supportsCondensedToggle && (
-              <button
-                type="button"
-                onClick={() => setIsCondensed((prev) => !prev)}
-                className={`min-h-[36px] px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isCondensed
-                    ? 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong shadow-2xs'
-                    : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
-                }`}
-              >
-                {isCondensed ? 'Condensed' : 'Detailed'}
-              </button>
+              <div className="inline-flex p-0.5 rounded-lg bg-th-surface border border-th-border-strong shrink-0" role="group" aria-label="Detailed or condensed">
+                {[false, true].map((c) => (
+                  <button
+                    key={String(c)}
+                    type="button"
+                    aria-pressed={isCondensed === c}
+                    onClick={() => setIsCondensed(c)}
+                    className={`min-h-[32px] px-3 text-xs sm:text-sm font-bold rounded-md transition-colors cursor-pointer ${
+                      isCondensed === c ? 'bg-th-accent text-th-accent-fg shadow-2xs' : 'text-th-text hover:bg-th-subtle'
+                    }`}
+                  >
+                    {c ? 'Condensed' : 'Detailed'}
+                  </button>
+                ))}
+              </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => setHideZeroRows((prev) => !prev)}
-              className={`min-h-[36px] px-3 py-1.5 text-xs sm:text-sm font-bold rounded-lg border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                hideZeroRows
-                  ? 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
-                  : 'bg-th-primary text-th-primary-fg border-th-primary dark:border-th-border-strong'
-              }`}
-            >
-              {hideZeroRows ? (
-                <EyeOff className="w-3.5 h-3.5 text-th-muted shrink-0" />
-              ) : (
-                <Eye className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span>{hideZeroRows ? 'Hide ₱0' : 'Show All'}</span>
-            </button>
+            <label className="inline-flex items-center gap-2 min-h-[36px] px-2.5 text-xs sm:text-sm font-bold text-th-text cursor-pointer whitespace-nowrap select-none">
+              <input
+                type="checkbox"
+                checked={!hideZeroRows}
+                onChange={(e) => setHideZeroRows(!e.target.checked)}
+                className="w-4 h-4 accent-[var(--t-accent)] cursor-pointer"
+              />
+              Show ₱0 lines
+            </label>
           </div>
         </div>
 
@@ -984,26 +978,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
               })()}
           </div>
 
-          {(hasAnyAuditIssue || unmatchedCount > 0 || duplicateCount > 0) ? (
-            <div className="flex flex-wrap items-center gap-2 text-amber-900 dark:text-amber-200 font-bold">
-              <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
-              <span>
-                {hasAnyAuditIssue && `${auditIssuesList.length} tally check${auditIssuesList.length === 1 ? '' : 's'} to review`}
-                {hasAnyAuditIssue && (unmatchedCount > 0 || duplicateCount > 0) && ' · '}
-                {unmatchedCount > 0 && `${unmatchedCount} unmatched`}
-                {unmatchedCount > 0 && duplicateCount > 0 && ' · '}
-                {duplicateCount > 0 && `${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'}`}
-              </span>
-              <button
-                type="button"
-                onClick={() => onBackToAccounts(unmatchedCount > 0)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-th-surface hover:bg-th-subtle-hover border border-amber-400 dark:border-amber-700 text-th-text text-xs font-bold cursor-pointer whitespace-nowrap"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{unmatchedCount > 0 ? 'Fix accounts' : 'Edit accounts & amounts'}</span>
-              </button>
-            </div>
-          ) : auditMarkerList.length > 0 ? (
+          {hasAnyAuditIssue || unmatchedCount > 0 || duplicateCount > 0 ? null : auditMarkerList.length > 0 ? (
             <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-bold">
               <Check className="w-4 h-4 shrink-0" />
               <span>All statement totals tally</span>

@@ -67,7 +67,8 @@ const STEPS: GuideStep[] = [
     body: (
       <>
         <p>
-          A review window opens. Look at the preview. If an amount or account is wrong, click{' '}
+          A review window opens. The box <Strong>things to check</Strong> lists anything that needs a look, each with
+          one button to fix it. Look at the preview. If an amount or account is wrong, click{' '}
           <Strong>Edit accounts &amp; amounts</Strong> and click the amount to change it. Changed amounts turn
           yellow, and <Strong>Undo</Strong> puts back the Excel value.
         </p>
@@ -78,8 +79,9 @@ const STEPS: GuideStep[] = [
     ),
     tip: (
       <>
-        Make sure the office at the top right is the right one. The statement heading is made from the office and
-        year you choose, so a wrong heading inside the Excel file does not matter.
+        A total does not match your Excel file? Click <Strong>Show in Excel</Strong>: your sheet opens beside the
+        window with the row highlighted. Click <Strong>Hide</Strong> to fold it away. Also check that the office at the
+        top right is the right one.
       </>
     ),
   },
