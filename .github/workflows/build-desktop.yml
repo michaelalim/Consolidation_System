@@ -11,7 +11,6 @@ permissions:
 
 env:
   CSC_IDENTITY_AUTO_DISCOVERY: false
-  GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
   # Installers collect in a hidden draft release, so no Actions artifact storage is used.
   DRAFT_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_id) }}
@@ -25,6 +24,7 @@ jobs:
     steps:
       - name: Create the draft release
         env:
+          GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.run_id }}
         run: |
           cat > notes.md <<NOTES
@@ -83,6 +83,8 @@ jobs:
         run: npm --prefix desktop run build:win
 
       - name: Upload Windows installers to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: gh release upload "$DRAFT_TAG" desktop/release/*.exe --clobber
 
@@ -109,6 +111,8 @@ jobs:
         run: npm --prefix desktop run build:mac
 
       - name: Upload macOS installers to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: gh release upload "$DRAFT_TAG" desktop/release/*.dmg --clobber
 
@@ -119,11 +123,14 @@ jobs:
     steps:
       # Runs only after both builds succeed, so a failed build leaves the old download page alone.
       - name: Remove the previous download page
+        env:
+          GH_TOKEN: ${{ github.token }}
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: gh release delete latest --yes --cleanup-tag || true
 
       - name: Publish the draft
         env:
+          GH_TOKEN: ${{ github.token }}
           FINAL_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
           TITLE: ${{ startsWith(github.ref, 'refs/tags/v') && format('DepEd RO6 Financial Statements {0}', github.ref_name) || 'DepEd RO6 Financial Statements — Latest Desktop Installer' }}
         run: gh release edit "$DRAFT_TAG" --tag "$FINAL_TAG" --title "$TITLE" --draft=false --latest
