@@ -105,14 +105,20 @@ npm run dev          # opens on http://localhost:3000
 
 GitHub builds the Windows and Mac installers for you, so you don't need a Windows PC or a Mac to make them.
 
-1. Get your changes onto the `main` branch (merge the pull request, or push to `main`).
-   The build starts by itself. To start one by hand, open the **Actions** tab, choose **Build Desktop Installers** and click **Run workflow**.
-2. Wait about 5–10 minutes until the run shows a green tick.
-3. The installers appear on the [download page](https://github.com/michaelalim/Revamped-version/releases/latest), replacing the previous ones.
+The build does **not** start by itself when you merge to `main`. Start it in one of two ways:
+
+- **By hand:** open the **Actions** tab, choose **Build Desktop Installers**, pick the `main` branch and click **Run workflow**.
+- **With a version tag:** push a tag such as `v1.1.0` (for example `git tag v1.1.0` then `git push origin v1.1.0`). That version also keeps its own download page.
+
+Then:
+
+1. Wait about 10–15 minutes until the run shows a green tick. While it runs, people still see the previous installers.
+2. Each installer is uploaded straight to a hidden download page. When both the Windows and Mac files are there, the page goes public as the [latest download page](https://github.com/michaelalim/Revamped-version/releases/latest), and older pages from earlier builds are removed (version-tag pages are kept).
+3. If a build fails, its hidden page is deleted and the previous installers stay up.
 
 Each installer remembers which GitHub build made it, and the download page notes the newest build number in a hidden line, so the app can tell when an update is available.
 
-To give a new installer a new version number, change `"version"` in `desktop/package.json` (for example `1.0.0` to `1.1.0`) before step 1.
+To give a new installer a new version number, change `"version"` in `desktop/package.json` (for example `1.0.0` to `1.1.0`) before you start the build.
 
 ### Public download page (one-time setup)
 
@@ -125,7 +131,7 @@ This project is private, so its own Releases page only opens for people with acc
    - Permissions → Repository permissions → **Contents: Read and write**.
    - Click **Generate token** and copy it.
 3. **Give the key to this project.** Open this project → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Name: `RELEASES_TOKEN`. Paste the key. Click **Add secret**.
-4. Run a new build (merge to `main`, or **Actions → Build Desktop Installers → Run workflow**). The installers then appear at github.com/michaelalim/DepEd-RO6-Downloads/releases, the app's **How to Install** page and update check point there, and the old private download page is removed.
+4. Run a new build (**Actions → Build Desktop Installers → Run workflow**, or push a version tag). The installers then appear at github.com/michaelalim/DepEd-RO6-Downloads/releases, the app's **How to Install** page and update check point there, and the old private download page is removed.
 
 When the key expires, make a new one (step 2) and replace the secret (step 3).
 
