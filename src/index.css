@@ -774,3 +774,62 @@ select optgroup {
 select option:disabled {
   color: var(--t-muted);
 }
+
+/*
+ * Gentle motion between screens and on clicks (nothing moves for people who turn on
+ * "reduce motion" in their computer settings). Animations only run on the way in, so
+ * nothing stays transformed afterwards.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .anim-page {
+    animation: anim-page-in 280ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .anim-fade {
+    animation: anim-fade-in 220ms ease-out backwards;
+  }
+  .anim-overlay {
+    animation: anim-fade-in 180ms ease-out backwards;
+  }
+  .anim-pop {
+    animation: anim-pop-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .anim-drawer {
+    animation: anim-drawer-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .anim-panel-right {
+    animation: anim-panel-right-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .anim-drop {
+    animation: anim-drop-in 160ms ease-out backwards;
+    transform-origin: top;
+  }
+  /* A small "press" on every button */
+  button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes anim-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes anim-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes anim-pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes anim-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes anim-panel-right-in {
+  from { opacity: 0; transform: translateX(32px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes anim-drop-in {
+  from { opacity: 0; transform: translateY(-4px) scaleY(0.98); }
+  to { opacity: 1; transform: none; }
+}

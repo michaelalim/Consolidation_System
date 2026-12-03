@@ -2540,7 +2540,7 @@ export default function App() {
             <main className="flex-1 min-w-0 w-full space-y-5 print:space-y-0">
               {/* Page title: tells the user where they are and what this page is for */}
               {activeTab !== 'options' && activeTab !== 'about' && (
-              <div className="no-print">
+              <div key={activeTab} className="no-print anim-page">
                 <h1 className="font-display text-2xl font-bold text-th-text leading-tight">
                   {PAGE_INFO[activeTab].label}
                 </h1>
@@ -2561,6 +2561,7 @@ export default function App() {
                   onSelectStatement={setSelectedStatement}
                 />
               )}
+            <div key={activeTab} className="anim-page">
             <Suspense fallback={<ViewLoadingFallback />}>
             {activeTab === 'entry' && (
               <DataEntryForm
@@ -2663,6 +2664,7 @@ export default function App() {
               />
             )}
             </Suspense>
+            </div>
           </main>
 
           {/* Dedicated Accounting Checks & Audit Console */}

@@ -1897,8 +1897,8 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
 
       {/* Modify Line Item Modal */}
       {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div className="w-full max-w-xl bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs anim-overlay">
+          <div className="anim-pop w-full max-w-xl bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl overflow-hidden">
             <div className="px-6 py-4 bg-th-subtle border-b border-th-border flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-th-primary text-th-primary-fg border border-th-border-strong">
@@ -2153,8 +2153,8 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
       )}
       {/* Modify Grandfather / Father / Sub-Group Modal */}
       {editingHierarchyNode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs anim-overlay">
+          <div className="anim-pop w-full max-w-lg bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl overflow-hidden">
             <div className="px-6 py-4 bg-th-subtle border-b border-th-border flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl bg-th-primary text-th-primary-fg border border-th-border-strong">

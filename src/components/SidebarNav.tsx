@@ -320,11 +320,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       {isMobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex no-print">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-2xs"
+            className="fixed inset-0 bg-black/60 backdrop-blur-2xs anim-overlay"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">
+          <div className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl anim-drawer">
             {sidebarBody}
           </div>
         </div>

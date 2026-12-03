@@ -4143,9 +4143,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     enabledTargets[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center gap-3 p-2 sm:p-4 bg-black/70 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center gap-3 p-2 sm:p-4 bg-black/70 backdrop-blur-xs anim-overlay">
       <div
-        className="w-full min-w-0 max-w-[92rem] max-h-[94vh] bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="anim-pop w-full min-w-0 max-w-[92rem] max-h-[94vh] bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl flex flex-col overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="excel-import-modal-title"
@@ -5775,7 +5775,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 </button>
                 {!isChecksCollapsed && (
                   <>
-                    <ol className="px-3 pb-2 space-y-1.5">
+                    <ol className="px-3 pb-2 space-y-1.5 anim-fade">
                       {checks.map((c, i) => (
                         <li
                           key={c.key}
@@ -6571,7 +6571,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           })()}
 
           {/* Main Workspace: Draft Financial Statement (Default) OR Add / Edit Line Items */}
-          <section className="space-y-3.5">
+          <section key={`${step3ViewMode}-${filterMode}`} className="space-y-3.5 anim-fade">
 
             {step3ViewMode === 'accounts' && (filterMode === 'duplicates' || filterMode === 'attention') && (
               <div
@@ -7274,7 +7274,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         return (
           <aside
             aria-label="Your Excel sheet"
-            className="max-xl:fixed max-xl:top-2 max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] xl:relative xl:w-[min(38vw,640px)] xl:h-[94vh] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
+            className="anim-panel-right max-xl:fixed max-xl:top-2 max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] xl:relative xl:w-[min(38vw,640px)] xl:h-[94vh] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
           >
             {/* Microsoft Excel-style Window Header */}
             <div className="px-3 py-2 bg-[#217346] text-white flex items-center justify-between gap-2">
@@ -7443,7 +7443,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         <button
           type="button"
           onClick={() => setIsSheetPanelCollapsed(false)}
-          className="max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[94vh] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
+          className="anim-fade max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[94vh] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
           title="Show the Excel sheet again"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -7454,8 +7454,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
       {/* Prompt Dialog for Lumped Accumulated Depreciation */}
       {isLumpedDepPromptOpen && lumpedDepRows.length > 0 && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-th-surface border-2 border-amber-400 dark:border-amber-600 rounded-2xl shadow-2xl p-6 space-y-4">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs anim-overlay">
+          <div className="anim-pop w-full max-w-lg bg-th-surface border-2 border-amber-400 dark:border-amber-600 rounded-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 shrink-0">
                 <AlertTriangle className="w-6 h-6" />
