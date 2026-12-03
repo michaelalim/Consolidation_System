@@ -3,8 +3,6 @@ name: Build Desktop Installers
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
 
@@ -13,10 +11,58 @@ permissions:
 
 env:
   CSC_IDENTITY_AUTO_DISCOVERY: false
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  # Installers collect in a hidden draft release, so no Actions artifact storage is used.
+  DRAFT_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_id) }}
 
 jobs:
+  prepare-release:
+    name: Prepare draft release
+    runs-on: ubuntu-latest
+    # Only main and version tags build and publish.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Create the draft release
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          cat > notes.md <<NOTES
+          <!-- build-id: $RUN_ID (the app reads this to tell whether an update is available) -->
+          ## Download the app
+
+          **Which file should I download?**
+
+          | Your computer | Download this file |
+          | --- | --- |
+          | **Windows PC** (most users) | \`DepEd-RO6-Financial-Statements-Windows-Setup-….exe\` |
+          | Windows PC where you can't install programs | \`DepEd-RO6-Financial-Statements-Windows-Portable-….exe\` |
+          | **Mac** (any Mac) | \`DepEd-RO6-Financial-Statements-Mac-….dmg\` |
+
+          You can ignore the **Source code** files at the bottom. They are for developers.
+
+          ### Windows
+          1. Download the **Windows-Setup** file and double-click it.
+          2. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**. This appears because the installer is not commercially signed.
+          3. Click **Next**, then **Install**, then **Finish**.
+          4. Open the app from the **DepEd icon** on your desktop or in the Start menu.
+
+          The **Windows-Portable** file needs no installation: save it anywhere (even a USB drive) and double-click it to open the app.
+
+          ### Mac
+          1. Download the **Mac** file and double-click it.
+          2. Drag the **DepEd** icon into the **Applications** folder.
+          3. The first time only: open **Applications**, right-click the app and choose **Open**. If your Mac still refuses, go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+          ### Good to know
+          - Your data is saved on your own computer only. It is never uploaded.
+          - To update, download and install the newest file from this page. Your saved data stays.
+          NOTES
+          gh release create "$DRAFT_TAG" --draft --target "$GITHUB_SHA" --title "DepEd RO6 Financial Statements (building)" --notes-file notes.md
+
   build-windows:
     name: Build Windows Installer (.exe)
+    needs: prepare-release
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -36,14 +82,13 @@ jobs:
       - name: Build Windows Setup & Portable .exe
         run: npm --prefix desktop run build:win
 
-      - name: Upload Windows installers
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-installers
-          path: desktop/release/*.exe
+      - name: Upload Windows installers to the draft release
+        shell: bash
+        run: gh release upload "$DRAFT_TAG" desktop/release/*.exe --clobber
 
   build-macos:
     name: Build macOS Installer (.dmg)
+    needs: prepare-release
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -63,65 +108,22 @@ jobs:
       - name: Build macOS .dmg (Apple chip and Intel)
         run: npm --prefix desktop run build:mac
 
-      - name: Upload macOS installers
-        uses: actions/upload-artifact@v7
-        with:
-          name: macos-installers
-          path: desktop/release/*.dmg
+      - name: Upload macOS installers to the draft release
+        shell: bash
+        run: gh release upload "$DRAFT_TAG" desktop/release/*.dmg --clobber
 
   publish-release:
     name: Publish Installers to GitHub Releases
     needs: [build-windows, build-macos]
     runs-on: ubuntu-latest
-    # Only main and version tags publish; manual runs on other branches just leave test files on the run page.
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     steps:
-      - name: Download built installers
-        uses: actions/download-artifact@v8
-        with:
-          path: release-assets
-
-      - name: Remove the previous download page (so only the newest files are listed)
+      # Runs only after both builds succeed, so a failed build leaves the old download page alone.
+      - name: Remove the previous download page
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: gh release delete latest --yes --cleanup-tag || true
+
+      - name: Publish the draft
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release delete latest --repo "${{ github.repository }}" --yes --cleanup-tag || true
-
-      - name: Publish to GitHub Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
-          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('DepEd RO6 Financial Statements {0}', github.ref_name) || 'DepEd RO6 Financial Statements — Latest Desktop Installer' }}
-          make_latest: true
-          body: |
-            <!-- build-id: ${{ github.run_id }} (the app reads this to tell whether an update is available) -->
-            ## Download the app
-
-            **Which file should I download?**
-
-            | Your computer | Download this file |
-            | --- | --- |
-            | **Windows PC** (most users) | `DepEd-RO6-Financial-Statements-Windows-Setup-….exe` |
-            | Windows PC where you can't install programs | `DepEd-RO6-Financial-Statements-Windows-Portable-….exe` |
-            | **Mac** (any Mac) | `DepEd-RO6-Financial-Statements-Mac-….dmg` |
-
-            You can ignore the **Source code** files at the bottom. They are for developers.
-
-            ### Windows
-            1. Download the **Windows-Setup** file and double-click it.
-            2. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**. This appears because the installer is not commercially signed.
-            3. Click **Next**, then **Install**, then **Finish**.
-            4. Open the app from the **DepEd icon** on your desktop or in the Start menu.
-
-            The **Windows-Portable** file needs no installation: save it anywhere (even a USB drive) and double-click it to open the app.
-
-            ### Mac
-            1. Download the **Mac** file and double-click it.
-            2. Drag the **DepEd** icon into the **Applications** folder.
-            3. The first time only: open **Applications**, right-click the app and choose **Open**. If your Mac still refuses, go to **System Settings → Privacy & Security** and click **Open Anyway**.
-
-            ### Good to know
-            - Your data is saved on your own computer only. It is never uploaded.
-            - To update, download and install the newest file from this page. Your saved data stays.
-          files: |
-            release-assets/**/*
+          FINAL_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
+          TITLE: ${{ startsWith(github.ref, 'refs/tags/v') && format('DepEd RO6 Financial Statements {0}', github.ref_name) || 'DepEd RO6 Financial Statements — Latest Desktop Installer' }}
+        run: gh release edit "$DRAFT_TAG" --tag "$FINAL_TAG" --title "$TITLE" --draft=false --latest
