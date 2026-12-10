@@ -105,14 +105,24 @@ npm run dev          # opens on http://localhost:3000
 
 GitHub builds the Windows and Mac installers for you, so you don't need a Windows PC or a Mac to make them.
 
-1. Get your changes onto the `main` branch (merge the pull request, or push to `main`).
-   The build starts by itself. To start one by hand, open the **Actions** tab, choose **Build Desktop Installers** and click **Run workflow**.
-2. Wait about 5–10 minutes until the run shows a green tick.
-3. The installers appear on the [download page](https://github.com/michaelalim/Revamped-version/releases/latest), replacing the previous ones.
+The build does **not** start by itself when you merge to `main`. Start it in one of two ways:
+
+- **By hand:** open the **Actions** tab, choose **Build Desktop Installers**, pick the `main` branch and click **Run workflow**.
+- **With a version tag:** push a tag such as `v1.1.0` (for example `git tag v1.1.0` then `git push origin v1.1.0`). That version also keeps its own download page.
+
+Then:
+
+1. Wait about 10–15 minutes until the run shows a green tick. While it runs, people still see the previous installers.
+2. Each installer is uploaded straight to a hidden (draft) download page. When both the Windows and Mac files are there, the previous page is removed and the new one goes public as the [latest download page](https://github.com/michaelalim/Revamped-version/releases/latest). Version-tag pages are kept.
+3. If a build fails, the previous installers stay up and the unfinished page stays hidden (you can delete it on the Releases page).
 
 Each installer remembers which GitHub build made it, and the download page notes the newest build number in a hidden line, so the app can tell when an update is available.
 
-To give a new installer a new version number, change `"version"` in `desktop/package.json` (for example `1.0.0` to `1.1.0`) before step 1.
+To give a new installer a new version number, change `"version"` in `desktop/package.json` (for example `1.0.0` to `1.1.0`) before you start the build.
+
+### Who can download
+
+This project is private, so the download page, and the app's **Check for updates**, only work for people signed in to GitHub with access to it. To let anyone download the installers, make the project public (**Settings → General → Danger Zone → Change visibility**), or publish the installers to a separate public project (this needs a change to the build workflow).
 
 ### App icon
 

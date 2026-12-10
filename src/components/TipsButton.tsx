@@ -123,7 +123,7 @@ export const TipsButton: React.FC<TipsButtonProps> = ({
               width: `${coords.width}px`,
             }}
             onClick={() => setIsOpen(false)}
-            className="fixed z-[120] p-4 bg-th-surface border border-th-border-strong rounded-2xl shadow-2xl text-left space-y-2.5 cursor-pointer"
+            className="anim-drop fixed z-[120] p-4 bg-th-surface border border-th-border-strong rounded-2xl shadow-2xl text-left space-y-2.5 cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-th-border">
               <span className="text-xs font-extrabold uppercase tracking-wider text-th-accent-text">

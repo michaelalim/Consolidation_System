@@ -1,7 +1,7 @@
 # To-do and open decisions
 
 Notes for picking up work in a later session. Newest first within each section.
-Last updated: 2026-11-30.
+Last updated: 2026-12-05.
 
 ## Waiting on you (decisions)
 
@@ -12,7 +12,6 @@ Last updated: 2026-11-30.
 
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
-- [ ] **GitHub Actions:** checkout, setup-node, upload/download-artifact are on current versions; `softprops/action-gh-release` is still v2 (latest v3). Update it only with a way to test, because the workflow deletes the old download page just before publishing.
 - [ ] **Windows build is slow (~11 min)**, mostly the Portable .exe. Drop it if nobody needs it.
 - [ ] **Readability pass on the data entry tables** (Settings tabs and the "?" help buttons are done).
 
@@ -27,6 +26,7 @@ Last updated: 2026-11-30.
 
 ## Done recently (for context)
 
+- 2026-12-10: blue formal design with layered depth (formal page heading, letter-spaced labels, raised buttons) went to production with on-demand installer builds; the colour palette now applies to every theme choice in Settings.
 - About & User Guide moved to the bottom of the left menu (Install Desktop App button removed) and rebuilt as picture steps with real screenshots in `public/user-guide/`. Retake them if those screens change a lot.
 - Statement headings follow the DepEd pattern everywhere (Single Office Report, Consolidated, Excel export, upload preview, Live Preview); the upload preview ignores the file's own heading.
 - Fiscal years now 2024–2026 by default; "+ Add FY …" in the Fiscal year picker adds the next year (remembered; years with saved amounts always stay listed).

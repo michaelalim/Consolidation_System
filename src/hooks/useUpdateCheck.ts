@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from 'react';
  * with the build that made the installers now on the download page. The download page
  * records its build number in a hidden line of the release notes (see build-desktop.yml).
  */
-const REPO = 'michaelalim/Revamped-version';
+export const RELEASES_REPO =
+  typeof __APP_RELEASES_REPO__ === 'string' && __APP_RELEASES_REPO__ ? __APP_RELEASES_REPO__ : 'michaelalim/Revamped-version';
+const REPO = RELEASES_REPO;
 export const DOWNLOAD_PAGE_URL = `https://github.com/${REPO}/releases/latest`;
 const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
 const STORAGE_KEY = 'deped_ro6_update_check_v1';
@@ -37,7 +39,11 @@ function readSaved(): UpdateCheckResult | null {
 
 async function fetchLatest(): Promise<UpdateCheckResult> {
   const res = await fetch(API_URL, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+  if (res.status === 404 || res.status === 401 || res.status === 403) {
+    // GitHub hides a private project's download page from anyone not logged in
+    throw new UpdateCheckError('private');
+  }
+  if (!res.ok) throw new UpdateCheckError('offline');
   const release = await res.json();
   const latestId = /build-id:\s*(\d+)/.exec(String(release.body || ''))?.[1] || '';
   const publishedAt: string | null = release.published_at || null;
@@ -51,6 +57,12 @@ async function fetchLatest(): Promise<UpdateCheckResult> {
       new Date(publishedAt).getTime() - new Date(APP_BUILD_TIME).getTime() > 60 * 60 * 1000 ? 'available' : 'current';
   }
   return { status, latestPublishedAt: publishedAt, checkedAt: new Date().toISOString(), forBuild: APP_BUILD_ID };
+}
+
+class UpdateCheckError extends Error {
+  constructor(public reason: 'private' | 'offline') {
+    super(reason);
+  }
 }
 
 let inFlight: Promise<UpdateCheckResult> | null = null;
@@ -80,8 +92,12 @@ export function useUpdateCheck(autoCheck = true) {
       }
       setResult(r);
       window.dispatchEvent(new Event(CHANGE_EVENT));
-    } catch {
-      setError('Could not check. Is the internet on?');
+    } catch (e) {
+      setError(
+        e instanceof UpdateCheckError && e.reason === 'private'
+          ? 'The app cannot read the download page, because the GitHub project is private. Open it in your browser instead.'
+          : 'Could not reach GitHub. Check the internet connection and try again.'
+      );
     } finally {
       inFlight = null;
       setChecking(false);

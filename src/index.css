@@ -774,3 +774,330 @@ select optgroup {
 select option:disabled {
   color: var(--t-muted);
 }
+
+/*
+ * Gentle motion between screens and on clicks (nothing moves for people who turn on
+ * "reduce motion" in their computer settings). Animations only run on the way in, so
+ * nothing stays transformed afterwards.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .anim-page {
+    animation: anim-page-in 280ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .anim-fade {
+    animation: anim-fade-in 220ms ease-out backwards;
+  }
+  .anim-overlay {
+    animation: anim-fade-in 180ms ease-out backwards;
+  }
+  .anim-pop {
+    animation: anim-pop-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .anim-drawer {
+    animation: anim-drawer-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .anim-panel-right {
+    animation: anim-panel-right-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .anim-drop {
+    animation: anim-drop-in 160ms ease-out backwards;
+    transform-origin: top;
+  }
+  /* A small "press" on every button */
+  button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+}
+
+@keyframes anim-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes anim-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes anim-pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes anim-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes anim-panel-right-in {
+  from { opacity: 0; transform: translateX(32px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes anim-drop-in {
+  from { opacity: 0; transform: translateY(-4px) scaleY(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ======================================================================
+ * "Ridge" design preview — inspired by an outdoor-adventure site:
+ * sunset gold accents, forest-night surfaces, letter-spaced capital labels,
+ * a serif + bold-caps page banner over a mountain landscape, pill buttons.
+ * Colours only; nothing about how the app works changes.
+ * ==================================================================== */
+html,
+html[data-theme],
+html[data-theme][data-contrast-accent] {
+  --font-display: 'Montserrat', 'Outfit', 'Public Sans', sans-serif;
+  --font-serif: 'DM Serif Display', Georgia, 'Times New Roman', serif;
+  /* Light: cool paper-white cards on a soft blue-grey desk, deep navy menu, royal blue accent */
+  --t-canvas: #e7edf6;
+  --t-surface: #ffffff;
+  --t-subtle: #f1f5fb;
+  --t-subtle-hover: #e2e9f4;
+  --t-input: #ffffff;
+  --t-border: #d4deec;
+  --t-border-strong: #9aaecb;
+  --t-text: #0e1a2e;
+  --t-muted: #465673;
+  --t-primary: #0d1f3c;
+  --t-primary-fg: #f3f7fd;
+  --t-table-head: #12284b;
+  --t-table-head-fg: #f3f7fd;
+  --t-accent: #1f5fd6;
+  --t-accent-hover: #184fb6;
+  --t-accent-fg: #ffffff;
+  --t-accent-text: #1a52b9;
+  --t-accent-soft: #e9f0fd;
+  --t-accent-soft-hover: #d7e4fb;
+  --t-excel: #146346;
+  --t-excel-hover: #0f4f37;
+  --t-excel-fg: #ffffff;
+  --t-excel-border: #0f4f37;
+}
+html.dark,
+html.dark[data-theme],
+html.dark[data-theme][data-contrast-accent] {
+  /* Dark: midnight desk, slate-blue cards that step up in brightness with each level */
+  --t-canvas: #060c18;
+  --t-surface: #0f1a2e;
+  --t-subtle: #15233c;
+  --t-subtle-hover: #1d2e4e;
+  --t-input: #091222;
+  --t-border: #213350;
+  --t-border-strong: #3a5278;
+  --t-text: #f1f5fb;
+  --t-muted: #c2cde0;
+  --t-primary: #0a1528;
+  --t-primary-fg: #f1f5fb;
+  --t-table-head: #13254a;
+  --t-table-head-fg: #f1f5fb;
+  --t-accent: #4d8df6;
+  --t-accent-hover: #6ea3ff;
+  --t-accent-fg: #ffffff;
+  --t-accent-text: #9cc2ff;
+  --t-accent-soft: #10223f;
+  --t-accent-soft-hover: #183059;
+  --t-excel: #1a7a56;
+  --t-excel-hover: #229268;
+  --t-excel-fg: #ffffff;
+  --t-excel-border: #34a87c;
+}
+
+/* Small capital labels with wide spacing (like an adventure site's menu) */
+.ridge-label {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Pill-shaped main buttons */
+.bg-th-accent,
+.bg-th-excel {
+  border-radius: 9999px;
+}
+
+/* Top bar: a deep, slightly see-through band */
+@media screen {
+  .app-topbar {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--t-primary) 94%, transparent),
+      color-mix(in oklab, var(--t-primary) 84%, transparent)
+    );
+    border-bottom-color: color-mix(in oklab, var(--t-accent) 28%, transparent);
+    --t-text: #f1f5fb;
+    --t-muted: #c2cde0;
+    --t-input: rgb(255 255 255 / 0.06);
+    --t-subtle: rgb(255 255 255 / 0.08);
+    --t-surface: rgb(255 255 255 / 0.06);
+    --t-subtle-hover: rgb(255 255 255 / 0.14);
+    --t-border: rgb(255 255 255 / 0.14);
+    --t-border-strong: rgb(255 255 255 / 0.28);
+    color: var(--t-text);
+  }
+  /* Settings as a round light button, like the search circle on the inspiration site */
+  .ridge-round {
+    border-radius: 9999px !important;
+    background: #f6f9ff !important;
+    color: #0d1f3c !important;
+    border-color: transparent !important;
+  }
+}
+
+/* Formal page heading: serif line, bold capital title, thin gold rule */
+.ridge-heading {
+  padding: 0.25rem 0.25rem 0;
+}
+.ridge-hero__serif {
+  font-family: var(--font-serif);
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+  line-height: 1.2;
+}
+.ridge-hero__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+}
+.ridge-rule {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--t-accent) 0,
+    var(--t-accent) 72px,
+    var(--t-border) 72px,
+    var(--t-border) 100%
+  );
+}
+
+.app-topbar select option {
+  background-color: #12284b;
+  color: #f1f5fb;
+}
+
+/* ======================================================================
+ * Depth: every level sits visibly above the one below it.
+ *   desk (page)  <  cards  <  raised buttons / selected items  <  menus & windows
+ * Panels inside a card are set slightly INTO it, so the layers read clearly.
+ * ==================================================================== */
+@media screen {
+  :root {
+    --lvl-1: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 1px rgb(13 31 60 / 0.06),
+      0 4px 10px -2px rgb(13 31 60 / 0.10), 0 18px 36px -16px rgb(13 31 60 / 0.32);
+    --lvl-well: inset 0 2px 4px rgb(13 31 60 / 0.07), inset 0 0 0 1px rgb(13 31 60 / 0.03);
+    --lvl-key-edge: rgb(13 31 60 / 0.35);
+    --lvl-key: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 2px 0 var(--lvl-key-edge),
+      0 6px 14px -6px rgb(13 31 60 / 0.55);
+    --lvl-pop: 0 2px 4px rgb(13 31 60 / 0.10), 0 24px 48px -12px rgb(13 31 60 / 0.45),
+      0 60px 90px -40px rgb(13 31 60 / 0.45);
+  }
+  .dark {
+    --lvl-1: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 1px rgb(0 0 0 / 0.5),
+      0 6px 14px -4px rgb(0 0 0 / 0.55), 0 24px 44px -18px rgb(0 0 0 / 0.85);
+    --lvl-well: inset 0 2px 6px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(0 0 0 / 0.2);
+    --lvl-key-edge: rgb(0 0 0 / 0.55);
+    --lvl-pop: 0 2px 6px rgb(0 0 0 / 0.5), 0 28px 56px -14px rgb(0 0 0 / 0.8),
+      0 70px 110px -40px rgb(0 0 0 / 0.9);
+  }
+
+  /* The desk: a soft blue light falling from the top */
+  body {
+    background-image:
+      radial-gradient(1200px 600px at 15% -10%, color-mix(in oklab, var(--t-accent) 12%, transparent), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, color-mix(in oklab, var(--t-accent) 7%, transparent), transparent 55%),
+      linear-gradient(180deg, color-mix(in oklab, var(--t-canvas), white 3%), var(--t-canvas) 40%);
+    background-attachment: fixed;
+  }
+
+  /* Level 1 — cards: lit from above, with a long soft shadow */
+  .civic-card,
+  .dark .civic-card,
+  .bg-th-surface.rounded-xl.border,
+  .bg-th-surface.rounded-2xl {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--t-surface), white 4%) 0%,
+      var(--t-surface) 30%,
+      color-mix(in oklab, var(--t-surface), var(--t-subtle) 60%) 100%
+    );
+    box-shadow: var(--lvl-1);
+  }
+
+  /* Panels inside a card sit slightly into it */
+  .civic-card .bg-th-subtle.border,
+  .civic-card .bg-th-subtle.rounded-xl,
+  .bg-th-subtle.border.rounded-xl {
+    box-shadow: var(--lvl-well);
+  }
+
+  /* Level 2 — coloured buttons and selected items: raised like keys, press down when clicked */
+  button.bg-th-accent,
+  button.bg-th-excel,
+  button.bg-th-primary,
+  button.bg-emerald-600,
+  a.bg-th-accent,
+  a.bg-th-excel {
+    box-shadow: var(--lvl-key);
+  }
+  button.bg-th-accent:active:not(:disabled),
+  button.bg-th-excel:active:not(:disabled),
+  button.bg-th-primary:active:not(:disabled),
+  button.bg-emerald-600:active:not(:disabled),
+  a.bg-th-accent:active,
+  a.bg-th-excel:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.25);
+  }
+  /* Plain bordered buttons: a lighter raised edge */
+  button.bg-th-surface.border,
+  button.bg-th-subtle.border {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 1px 0 var(--lvl-key-edge),
+      0 3px 8px -4px rgb(0 0 0 / 0.35);
+  }
+
+  /* Text boxes are set into the surface */
+  .bg-th-input {
+    box-shadow: inset 0 2px 4px rgb(13 31 60 / 0.10), inset 0 0 0 1px rgb(13 31 60 / 0.02);
+  }
+  .dark .bg-th-input {
+    box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.45);
+  }
+
+  /* Menu column: stands in front of the desk */
+  .app-rail {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--t-primary), white 9%) 0%,
+      var(--t-primary) 35%,
+      color-mix(in oklab, var(--t-primary), black 18%) 100%
+    );
+    box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.06), 14px 0 34px -14px rgb(0 0 0 / 0.55);
+  }
+  .app-rail .bg-th-accent {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 3px 0 var(--lvl-key-edge),
+      0 12px 24px -10px color-mix(in oklab, var(--t-accent) 80%, transparent);
+  }
+
+  /* Top bar: floats above the page */
+  .app-topbar {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 30px -16px rgb(0 0 0 / 0.6);
+  }
+
+  /* The statement sheet: a real sheet of paper lifted off the desk */
+  .fs-paper {
+    box-shadow: 0 1px 1px rgb(13 31 60 / 0.08), 0 4px 8px rgb(13 31 60 / 0.08),
+      0 26px 50px -18px rgb(13 31 60 / 0.5), 0 60px 90px -50px rgb(13 31 60 / 0.5);
+  }
+  .dark .fs-paper {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 12px rgb(0 0 0 / 0.35),
+      0 30px 60px -18px rgb(0 0 0 / 0.85);
+  }
+
+  /* Level 3 — menus, tips and windows float highest */
+  [role='dialog'],
+  [role='menu'],
+  .anim-pop {
+    box-shadow: var(--lvl-pop) !important;
+  }
+}

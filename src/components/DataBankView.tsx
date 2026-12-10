@@ -351,8 +351,8 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
 
       {/* Edit Amount Modal for Data Bank */}
       {editingItemId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-th-surface rounded-xl shadow-2xl border border-th-border-strong p-6 animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs anim-overlay">
+          <div className="anim-pop w-full max-w-md bg-th-surface rounded-xl shadow-2xl border border-th-border-strong p-6 animate-in fade-in zoom-in-95">
             <h3 className="text-lg font-bold text-th-text mb-1">
               Update Banked Balance
             </h3>

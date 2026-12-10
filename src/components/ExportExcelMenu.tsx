@@ -98,7 +98,7 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
         <div
           role="menu"
           aria-label="Excel export options"
-          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-th-surface border border-th-border-strong shadow-xl z-50 overflow-hidden"
+          className="anim-drop absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-th-surface border border-th-border-strong shadow-xl z-50 overflow-hidden"
         >
           <div className="px-3.5 py-2 bg-th-subtle/70 border-b border-th-border text-[11px] font-semibold uppercase tracking-wider text-th-muted flex items-center justify-between gap-2">
             <span>A4 Excel Workbook (.xlsx)</span>

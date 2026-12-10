@@ -740,15 +740,6 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
                 </React.Fragment>
               ))}
             </span>
-            <button
-              type="button"
-              onClick={() => onAcceptDuplicateGroup(row.selectedLineItemId)}
-              className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer transition-colors"
-              title="Add these rows together into one amount"
-            >
-              <Check className="w-3.5 h-3.5 shrink-0" />
-              <span>Combine</span>
-            </button>
           </div>
         )}
         {isAcceptedDup && acceptedDupInfo && (
@@ -2542,6 +2533,15 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     return () => window.clearTimeout(timer);
   }, [activeDiscrepancy?.id, activeDiscrepancy?.excelRowNumber, activeAuditScrollTarget?.nonce, isSheetPanelCollapsed]);
 
+  // After Review / Choose accounts, glide to the focused section instead of jumping
+  useEffect(() => {
+    if (step3ViewMode !== 'accounts' || (filterMode !== 'duplicates' && filterMode !== 'attention')) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById('focused-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [step3ViewMode, filterMode]);
+
   const handleReviewDiscrepancy = useCallback(
     (item: (typeof auditDiscrepancies)[number]) => {
       setStep3ViewMode('draft');
@@ -4143,9 +4143,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     enabledTargets[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center gap-3 p-2 sm:p-4 bg-black/70 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center gap-3 p-2 sm:p-4 bg-black/70 backdrop-blur-xs anim-overlay">
       <div
-        className="w-full min-w-0 max-w-[92rem] max-h-[94vh] bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="anim-pop w-full min-w-0 max-w-[92rem] max-h-[94vh] bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl flex flex-col overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="excel-import-modal-title"
@@ -5533,6 +5533,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
           {/* Things to check: every problem in one tidy box, one line and one button each */}
           {(() => {
+            // While fixing one kind of problem (after Review / Choose accounts), a single header takes its place
+            if (step3ViewMode === 'accounts' && (filterMode === 'duplicates' || filterMode === 'attention')) return null;
             type Check = { key: string; tone: 'warn' | 'info'; title: React.ReactNode; detail?: React.ReactNode; actions: React.ReactNode };
             const btn =
               'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-lg text-sm font-bold cursor-pointer transition-colors whitespace-nowrap';
@@ -5773,7 +5775,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 </button>
                 {!isChecksCollapsed && (
                   <>
-                    <ol className="px-3 pb-2 space-y-1.5">
+                    <ol className="px-3 pb-2 space-y-1.5 anim-fade">
                       {checks.map((c, i) => (
                         <li
                           key={c.key}
@@ -6569,24 +6571,53 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           })()}
 
           {/* Main Workspace: Draft Financial Statement (Default) OR Add / Edit Line Items */}
-          <section className="space-y-3.5">
+          <section key={`${step3ViewMode}-${filterMode}`} className="space-y-3.5 anim-fade">
+
+            {step3ViewMode === 'accounts' && (filterMode === 'duplicates' || filterMode === 'attention') && (
+              <div
+                id="focused-review"
+                className="scroll-mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-th-subtle border border-th-border-strong px-4 py-2.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterMode('all');
+                    setStep3ViewMode('draft');
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg bg-th-surface border border-th-border-strong text-sm font-bold text-th-text hover:bg-th-subtle-hover cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Back to the statement
+                </button>
+                <span className="text-base font-bold text-th-text">
+                  {filterMode === 'duplicates' ? 'Fixing: repeated accounts' : 'Fixing: rows without an account'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFilterMode('all')}
+                  className="text-sm font-bold text-th-accent-text hover:underline cursor-pointer"
+                >
+                  Show all {stats.total} rows
+                </button>
+              </div>
+            )}
 
             {step3ViewMode === 'accounts' &&
               (duplicateGroups.length > 0 ||
                 (filterMode === 'duplicates' && activePendingDupRowIds.size > 0)) && (
-              <div className="rounded-xl bg-amber-500/10 dark:bg-amber-500/12 border border-amber-500/50 px-4 py-3 space-y-3">
+              <div className="rounded-xl bg-th-surface border border-amber-500/50 px-4 py-3 space-y-3">
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   {duplicateGroups.length > 0 ? (
                     <div className="min-w-0">
                       <div className="text-base font-bold text-th-text">
                         {duplicateGroups.length === 1
-                          ? '1 account appears more than once in your file'
-                          : `${duplicateGroups.length} accounts appear more than once in your file`}
+                          ? 'This account is in your file more than once'
+                          : `${duplicateGroups.length} accounts are in your file more than once`}
                       </div>
                       <div className="text-sm text-th-muted">
-                        Click <strong className="text-th-text">Combine</strong> to add the rows together, or click a row
-                        number to change its account.
+                        If the rows belong together, click <strong className="text-th-text">Combine them</strong>. If one
+                        row is a different account, pick the right account for it in the list below.
                       </div>
                     </div>
                   ) : (
@@ -6632,7 +6663,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                           className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer transition-colors"
                         >
                           <Check className="w-4 h-4 shrink-0" />
-                          <span>Combine</span>
+                          <span>Combine them</span>
                         </button>
                       </li>
                     ))}
@@ -6650,13 +6681,15 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       <span>Combine all ({duplicateGroups.length})</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setFilterMode((prev) => (prev === 'duplicates' ? 'all' : 'duplicates'))}
-                    className="px-3.5 py-2 min-h-[40px] rounded-xl text-sm font-bold transition-colors cursor-pointer whitespace-nowrap bg-th-surface hover:bg-th-subtle border border-th-border-strong text-th-text"
-                  >
-                    {filterMode === 'duplicates' ? `Show all ${stats.total} rows` : `Show only these ${duplicateRowCount} rows`}
-                  </button>
+                  {filterMode !== 'duplicates' && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterMode('duplicates')}
+                      className="px-3.5 py-2 min-h-[40px] rounded-xl text-sm font-bold transition-colors cursor-pointer whitespace-nowrap bg-th-surface hover:bg-th-subtle border border-th-border-strong text-th-text"
+                    >
+                      Show only these {duplicateRowCount} rows
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -7241,7 +7274,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         return (
           <aside
             aria-label="Your Excel sheet"
-            className="max-xl:fixed max-xl:top-2 max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] xl:relative xl:w-[min(38vw,640px)] xl:h-[94vh] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
+            className="anim-panel-right max-xl:fixed max-xl:top-2 max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] xl:relative xl:w-[min(38vw,640px)] xl:h-[94vh] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
           >
             {/* Microsoft Excel-style Window Header */}
             <div className="px-3 py-2 bg-[#217346] text-white flex items-center justify-between gap-2">
@@ -7410,7 +7443,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         <button
           type="button"
           onClick={() => setIsSheetPanelCollapsed(false)}
-          className="max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[94vh] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
+          className="anim-fade max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[94vh] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
           title="Show the Excel sheet again"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -7421,8 +7454,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
       {/* Prompt Dialog for Lumped Accumulated Depreciation */}
       {isLumpedDepPromptOpen && lumpedDepRows.length > 0 && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-th-surface border-2 border-amber-400 dark:border-amber-600 rounded-2xl shadow-2xl p-6 space-y-4">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs anim-overlay">
+          <div className="anim-pop w-full max-w-lg bg-th-surface border-2 border-amber-400 dark:border-amber-600 rounded-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 shrink-0">
                 <AlertTriangle className="w-6 h-6" />

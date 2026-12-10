@@ -48,7 +48,7 @@ export const UpdateCheckCard: React.FC = () => {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0">
-        {available && (
+        {(available || error) && (
           <a
             href={DOWNLOAD_PAGE_URL}
             target="_blank"
@@ -56,7 +56,7 @@ export const UpdateCheckCard: React.FC = () => {
             className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-lg bg-th-accent text-th-accent-fg text-sm font-bold hover:bg-th-accent-hover"
           >
             <Download className="w-4 h-4" />
-            Download update
+            {available ? 'Download update' : 'Open download page'}
           </a>
         )}
         <button

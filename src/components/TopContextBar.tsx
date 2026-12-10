@@ -76,7 +76,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
           {/* Office Picker */}
           <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold text-th-muted mb-1 pl-0.5">Office</span>
+            <span className="ridge-label text-th-muted mb-1 pl-0.5">Office</span>
             {isRegionalScope ? (
               <span className="min-h-[42px] px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
                 All Region VI Offices
@@ -129,7 +129,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
           {/* Fiscal Year Picker */}
           <div className="flex flex-col">
-            <span className="text-xs font-semibold text-th-muted mb-1 pl-0.5">Fiscal year</span>
+            <span className="ridge-label text-th-muted mb-1 pl-0.5">Fiscal year</span>
             <div className="inline-flex items-stretch h-[42px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs">
               <button
                 type="button"
@@ -213,7 +213,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
             onClick={onOpenOptions}
             aria-label="Data, Offices & Display Settings"
             title={updateAvailable ? 'Settings · a new version is available' : 'Data, Offices & Display Settings'}
-            className={`relative min-w-[38px] min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`ridge-round relative min-w-[38px] min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'options'
                 ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-2xs'
                 : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'

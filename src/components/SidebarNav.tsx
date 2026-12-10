@@ -171,7 +171,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         <nav className="space-y-5" aria-label="Main workspace tasks">
           {NAV_GROUPS.map((group) => (
             <div key={group.heading}>
-              <div className="px-3 mb-1.5 text-xs font-semibold text-th-primary-fg/60">
+              <div className="ridge-label px-3 mb-1.5 text-th-primary-fg/55">
                 {group.heading}
               </div>
               <ul className="space-y-1">
@@ -224,7 +224,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       {/* Bottom Readability & Theme Comfort Footer */}
       <div className="p-3.5 border-t border-white/10 bg-black/15 space-y-3">
         <div>
-          <div className="text-xs font-semibold text-th-primary-fg/70 mb-1.5">
+          <div className="ridge-label text-th-primary-fg/60 mb-1.5">
             Appearance
           </div>
           <div className="grid grid-cols-2 gap-1 p-1 bg-black/25 border border-white/10 rounded-lg">
@@ -256,7 +256,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </div>
 
         <div>
-          <div className="text-xs font-semibold text-th-primary-fg/70 mb-1.5">
+          <div className="ridge-label text-th-primary-fg/60 mb-1.5">
             Text Size
           </div>
           <div className="grid grid-cols-4 gap-1 p-1 bg-black/25 border border-white/10 rounded-lg">
@@ -320,11 +320,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       {isMobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex no-print">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-2xs"
+            className="fixed inset-0 bg-black/60 backdrop-blur-2xs anim-overlay"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">
+          <div className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl anim-drawer">
             {sidebarBody}
           </div>
         </div>

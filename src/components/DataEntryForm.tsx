@@ -2443,8 +2443,8 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
       {/* Prompt Modal: Option to save all except the line items that are highlighted red / erroneous */}
       {erroneousModalState.isOpen && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-th-surface border-2 border-th-border-strong rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150 anim-overlay">
+          <div className="anim-pop bg-th-surface border-2 border-th-border-strong rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3.5">
               <div className="p-3 bg-red-100 dark:bg-red-950/80 text-red-600 dark:text-red-400 rounded-xl shrink-0">
                 <AlertCircle className="w-7 h-7" />
