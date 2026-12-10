@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import { RidgeHero } from './components/RidgeHero';
 import {
   BudgetComparisonDraft,
   Division,
@@ -2540,17 +2541,18 @@ export default function App() {
             <main className="flex-1 min-w-0 w-full space-y-5 print:space-y-0">
               {/* Page title: tells the user where they are and what this page is for */}
               {activeTab !== 'options' && activeTab !== 'about' && (
-              <div key={`title-${activeTab}`} className="no-print anim-page">
-                <h1 className="font-display text-2xl font-bold text-th-text leading-tight">
-                  {PAGE_INFO[activeTab].label}
-                </h1>
-                <p className="mt-1 text-[0.95rem] text-th-muted">
-                  {PAGE_INFO[activeTab].description}
-                  {(activeTab === 'entry' || activeTab === 'divisional') &&
-                    ` — ${currentEntityName}, FY ${selectedYear}`}
-                  {(activeTab === 'consolidated' || activeTab === 'matrix') &&
-                    ` — FY ${selectedYear}`}
-                </p>
+              <div key={`title-${activeTab}`} className="anim-page">
+                <RidgeHero
+                  kicker={
+                    activeTab === 'entry' || activeTab === 'divisional'
+                      ? `${currentEntityName} · FY ${selectedYear}`
+                      : activeTab === 'install'
+                      ? 'DepEd Region VI Financial Statements'
+                      : `Region VI · FY ${selectedYear}`
+                  }
+                  title={PAGE_INFO[activeTab].label}
+                  description={PAGE_INFO[activeTab].description}
+                />
               </div>
               )}
               {(activeTab === 'entry' ||
