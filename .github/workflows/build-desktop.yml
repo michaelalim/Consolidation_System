@@ -1,7 +1,5 @@
 name: Build Desktop Installers
 
-# Runs only when you start it (Actions tab → Build Desktop Installers → Run workflow)
-# or push a version tag such as v1.2.0. Pushing to main no longer builds by itself.
 on:
   workflow_dispatch:
   push:
@@ -11,41 +9,35 @@ on:
 permissions:
   contents: write
 
-# Never run two builds at once: they would both edit the download page.
-concurrency:
-  group: build-desktop-installers
-  cancel-in-progress: false
-
 env:
   CSC_IDENTITY_AUTO_DISCOVERY: false
-  # Installers go to the PUBLIC download project michaelalim/DepEd-RO6-Downloads once the
-  # RELEASES_TOKEN secret is set (see README → Public download page). Until then they go to
-  # this project's own Releases page, which only people with access can open.
-  RELEASES_REPO: ${{ secrets.RELEASES_TOKEN != '' && 'michaelalim/DepEd-RO6-Downloads' || github.repository }}
-  GH_TOKEN: ${{ secrets.RELEASES_TOKEN || github.token }}
-  # A version tag (v1.2.0) gets its own page; a manual run gets build-<number>.
-  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_number) }}
+  GH_REPO: ${{ github.repository }}
+  # Installers collect in a hidden draft release, so no Actions artifact storage is used.
+  DRAFT_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_id) }}
 
 jobs:
-  # 1) Make a hidden (draft) download page for this build. People keep seeing the
-  #    previous page until step 3 makes this one public.
   prepare-release:
-    name: Create draft download page
+    name: Prepare draft release
     runs-on: ubuntu-latest
+    # Only main and version tags build and publish.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     steps:
-      - name: Create draft release
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
         run: |
-          cat > notes.md <<'NOTES'
-          <!-- build-id: ${{ github.run_id }} (the app reads this to tell whether an update is available) -->
+          cat > notes.md <<NOTES
+          <!-- build-id: $RUN_ID (the app reads this to tell whether an update is available) -->
           ## Download the app
 
           **Which file should I download?**
 
           | Your computer | Download this file |
           | --- | --- |
-          | **Windows PC** (most users) | `DepEd-RO6-Financial-Statements-Windows-Setup-….exe` |
-          | Windows PC where you can't install programs | `DepEd-RO6-Financial-Statements-Windows-Portable-….exe` |
-          | **Mac** (any Mac) | `DepEd-RO6-Financial-Statements-Mac-….dmg` |
+          | **Windows PC** (most users) | \`DepEd-RO6-Financial-Statements-Windows-Setup-….exe\` |
+          | Windows PC where you can't install programs | \`DepEd-RO6-Financial-Statements-Windows-Portable-….exe\` |
+          | **Mac** (any Mac) | \`DepEd-RO6-Financial-Statements-Mac-….dmg\` |
 
           You can ignore the **Source code** files at the bottom. They are for developers.
 
@@ -66,20 +58,12 @@ jobs:
           - Your data is saved on your own computer only. It is never uploaded.
           - To update, download and install the newest file from this page. Your saved data stays.
           NOTES
-          # The public project has its own history, so its page hangs off its main branch
-          if [ "$RELEASES_REPO" = "${{ github.repository }}" ]; then TARGET="${{ github.sha }}"; else TARGET=main; fi
-          if [[ "$RELEASE_TAG" == v* ]]; then TITLE="DepEd RO6 Financial Statements $RELEASE_TAG"; else TITLE="DepEd RO6 Financial Statements — Latest Desktop Installer"; fi
-          gh release create "$RELEASE_TAG" --repo "$RELEASES_REPO" --draft \
-            --target "$TARGET" --title "$TITLE" --notes-file notes.md
+          gh release create "$DRAFT_TAG" --draft --target "$GITHUB_SHA" --title "DepEd RO6 Financial Statements (building)" --notes-file notes.md
 
-  # 2) Build each installer and upload it straight into the draft page.
   build-windows:
     name: Build Windows Installer (.exe)
     needs: prepare-release
     runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -98,8 +82,11 @@ jobs:
       - name: Build Windows Setup & Portable .exe
         run: npm --prefix desktop run build:win
 
-      - name: Upload to the download page
-        run: gh release upload "$RELEASE_TAG" desktop/release/*.exe --repo "$RELEASES_REPO" --clobber
+      - name: Upload Windows installers to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "$DRAFT_TAG" desktop/release/*.exe --clobber
 
   build-macos:
     name: Build macOS Installer (.dmg)
@@ -123,46 +110,27 @@ jobs:
       - name: Build macOS .dmg (Apple chip and Intel)
         run: npm --prefix desktop run build:mac
 
-      - name: Upload to the download page
-        run: gh release upload "$RELEASE_TAG" desktop/release/*.dmg --repo "$RELEASES_REPO" --clobber
+      - name: Upload macOS installers to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "$DRAFT_TAG" desktop/release/*.dmg --clobber
 
-  # 3) Both installers are in: make the page public, mark it "latest", remove older pages.
   publish-release:
-    name: Publish download page
+    name: Publish Installers to GitHub Releases
     needs: [build-windows, build-macos]
     runs-on: ubuntu-latest
     steps:
-      - name: Make the new page public and the latest
-        run: gh release edit "$RELEASE_TAG" --repo "$RELEASES_REPO" --draft=false --latest
-
-      - name: Remove older download pages (so only the newest files are listed)
-        run: |
-          # Version pages (v1.2.0 …) are kept; earlier manual builds and the old "latest" page go.
-          gh release list --repo "$RELEASES_REPO" --limit 100 --json tagName --jq '.[].tagName' |
-          while read -r tag; do
-            if [ "$tag" != "$RELEASE_TAG" ] && { [ "$tag" = latest ] || [[ "$tag" == build-* ]]; }; then
-              gh release delete "$tag" --repo "$RELEASES_REPO" --yes --cleanup-tag || true
-            fi
-          done
-
-      - name: Remove the old private download page (installers now live in the public project)
-        if: ${{ env.RELEASES_REPO != github.repository }}
+      # Runs only after both builds succeed, so a failed build leaves the old download page alone.
+      - name: Remove the previous download page
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release list --repo "${{ github.repository }}" --limit 100 --json tagName --jq '.[].tagName' |
-          while read -r tag; do
-            if [ "$tag" = latest ] || [[ "$tag" == build-* ]]; then
-              gh release delete "$tag" --repo "${{ github.repository }}" --yes --cleanup-tag || true
-            fi
-          done
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: gh release delete latest --yes --cleanup-tag || true
 
-  # If a build fails, throw away the half-filled draft so nobody sees it.
-  discard-draft:
-    name: Remove unfinished draft
-    needs: [prepare-release, build-windows, build-macos]
-    if: ${{ failure() && needs.prepare-release.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Delete draft release
-        run: gh release delete "$RELEASE_TAG" --repo "$RELEASES_REPO" --yes --cleanup-tag || true
+      - name: Publish the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINAL_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
+          TITLE: ${{ startsWith(github.ref, 'refs/tags/v') && format('DepEd RO6 Financial Statements {0}', github.ref_name) || 'DepEd RO6 Financial Statements — Latest Desktop Installer' }}
+        run: gh release edit "$DRAFT_TAG" --tag "$FINAL_TAG" --title "$TITLE" --draft=false --latest

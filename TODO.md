@@ -10,8 +10,6 @@ Last updated: 2026-12-05.
 
 ## Ready to do
 
-- [ ] **Merge PR #12** (on-demand installer builds, calmer Review, animations), then start a build: Actions → Build Desktop Installers → Run workflow. Merging alone no longer builds.
-- [ ] **Public download project:** user creates `michaelalim/DepEd-RO6-Downloads` and the `RELEASES_TOKEN` secret (README → Public download page). Then rebuild; afterwards switch README download links and the How-to-Install pictures (`scripts/make-install-guide-pictures.py`) to the new address. The token expires (1 year): renew it.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **Windows build is slow (~11 min)**, mostly the Portable .exe. Drop it if nobody needs it.
@@ -28,6 +26,7 @@ Last updated: 2026-12-05.
 
 ## Done recently (for context)
 
+- 2026-12-10: blue formal design with layered depth (formal page heading, letter-spaced labels, raised buttons) went to production with on-demand installer builds; the colour palette now applies to every theme choice in Settings.
 - About & User Guide moved to the bottom of the left menu (Install Desktop App button removed) and rebuilt as picture steps with real screenshots in `public/user-guide/`. Retake them if those screens change a lot.
 - Statement headings follow the DepEd pattern everywhere (Single Office Report, Consolidated, Excel export, upload preview, Live Preview); the upload preview ignores the file's own heading.
 - Fiscal years now 2024–2026 by default; "+ Add FY …" in the Fiscal year picker adds the next year (remembered; years with saved amounts always stay listed).

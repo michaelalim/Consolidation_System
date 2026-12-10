@@ -113,27 +113,16 @@ The build does **not** start by itself when you merge to `main`. Start it in one
 Then:
 
 1. Wait about 10–15 minutes until the run shows a green tick. While it runs, people still see the previous installers.
-2. Each installer is uploaded straight to a hidden download page. When both the Windows and Mac files are there, the page goes public as the [latest download page](https://github.com/michaelalim/Revamped-version/releases/latest), and older pages from earlier builds are removed (version-tag pages are kept).
-3. If a build fails, its hidden page is deleted and the previous installers stay up.
+2. Each installer is uploaded straight to a hidden (draft) download page. When both the Windows and Mac files are there, the previous page is removed and the new one goes public as the [latest download page](https://github.com/michaelalim/Revamped-version/releases/latest). Version-tag pages are kept.
+3. If a build fails, the previous installers stay up and the unfinished page stays hidden (you can delete it on the Releases page).
 
 Each installer remembers which GitHub build made it, and the download page notes the newest build number in a hidden line, so the app can tell when an update is available.
 
 To give a new installer a new version number, change `"version"` in `desktop/package.json` (for example `1.0.0` to `1.1.0`) before you start the build.
 
-### Public download page (one-time setup)
+### Who can download
 
-This project is private, so its own Releases page only opens for people with access, and the app's update check can't read it. The installers are therefore published to a separate **public** project, `michaelalim/DepEd-RO6-Downloads`, that holds nothing but the installers. Until the steps below are done, installers keep going to this project's own Releases page.
-
-1. **Create the public project.** Go to [github.com/new](https://github.com/new). Repository name: `DepEd-RO6-Downloads`. Choose **Public**. Tick **Add a README file**. Click **Create repository**.
-2. **Make a key that can publish there.** Click your picture (top right) → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
-   - Token name: `DepEd installers`. Expiration: 1 year (note the date; publishing stops when it expires).
-   - Repository access: **Only select repositories** → `DepEd-RO6-Downloads`.
-   - Permissions → Repository permissions → **Contents: Read and write**.
-   - Click **Generate token** and copy it.
-3. **Give the key to this project.** Open this project → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Name: `RELEASES_TOKEN`. Paste the key. Click **Add secret**.
-4. Run a new build (**Actions → Build Desktop Installers → Run workflow**, or push a version tag). The installers then appear at github.com/michaelalim/DepEd-RO6-Downloads/releases, the app's **How to Install** page and update check point there, and the old private download page is removed.
-
-When the key expires, make a new one (step 2) and replace the secret (step 3).
+This project is private, so the download page, and the app's **Check for updates**, only work for people signed in to GitHub with access to it. To let anyone download the installers, make the project public (**Settings → General → Danger Zone → Change visibility**), or publish the installers to a separate public project (this needs a change to the build workflow).
 
 ### App icon
 
