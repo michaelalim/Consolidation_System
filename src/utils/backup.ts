@@ -1,0 +1,294 @@
+/**
+ * Back up / Restore / starting data.
+ *
+ * Everything the app keeps on a computer lives in browser storage under keys that start
+ * with "deped_ro6_". A backup is one JSON file holding those values (except personal
+ * display preferences), so it can be restored on any computer, merged office by office,
+ * or committed to the project as data/starting-data.json so new installs start with it.
+ */
+
+const PREFIX = 'deped_ro6_';
+export const BACKUP_APP_ID = 'deped-ro6-financial-statements';
+
+/** Personal screen preferences: never backed up, never overwritten by a restore. */
+const PERSONAL_KEYS = new Set([
+  'deped_ro6_theme_mode_v4',
+  'deped_ro6_text_scale_v1',
+  'deped_ro6_color_theme_v2',
+  'deped_ro6_contrast_accent_v1',
+  'deped_ro6_selected_year_v1',
+  'deped_ro6_selected_division_v1',
+  'deped_ro6_second_nav_height_v1',
+  'deped_ro6_live_edit_window_mode_v1',
+  'deped_ro6_live_edit_side_width_v3',
+  'deped_ro6_live_edit_font_size_v2',
+  'deped_ro6_live_edit_floating_rect_v1',
+  'deped_ro6_update_check_v1',
+  'deped_ro6_feedback_log_v1',
+  'deped_ro6_collapsed_subaccounts_v1',
+  'deped_ro6_starting_data_applied_v1',
+]);
+
+const KEY_DATA = 'deped_ro6_fs_data_v1';
+const KEY_AGGREGATION = 'deped_ro6_aggregation_metadata_v1';
+const KEY_DIVISIONS = 'deped_ro6_divisions_v1';
+const KEY_LINE_ITEMS = 'deped_ro6_line_items_v1';
+const KEY_SCBAA_NOTES = 'deped_ro6_scbaa_notes_v1';
+const KEY_ADDED_YEARS = 'deped_ro6_added_years_v1';
+/** Without this marker the app clears saved amounts on start (an old clean-up step). */
+const KEY_DATA_KEEP_MARKER = 'deped_ro6_default_data_removed_v1';
+const KEY_STARTING_APPLIED = 'deped_ro6_starting_data_applied_v1';
+/** Notes shared by all offices: merged by adding entries that are missing. */
+const SHARED_NOTE_KEYS = ['deped_ro6_condensed_notes_v1', 'deped_ro6_scbaa_consolidated_notes_v1'];
+const isAliasKey = (k: string) => k.startsWith(PREFIX) && k.endsWith('_excel_aliases_v1');
+
+export interface AppBackup {
+  app: typeof BACKUP_APP_ID;
+  version: 1;
+  createdAt: string;
+  /** Raw stored values, exactly as the app keeps them. */
+  data: Record<string, string>;
+}
+
+export interface BackupOfficeSummary {
+  id: string;
+  name: string;
+  years: string[];
+  amounts: number;
+}
+
+type Store = Record<string, Record<string, Record<string, unknown>>>;
+
+function readJson<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? (v as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function allAppKeys(): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(PREFIX)) keys.push(k);
+  }
+  return keys;
+}
+
+/** Everything worth keeping, as one object. */
+export function createBackup(): AppBackup {
+  const data: Record<string, string> = {};
+  allAppKeys()
+    .filter((k) => !PERSONAL_KEYS.has(k))
+    .forEach((k) => {
+      const v = localStorage.getItem(k);
+      if (v !== null) data[k] = v;
+    });
+  return { app: BACKUP_APP_ID, version: 1, createdAt: new Date().toISOString(), data };
+}
+
+/** Saves a backup file to the computer (Downloads folder, or a save box in the desktop app). */
+export function downloadBackup(): string {
+  const backup = createBackup();
+  const name = `deped-backup-${backup.createdAt.slice(0, 10)}.json`;
+  const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return name;
+}
+
+/** Reads a backup file; throws a plain-language error when it isn't one. */
+export function parseBackup(text: string): AppBackup {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not a backup from this app.');
+  }
+  const b = parsed as Partial<AppBackup>;
+  if (!b || b.app !== BACKUP_APP_ID || !b.data || typeof b.data !== 'object') {
+    throw new Error('This file is not a backup from this app.');
+  }
+  return b as AppBackup;
+}
+
+/** Which offices have amounts in the backup, and for which years. */
+export function summarizeBackup(backup: AppBackup): BackupOfficeSummary[] {
+  const store = readJson<Store>(backup.data[KEY_DATA], {});
+  const divisions = readJson<{ id: string; name: string }[]>(backup.data[KEY_DIVISIONS], []);
+  const localDivisions = readJson<{ id: string; name: string }[]>(localStorage.getItem(KEY_DIVISIONS), []);
+  const nameOf = (id: string) =>
+    divisions.find((d) => d.id === id)?.name || localDivisions.find((d) => d.id === id)?.name || id;
+  const byOffice = new Map<string, BackupOfficeSummary>();
+  Object.entries(store).forEach(([year, perOffice]) => {
+    Object.entries(perOffice || {}).forEach(([officeId, amounts]) => {
+      const count = Object.values(amounts || {}).filter((v) => typeof v === 'number' && v !== 0).length;
+      if (count === 0) return;
+      const s = byOffice.get(officeId) || { id: officeId, name: nameOf(officeId), years: [], amounts: 0 };
+      s.years.push(year);
+      s.amounts += count;
+      byOffice.set(officeId, s);
+    });
+  });
+  return Array.from(byOffice.values())
+    .map((s) => ({ ...s, years: s.years.sort() }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Number of remembered Excel matches in the backup. */
+export function countRememberedMatches(backup: AppBackup): number {
+  return Object.keys(backup.data)
+    .filter(isAliasKey)
+    .reduce((n, k) => n + Object.keys(readJson<Record<string, string>>(backup.data[k], {})).length, 0);
+}
+
+/** Adds remembered matches that this computer doesn't have yet (this computer's own choices win). */
+function mergeAliases(from: Record<string, string>): number {
+  let added = 0;
+  Object.keys(from)
+    .filter(isAliasKey)
+    .forEach((k) => {
+      const incoming = readJson<Record<string, string>>(from[k], {});
+      const local = readJson<Record<string, string>>(localStorage.getItem(k), {});
+      let changed = false;
+      Object.entries(incoming).forEach(([name, itemId]) => {
+        if (!(name in local)) {
+          local[name] = itemId;
+          added++;
+          changed = true;
+        }
+      });
+      if (changed) localStorage.setItem(k, JSON.stringify(local));
+    });
+  return added;
+}
+
+/** Replaces the chosen offices' amounts (and their notes) with the backup's, keeping every other office. */
+function mergeOfficeStore(key: string, backup: AppBackup, officeIds: Set<string>) {
+  const incoming = readJson<Store>(backup.data[key], {});
+  const local = readJson<Store>(localStorage.getItem(key), {});
+  Object.entries(incoming).forEach(([year, perOffice]) => {
+    Object.entries(perOffice || {}).forEach(([officeId, values]) => {
+      if (!officeIds.has(officeId)) return;
+      local[year] = local[year] || {};
+      local[year][officeId] = values as Record<string, unknown>;
+    });
+  });
+  localStorage.setItem(key, JSON.stringify(local));
+}
+
+/** Adds list entries (offices, accounts) the backup has and this computer lacks. */
+function mergeById(key: string, backup: AppBackup) {
+  const incoming = readJson<{ id: string }[]>(backup.data[key], []);
+  if (!Array.isArray(incoming) || incoming.length === 0) return;
+  const raw = localStorage.getItem(key);
+  if (!raw) {
+    localStorage.setItem(key, backup.data[key]);
+    return;
+  }
+  const local = readJson<{ id: string }[]>(raw, []);
+  const have = new Set(local.map((x) => x.id));
+  const added = incoming.filter((x) => x && !have.has(x.id));
+  if (added.length > 0) localStorage.setItem(key, JSON.stringify([...local, ...added]));
+}
+
+function mergeSharedNotes(backup: AppBackup) {
+  SHARED_NOTE_KEYS.forEach((k) => {
+    const incoming = readJson<Record<string, unknown>>(backup.data[k], {});
+    const local = readJson<Record<string, unknown>>(localStorage.getItem(k), {});
+    let changed = false;
+    Object.entries(incoming).forEach(([note, v]) => {
+      if (!(note in local) || local[note] === '' || local[note] == null) {
+        local[note] = v;
+        changed = true;
+      }
+    });
+    if (changed) localStorage.setItem(k, JSON.stringify(local));
+  });
+}
+
+function mergeYears(backup: AppBackup) {
+  const incoming = readJson<number[]>(backup.data[KEY_ADDED_YEARS], []);
+  if (!Array.isArray(incoming) || incoming.length === 0) return;
+  const local = readJson<number[]>(localStorage.getItem(KEY_ADDED_YEARS), []);
+  localStorage.setItem(KEY_ADDED_YEARS, JSON.stringify(Array.from(new Set([...local, ...incoming])).sort()));
+}
+
+/**
+ * "Add these offices": brings in the chosen offices' amounts, notes and adjustments,
+ * plus any offices, accounts, years, shared notes and remembered matches this computer
+ * doesn't have yet. Other offices are left exactly as they are.
+ */
+export function restoreAddOffices(backup: AppBackup, officeIds: string[]) {
+  const ids = new Set(officeIds);
+  mergeById(KEY_DIVISIONS, backup);
+  mergeById(KEY_LINE_ITEMS, backup);
+  mergeOfficeStore(KEY_DATA, backup, ids);
+  mergeOfficeStore(KEY_AGGREGATION, backup, ids);
+  mergeOfficeStore(KEY_SCBAA_NOTES, backup, ids);
+  mergeSharedNotes(backup);
+  mergeYears(backup);
+  mergeAliases(backup.data);
+  localStorage.setItem(KEY_DATA_KEEP_MARKER, 'true');
+}
+
+/** "Replace everything": this computer's data becomes exactly the backup's (screen preferences stay). */
+export function restoreReplaceAll(backup: AppBackup) {
+  allAppKeys()
+    .filter((k) => !PERSONAL_KEYS.has(k))
+    .forEach((k) => localStorage.removeItem(k));
+  Object.entries(backup.data).forEach(([k, v]) => {
+    if (k.startsWith(PREFIX) && !PERSONAL_KEYS.has(k) && typeof v === 'string') localStorage.setItem(k, v);
+  });
+  localStorage.setItem(KEY_DATA_KEEP_MARKER, 'true');
+}
+
+/* ------------------------------------------------------------------ */
+/* Official data that ships with the app (data/starting-data.json)      */
+/* ------------------------------------------------------------------ */
+
+const bundled = import.meta.glob('../../data/starting-data.json', { eager: true, import: 'default' }) as Record<
+  string,
+  unknown
+>;
+
+/** The official data committed to the project, if any. */
+export const OFFICIAL_DATA: AppBackup | null = (() => {
+  const raw = Object.values(bundled)[0];
+  if (!raw) return null;
+  try {
+    return parseBackup(JSON.stringify(raw));
+  } catch {
+    return null;
+  }
+})();
+
+/**
+ * Runs once when the app starts, before anything is read:
+ * - a brand-new install (nothing saved yet) starts with the official data;
+ * - every copy picks up the official remembered Excel matches it doesn't have yet.
+ */
+export function applyStartingData() {
+  if (!OFFICIAL_DATA) return;
+  try {
+    const isFreshInstall =
+      !localStorage.getItem(KEY_DATA) && !localStorage.getItem(KEY_LINE_ITEMS) && !localStorage.getItem(KEY_DIVISIONS);
+    if (isFreshInstall) {
+      restoreReplaceAll(OFFICIAL_DATA);
+      localStorage.setItem(KEY_STARTING_APPLIED, OFFICIAL_DATA.createdAt);
+    } else {
+      mergeAliases(OFFICIAL_DATA.data);
+    }
+  } catch {
+    // Storage can be blocked; the app still opens, just without the official data
+  }
+}

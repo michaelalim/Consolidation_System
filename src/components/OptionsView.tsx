@@ -3,6 +3,7 @@ import { Division, LineItemDefinition, FinancialDataStore, HierarchyMetaStore, H
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { DataBankView } from './DataBankView';
 import { UpdateCheckCard } from './UpdateCheckCard';
+import { DataBackupCard } from './DataBackupCard';
 import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
@@ -125,8 +126,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           </div>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-4 space-y-3">
           <UpdateCheckCard />
+          <DataBackupCard />
         </div>
 
         {/* Options Sub-Tabs */}
