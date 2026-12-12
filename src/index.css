@@ -799,6 +799,13 @@ select option:disabled {
   .anim-panel-right {
     animation: anim-panel-right-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
+  /* Side panel from the right (like YouTube's menu, mirrored): 0.2s in, a little faster out */
+  .anim-slide-in-right {
+    animation: anim-slide-in-right 200ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+  .anim-slide-out-right {
+    animation: anim-slide-out-right 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
   .anim-drop {
     animation: anim-drop-in 160ms ease-out backwards;
     transform-origin: top;
@@ -828,6 +835,14 @@ select option:disabled {
 @keyframes anim-panel-right-in {
   from { opacity: 0; transform: translateX(32px); }
   to { opacity: 1; transform: none; }
+}
+@keyframes anim-slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+@keyframes anim-slide-out-right {
+  from { transform: none; }
+  to { transform: translateX(100%); }
 }
 @keyframes anim-drop-in {
   from { opacity: 0; transform: translateY(-4px) scaleY(0.98); }

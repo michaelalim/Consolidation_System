@@ -57,6 +57,10 @@ interface DraftStatementPreviewProps {
   enabledTargets: YearImportColumnTarget[];
   unmatchedCount: number;
   duplicateCount: number;
+  /** Accounts that appear more than once in the uploaded file (flagged on the statement until fixed). */
+  repeatedItemIds?: Set<string>;
+  /** Opens the focused 'Fixing: repeated accounts' view. */
+  onReviewRepeated?: () => void;
   auditMarkersByColKey?: Record<string, DraftAuditColumnMarker>;
   activeAuditScrollTarget?: { anchorId: string; nonce: number } | null;
   onInspectDiscrepancy?: (flagKey: DraftAuditFlagKey, colKey: string) => void;
@@ -106,6 +110,8 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   enabledTargets,
   unmatchedCount,
   duplicateCount,
+  repeatedItemIds,
+  onReviewRepeated,
   auditMarkersByColKey,
   activeAuditScrollTarget = null,
   onInspectDiscrepancy,
@@ -116,6 +122,24 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   onTransferMiscIncome,
   onBackToAccounts,
 }) => {
+  // An account name on the statement, with a visible flag while it still needs fixing
+  const nameWithIssue = (item: { id: string; name: string }): React.ReactNode => (
+    <>
+      {item.name}
+      {repeatedItemIds?.has(item.id) && (
+        <button
+          type="button"
+          onClick={onReviewRepeated}
+          className="print:hidden ml-2 inline-flex items-center gap-1 align-middle px-1.5 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-900 font-sans text-[11px] font-bold cursor-pointer"
+          title="This account appears more than once in your file. Click to fix."
+        >
+          <AlertTriangle className="w-3 h-3" />
+          Twice in your file
+        </button>
+      )}
+    </>
+  );
+
   const [isCondensed, setIsCondensed] = useState(false);
   const [hideZeroRows, setHideZeroRows] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -591,7 +615,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
         renderedRows.push(
           <tr key={item.id} className="text-red-700 font-bold">
             <td className={`py-1 ${indentClass} text-red-700 font-bold`}>
-              <div>{item.name}</div>
+              <div>{nameWithIssue(item)}</div>
               <div className="text-[10pt] italic font-bold text-red-700">
                 Notice: Temporary combined depreciation — breakdown per PPE pending (excluded from Consolidated FS)
               </div>
@@ -627,7 +651,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
 
       renderedRows.push(
         <tr key={item.id}>
-          <td className={`py-0.5 ${indentClass}`}>{item.name}</td>
+          <td className={`py-0.5 ${indentClass}`}>{nameWithIssue(item)}</td>
           {orderedColumns.map(({ colKey }) => {
             const val = reportsByColKey[colKey]?.values[item.id] || 0;
             return (
@@ -988,6 +1012,21 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
       </div>
 
       {/* Official Financial Statement Draft Document Sheet */}
+      {unmatchedCount > 0 && (
+        <div className="print:hidden flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5">
+          <span className="flex items-center gap-2 text-sm font-bold text-amber-900 dark:text-amber-100">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            {unmatchedCount} row{unmatchedCount === 1 ? '' : 's'} from your file {unmatchedCount === 1 ? 'is' : 'are'} not in this statement yet (no account chosen).
+          </span>
+          <button
+            type="button"
+            onClick={() => onBackToAccounts(true)}
+            className="min-h-[34px] px-3 rounded-lg bg-th-accent text-th-accent-fg text-sm font-bold cursor-pointer"
+          >
+            Choose account{unmatchedCount === 1 ? '' : 's'}
+          </button>
+        </div>
+      )}
       <div className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
         {/* Document Header */}
         {/* Heading is always built from the office and year being imported, never copied from the file */}
@@ -1226,7 +1265,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                   }`}
                                 >
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span>{item.name}</span>
+                                    <span>{nameWithIssue(item)}</span>
                                     {canMoveToNonOp &&
                                       renderInlineMiscYearTransfer('to_non_op', revItemActiveCols)}
                                   </div>
@@ -1854,7 +1893,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                             {!isCondensed &&
                               trFromItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
-                                  <td className="py-0.5 pl-12">{item.name}</td>
+                                  <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                                   {orderedColumns.map(({ colKey }) => (
                                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                       {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
@@ -1893,7 +1932,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                             {!isCondensed &&
                               trToItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
-                                  <td className="py-0.5 pl-12">{item.name}</td>
+                                  <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                                   {orderedColumns.map(({ colKey }) => (
                                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                       {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
@@ -1980,7 +2019,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                     <tr key={item.id}>
                                       <td className="py-0.5 pl-18 align-top">
                                         <div className="flex flex-wrap items-center gap-2">
-                                          <span>{item.name}</span>
+                                          <span>{nameWithIssue(item)}</span>
                                           {canMoveToRev &&
                                             renderInlineMiscYearTransfer(
                                               'to_revenue',
@@ -2030,7 +2069,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                       <>
                         {lossItems.filter(isItemVisible).map((item) => (
                           <tr key={item.id}>
-                            <td className="pt-1.5 pb-0.5 pl-6 font-bold">{item.name}</td>
+                            <td className="pt-1.5 pb-0.5 pl-6 font-bold">{nameWithIssue(item)}</td>
                             {orderedColumns.map(({ colKey }) => {
                               const v = reportsByColKey[colKey]?.values[item.id] || 0;
                               return (
@@ -2212,7 +2251,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         <React.Fragment key={`${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12">{item.name}</td>
+                              <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                   {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
@@ -2228,7 +2267,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         <React.Fragment key={`${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12">{item.name}</td>
+                              <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                   {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
@@ -2254,7 +2293,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20">{item.name}</td>
+                            <td className="py-0.5 pl-20">{nameWithIssue(item)}</td>
                             {orderedColumns.map(({ colKey }) => (
                               <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
@@ -2291,7 +2330,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         <React.Fragment key={`${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12">{item.name}</td>
+                              <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                   {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
@@ -2307,7 +2346,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         <React.Fragment key={`${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12">{item.name}</td>
+                              <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                   {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
@@ -2333,7 +2372,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20">{item.name}</td>
+                            <td className="py-0.5 pl-20">{nameWithIssue(item)}</td>
                             {orderedColumns.map(({ colKey }) => (
                               <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
@@ -3493,7 +3532,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                           if (!isItemVisible(item)) return null;
                           return (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-20">{item.name}</td>
+                              <td className="py-0.5 pl-20">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
                                   {formatFSNumber(reportsByColKey[colKey].values[item.id] || 0)}

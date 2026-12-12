@@ -518,6 +518,19 @@ const SearchableLineItemSelectInner: React.FC<SearchableLineItemSelectProps> = (
       })`
     : displayValue || undefined;
 
+  // When closed with an account chosen, show its FULL name (wrapping as needed) with the
+  // UACS code, Contra and group on a small line underneath, instead of squeezing it into one line.
+  const showSummary = !isOpen && Boolean(selectedItem);
+  const summaryMeta = selectedItem
+    ? [
+        selectedItem.uacs ? `UACS ${selectedItem.uacs}` : null,
+        selectedItem.isContra ? 'Contra' : null,
+        duplicateNormalizedNames.has(normalizeAlphanumeric(selectedItem.name))
+          ? selectedItem.subgroup || selectedItem.group || selectedItem.subsection
+          : null,
+      ].filter(Boolean)
+    : [];
+
   return (
     <div
       ref={containerRef}
@@ -606,7 +619,7 @@ const SearchableLineItemSelectInner: React.FC<SearchableLineItemSelectProps> = (
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           title={inputHoverTitle}
-          className={`flex-1 bg-transparent border-none outline-hidden min-w-0 font-bold ${
+          className={`${showSummary ? 'absolute w-px h-px opacity-0 pointer-events-none' : 'flex-1'} bg-transparent border-none outline-hidden min-w-0 font-bold ${
             compact ? 'text-sm sm:text-base' : 'text-base'
           } ${
             isInvalid
@@ -614,6 +627,17 @@ const SearchableLineItemSelectInner: React.FC<SearchableLineItemSelectProps> = (
               : 'text-th-text placeholder:text-th-muted'
           }`}
         />
+
+        {showSummary && selectedItem && (
+          <div className="flex-1 min-w-0 py-0.5" title={inputHoverTitle}>
+            <div className={`font-bold text-th-text leading-snug break-words ${compact ? 'text-sm sm:text-base' : 'text-base'}`}>
+              {selectedItem.name}
+            </div>
+            {summaryMeta.length > 0 && (
+              <div className="text-xs font-semibold text-th-muted mt-0.5 font-mono">{summaryMeta.join(' · ')}</div>
+            )}
+          </div>
+        )}
 
         {/* Selected Badges & Controls */}
         <div className="flex items-center gap-2 shrink-0">
@@ -628,7 +652,7 @@ const SearchableLineItemSelectInner: React.FC<SearchableLineItemSelectProps> = (
             </span>
           )}
 
-          {selectedItem && duplicateNormalizedNames.has(normalizeAlphanumeric(selectedItem.name)) && (
+          {!showSummary && selectedItem && duplicateNormalizedNames.has(normalizeAlphanumeric(selectedItem.name)) && (
             <span
               className="text-[11px] font-bold text-th-accent-text bg-th-subtle px-2 py-0.5 rounded-md border border-th-border-strong truncate max-w-[150px]"
               title={[selectedItem.subsection, selectedItem.group, selectedItem.subgroup]
@@ -640,13 +664,13 @@ const SearchableLineItemSelectInner: React.FC<SearchableLineItemSelectProps> = (
             </span>
           )}
 
-          {selectedItem?.uacs && (
+          {!showSummary && selectedItem?.uacs && (
             <span className="text-[11px] font-mono font-bold text-th-accent-text bg-th-subtle px-2 py-0.5 rounded-md border border-th-border-strong shrink-0">
               {selectedItem.uacs}
             </span>
           )}
 
-          {selectedItem?.isContra && (
+          {!showSummary && selectedItem?.isContra && (
             <span className="text-xs text-th-text bg-th-subtle px-2 py-0.5 rounded-md font-bold border border-th-border-strong">
               Contra
             </span>

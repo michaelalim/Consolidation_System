@@ -501,14 +501,6 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
                 placeholder="Optional description (auto-fills from account)"
                 className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm sm:text-base font-bold text-th-text focus:outline-none focus:ring-2 focus:ring-th-accent"
               />
-              {isDup && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[11px] font-extrabold uppercase tracking-wider shrink-0">
-                  <AlertTriangle className="w-3 h-3 shrink-0" />
-                  <span>
-                    Duplicate{hasMultipleDupGroups && dupInfo ? ` #${dupInfo.groupNumber}` : ''}
-                  </span>
-                </span>
-              )}
               {isAcceptedDup && (
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
                   Accepted Duplicate · Aggregated
@@ -535,14 +527,6 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
               >
                 {row.rawName}
               </span>
-              {isDup && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[11px] font-extrabold uppercase tracking-wider shrink-0">
-                  <AlertTriangle className="w-3 h-3 shrink-0" />
-                  <span>
-                    Duplicate{hasMultipleDupGroups && dupInfo ? ` #${dupInfo.groupNumber}` : ''}
-                  </span>
-                </span>
-              )}
               {isAcceptedDup && (
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
                   Aggregated duplicate
@@ -601,7 +585,7 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
           matchType === 'suggested' && (
           <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300">
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>Suggested ({row.recommendation.confidence}%) — verify</span>
+            <span>Check this match</span>
           </div>
         )}
         {row.included &&
@@ -623,6 +607,7 @@ const ImportReviewRow = React.memo<ImportReviewRowProps>(({
             row.selectedLineItemId === AGGREGATED_ACCUMULATED_DEPRECIATION_ID
           ) &&
           row.selectedLineItemId &&
+          !isDup &&
           (matchType === 'exact' || matchType === 'normalized') && (
             <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300">
               <Check className="w-3.5 h-3.5 shrink-0" />
@@ -4145,7 +4130,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center gap-3 p-2 sm:p-4 bg-black/70 backdrop-blur-xs anim-overlay">
       <div
-        className="anim-pop w-full min-w-0 max-w-[92rem] max-h-[94vh] bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="anim-pop w-full min-w-0 max-w-[min(97vw,112rem)] max-h-[94vh] bg-th-surface border-2 border-th-border-strong rounded-2xl shadow-2xl flex flex-col overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="excel-import-modal-title"
@@ -4232,10 +4217,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                   <Layers className="w-4 h-4 text-th-accent-text shrink-0" />
-                  <span className="text-sm font-bold text-th-text">Workbook Sheets</span>
+                  <span className="text-sm font-bold text-th-text">Statements in this file</span>
                   <span className="text-xs sm:text-sm text-th-muted">
-                    {includedPlans.length} detailed ready
-                    {condensedSkippedCount > 0 && ` · ${condensedSkippedCount} condensed skipped`}
+                    {condensedSkippedCount > 0 && `${condensedSkippedCount} condensed skipped`}
                     {unconfirmedTypoPlans.length > 0 && (
                       <span className="ml-1.5 font-bold text-amber-800 dark:text-amber-300">
                         · {unconfirmedTypoPlans.length} spelling check needed
@@ -4249,7 +4233,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   onClick={() => setIsSheetPlanTableOpen((prev) => !prev)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong transition-colors cursor-pointer shrink-0"
                 >
-                  <span>{isSheetPlanTableOpen ? 'Hide Sheet List' : `Manage Sheets (${sheetPlans.length})`}</span>
+                  <span>{isSheetPlanTableOpen ? 'Hide sheets' : 'Choose sheets'}</span>
                   {isSheetPlanTableOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
               </div>
@@ -4428,10 +4412,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
               {/* Tidy Aligned Included Statement Switcher Grid */}
               {includedPlans.length > 1 && (
-                <div className="pt-2.5 border-t border-th-border space-y-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-th-muted">
-                    Included Statements ({includedPlans.length})
-                  </div>
+                <div className="space-y-1.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2">
                     {includedPlans.map((plan, idx) => {
                       const sName = plan.classification.sheetName;
@@ -5429,7 +5410,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             )}
 
             {/* Line Items Search & Filter Controls (only when Add / Edit Line Items mode is active) */}
-            {step3ViewMode === 'accounts' && (
+            {step3ViewMode === 'accounts' && !['duplicates', 'attention'].includes(filterMode) && (
               <div className="pt-2.5 border-t border-th-border flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <div className="relative flex-1 min-w-[200px] max-w-md">
                   <Search className="w-4 h-4 text-th-muted absolute left-3 top-1/2 -translate-y-1/2" />
@@ -6612,12 +6593,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     <div className="min-w-0">
                       <div className="text-base font-bold text-th-text">
                         {duplicateGroups.length === 1
-                          ? 'This account is in your file more than once'
-                          : `${duplicateGroups.length} accounts are in your file more than once`}
+                          ? 'This account appears twice in your file'
+                          : `${duplicateGroups.length} accounts appear more than once in your file`}
                       </div>
                       <div className="text-sm text-th-muted">
-                        If the rows belong together, click <strong className="text-th-text">Combine them</strong>. If one
-                        row is a different account, pick the right account for it in the list below.
+                        <strong className="text-th-text">Combine them</strong>, or give one row a different account below.
                       </div>
                     </div>
                   ) : (
@@ -6846,6 +6826,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     enabledTargets={enabledTargets}
                     unmatchedCount={stats.unmatched}
                     duplicateCount={duplicateLineItemIds.size}
+                    repeatedItemIds={duplicateLineItemIds}
+                    onReviewRepeated={() => {
+                      setStep3ViewMode('accounts');
+                      setFilterMode('duplicates');
+                    }}
                     auditMarkersByColKey={draftAuditMarkersByColKey}
                     activeAuditScrollTarget={activeAuditScrollTarget}
                     onInspectDiscrepancy={handleInspectAuditFlag}
@@ -6907,19 +6892,18 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               </div>
             ) : (
               (() => {
-                const gridCols = `104px minmax(200px, 1.15fr) minmax(250px, 1.35fr) ${enabledTargets
-                  .map(() => 'minmax(176px, 0.8fr)')
+                const gridCols = `96px minmax(180px, 1fr) minmax(300px, 1.75fr) ${enabledTargets
+                  .map(() => 'minmax(150px, 0.7fr)')
                   .join(' ')}`;
-                const minTableWidthPx = 640 + enabledTargets.length * 184;
+                const minTableWidthPx = 640 + enabledTargets.length * 158;
 
                 return (
                   <div className="space-y-2">
                   <p className="flex items-center gap-2 text-sm text-th-muted">
                     <Pencil className="w-4 h-4 shrink-0 text-th-accent-text" />
                     <span>
-                      To fix a row, click its <strong className="text-th-text">account</strong> or any{' '}
-                      <strong className="text-th-text">amount</strong> and change it. Changed amounts turn yellow;
-                      click <strong className="text-th-text">Undo</strong> to go back to the Excel value.
+                      Click an <strong className="text-th-text">account</strong> or{' '}
+                      <strong className="text-th-text">amount</strong> to change it. <strong className="text-th-text">Undo</strong> brings back the Excel value.
                     </span>
                   </p>
                   <div className="border-2 border-th-border-strong rounded-2xl overflow-hidden bg-th-surface shadow-xs">
@@ -7029,7 +7013,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                             <span>Add Another Line</span>
                           </button>
                           <span className="text-xs sm:text-sm text-th-muted font-medium">
-                            Missing an account from the Excel sheet? Add a line here to include it in the totals and save.
+                            Account missing from the file? Add it here.
                           </span>
                         </div>
                       </div>
@@ -7124,9 +7108,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 ) : includedPlans.length === 0 ? (
                   'Select at least one detailed sheet above to continue.'
                 ) : includedPlans.length > 1 ? (
-                  `Ready to import ${includedPlans.length} statements across this workbook (${includedPlans
-                    .map((p) => STATEMENT_DISPLAY_NAMES[p.targetStatement!])
-                    .join(', ')}).`
+                  `Ready to save ${includedPlans.length} statements.`
                 ) : activeSheetStatement === 'budget_comparison' ? (
                   `Target: FY ${budgetYear} · Budget Comparison (${budgetIncludedCount} populated rows).`
                 ) : enabledTargets.length === 0 ? (
@@ -7157,24 +7139,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
 
                 {includedPlans.length > 1 ? (
                   <>
-                    {activeSheetStatement !== 'budget_comparison' &&
-                      isActiveSheetIncluded &&
-                      activeYearTarget &&
-                      targetsToSave.length > 0 && (
-                        <button
-                          type="button"
-                          disabled={
-                            hasTypoGateBlock ||
-                            (stats.includedCount === 0 &&
-                              !(activeSheetStatement === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
-                              !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
-                          }
-                          onClick={() => requestStageTargetWithDivisionCheck(activeYearTarget)}
-                          className="px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border border-th-border-strong rounded-xl cursor-pointer transition-colors"
-                        >
-                          Load FY {activeYearTarget.targetYear} to Form
-                        </button>
-                      )}
                     <button
                       type="button"
                       disabled={hasTypoGateBlock || includedPlans.length === 0}
