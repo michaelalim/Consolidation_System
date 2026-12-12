@@ -68,7 +68,9 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 
 ## Good to know
 
-- **Your data is saved in this browser or app on this computer only.** It is not uploaded anywhere. Use **Settings → Data Bank → Export Data Bank** regularly to keep a copy in Excel.
+- **Your data is saved in this browser or app on this computer only.** It is not uploaded anywhere.
+- **Back up regularly:** **Settings → Your data → Back up data** saves everything (amounts, notes, offices, accounts and remembered Excel matches) in one file. **Restore from a file** brings it back on any computer: tick the offices to add (other offices stay as they are), or replace everything. **Export Data Bank** still makes a readable Excel copy of the amounts.
+- **Working as a team:** one person collects everyone's backups (**Restore → add their offices**), then saves one combined backup as the project's official data in `data/starting-data.json` (see `data/README.md`) and rebuilds the installers. New installs start with that data, every copy picks up its remembered Excel matches, and others can bring the amounts in with **Settings → Your data → Load official data**.
 - **Uploaded an Excel file with a mistake?** The **things to check** box at the top lists each problem with one button to fix it. Before saving, open **Edit accounts & amounts** and click any account or amount to change it. Changed amounts turn yellow, and **Undo** puts back the Excel value. The balance check at the top updates as you type. If a total doesn't match, click **Show in Excel** to open your sheet beside the window (click **Hide** to fold it away).
 - **Statement headings** are always made from the office and fiscal year you choose, so a wrong heading in an uploaded Excel file doesn't matter.
 - **Notes on condensed statements:** click a light-blue box (✎) in the **Note** column of the condensed Balance Sheet or Income & Expenses and type, for example `6a`. The boxes don't show when printed.

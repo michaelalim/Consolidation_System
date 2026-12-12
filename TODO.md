@@ -10,6 +10,7 @@ Last updated: 2026-12-05.
 
 ## Ready to do
 
+- [ ] **Official data:** once the backup feature is in the installers, the user sends a backup; commit it as `data/starting-data.json` and rebuild.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **Windows build is slow (~11 min)**, mostly the Portable .exe. Drop it if nobody needs it.
