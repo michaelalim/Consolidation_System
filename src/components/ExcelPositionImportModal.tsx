@@ -5518,7 +5518,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             if (step3ViewMode === 'accounts' && (filterMode === 'duplicates' || filterMode === 'attention')) return null;
             type Check = { key: string; tone: 'warn' | 'info'; title: React.ReactNode; detail?: React.ReactNode; actions: React.ReactNode };
             const btn =
-              'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-lg text-sm font-bold cursor-pointer transition-colors whitespace-nowrap';
+              'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] max-w-full rounded-lg text-sm font-bold text-left cursor-pointer transition-colors sm:whitespace-nowrap';
             const primaryBtn = `${btn} bg-th-accent text-th-accent-fg hover:bg-th-accent-hover`;
             const plainBtn = `${btn} bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle-hover`;
             const checks: Check[] = [];
@@ -5778,7 +5778,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                               {c.detail && <div className="text-sm text-th-muted leading-snug mt-0.5">{c.detail}</div>}
                             </div>
                           </div>
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">{c.actions}</div>
+                          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full max-sm:w-full max-sm:pl-9">{c.actions}</div>
                         </li>
                       ))}
                     </ol>
