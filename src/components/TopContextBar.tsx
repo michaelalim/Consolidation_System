@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { IS_DESKTOP_APP, useUpdateCheck } from '../hooks/useUpdateCheck';
 import {
   Menu,
@@ -48,6 +48,18 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 }) => {
   // Checks the download page when the app opens (at most every 6 hours)
   const updateAvailable = useUpdateCheck(IS_DESKTOP_APP).result?.status === 'available';
+  // Share the top bar's real height (it grows when it wraps) so side panels start right below it
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const publish = () =>
+      document.documentElement.style.setProperty('--topbar-h', `${Math.round(el.getBoundingClientRect().height)}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useYearRange(); // re-render when a year is added
   const currentDivisionIndex = divisions.findIndex((d) => d.id === selectedDivisionId);
   const hasPrevDivision = currentDivisionIndex > 0;
@@ -56,7 +68,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   const isRegionalScope = activeTab === 'consolidated' || activeTab === 'matrix';
 
   return (
-    <header className="app-topbar sticky top-0 z-30 bg-th-surface/95 backdrop-blur-sm border-b border-th-border no-print transition-colors">
+    <header ref={headerRef} className="app-topbar sticky top-0 z-30 bg-th-surface/95 backdrop-blur-sm border-b border-th-border no-print transition-colors">
       <div
         className={`${
           isFullWidth ? 'max-w-none' : 'max-w-[1680px]'

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatAccounting } from '../utils/formatters';
 import {
   AuditCheckItem,
@@ -170,6 +170,17 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
   divisionName,
   auditReport,
 }) => {
+  // Stay on screen briefly after closing so the panel can slide out
+  const [isMounted, setIsMounted] = useState(isOpen);
+  useEffect(() => {
+    if (isOpen) {
+      setIsMounted(true);
+      return;
+    }
+    const t = window.setTimeout(() => setIsMounted(false), 200);
+    return () => window.clearTimeout(t);
+  }, [isOpen]);
+
   // Collapsed by default so the user sees clean symbolic statements first
   const [expandedChecks, setExpandedChecks] = useState<Record<string, boolean>>({});
   const [rollForwardFocus, setRollForwardFocus] = useState<Record<string, 'curr' | 'prior'>>({});
@@ -667,7 +678,7 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
     );
   };
 
-  if (!isOpen) {
+  if (!isOpen && !isMounted) {
     return null;
   }
 
@@ -675,8 +686,10 @@ export const AccountingAuditDrawer: React.FC<AccountingAuditDrawerProps> = ({
     <aside
       className={`bg-th-surface border-l border-th-border shadow-xl transition-colors flex flex-col z-40 no-print ${
         isPinned
-          ? 'w-full lg:w-[26rem] shrink-0 sticky top-[60px] h-[calc(100vh-60px)]'
-          : 'fixed top-[60px] right-0 w-[26rem] max-w-[95vw] h-[calc(100vh-60px)] border-l border-th-border-strong'
+          ? 'w-full lg:w-[26rem] shrink-0 sticky top-[var(--topbar-h,72px)] h-[calc(100vh-var(--topbar-h,72px))]'
+          : `fixed top-[var(--topbar-h,72px)] right-0 w-[26rem] max-w-[95vw] h-[calc(100vh-var(--topbar-h,72px))] border-l border-th-border-strong ${
+              isOpen ? 'anim-slide-in-right' : 'anim-slide-out-right'
+            }`
       }`}
     >
       {/* Drawer Header */}
