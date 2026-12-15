@@ -7238,7 +7238,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         return (
           <aside
             aria-label="Your Excel sheet"
-            className="anim-panel-right max-xl:fixed max-xl:top-2 max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] xl:relative xl:w-[min(38vw,640px)] xl:h-[94vh] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
+            className="anim-panel-right max-xl:fixed max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] max-xl:h-[min(60vh,520px)] xl:relative xl:w-[min(36vw,600px)] xl:h-[min(60vh,580px)] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
           >
             {/* Microsoft Excel-style Window Header */}
             <div className="px-3 py-2 bg-[#217346] text-white flex items-center justify-between gap-2">
@@ -7407,7 +7407,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         <button
           type="button"
           onClick={() => setIsSheetPanelCollapsed(false)}
-          className="anim-fade max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[94vh] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
+          className="anim-fade max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[min(60vh,580px)] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
           title="Show the Excel sheet again"
         >
           <ChevronLeft className="w-5 h-5" />
