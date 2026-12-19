@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { IS_DESKTOP_APP, useUpdateCheck } from '../hooks/useUpdateCheck';
+import { useLockedYears } from '../utils/lockedYears';
 import {
   Menu,
   ChevronLeft,
@@ -48,6 +49,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 }) => {
   // Checks the download page when the app opens (at most every 6 hours)
   const updateAvailable = useUpdateCheck(IS_DESKTOP_APP).result?.status === 'available';
+  const lockedYears = useLockedYears();
   // Share the top bar's real height (it grows when it wraps) so side panels start right below it
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -65,7 +67,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   const hasPrevDivision = currentDivisionIndex > 0;
   const hasNextDivision =
     currentDivisionIndex >= 0 && currentDivisionIndex < divisions.length - 1;
-  const isRegionalScope = activeTab === 'consolidated' || activeTab === 'matrix';
+  const isRegionalScope = activeTab === 'consolidated' || activeTab === 'matrix' || activeTab === 'status';
 
   return (
     <header ref={headerRef} className="app-topbar sticky top-0 z-30 bg-th-surface/95 backdrop-blur-sm border-b border-th-border no-print transition-colors">
@@ -75,7 +77,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
         } mx-auto px-4 sm:px-6 lg:px-8 min-h-[72px] py-3 flex flex-wrap items-center justify-between gap-3`}
       >
         {/* Top-Left: Office & Fiscal Year */}
-        <div className="flex flex-wrap items-end gap-3 sm:gap-4 min-w-0">
+        <div className="flex flex-wrap items-end gap-3 sm:gap-4 min-w-0" data-tour="office-year">
           <button
             type="button"
             onClick={onOpenMobileMenu}
@@ -141,7 +143,10 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
           {/* Fiscal Year Picker */}
           <div className="flex flex-col">
-            <span className="ridge-label text-th-muted mb-1 pl-0.5">Fiscal year</span>
+            <span className="ridge-label text-th-muted mb-1 pl-0.5">
+              Fiscal year
+              {lockedYears.has(selectedYear) && <span className="ml-1.5 normal-case tracking-normal text-th-accent-text" title="This year is locked (finished)">🔒 Locked</span>}
+            </span>
             <div className="inline-flex items-stretch h-[42px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs">
               <button
                 type="button"
@@ -174,6 +179,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                 {YEAR_RANGE.map((yr) => (
                   <option key={yr} value={yr}>
                     FY {yr}
+                    {lockedYears.has(yr) ? ' 🔒' : ''}
                   </option>
                 ))}
                 {getLatestYear() < 2099 && (
@@ -203,6 +209,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           <button
             type="button"
             onClick={onToggleAudit}
+            data-tour="checks"
             className={`min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               isAuditOpen
                 ? 'bg-th-primary text-th-primary-fg border-th-primary'
@@ -223,8 +230,9 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           <button
             type="button"
             onClick={onOpenOptions}
-            aria-label="Data, Offices & Display Settings"
-            title={updateAvailable ? 'Settings · a new version is available' : 'Data, Offices & Display Settings'}
+            aria-label="Settings: data and offices"
+            data-tour="settings"
+            title={updateAvailable ? 'Settings · a new version is available' : 'Settings: data and offices'}
             className={`ridge-round relative min-w-[38px] min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'options'
                 ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-2xs'

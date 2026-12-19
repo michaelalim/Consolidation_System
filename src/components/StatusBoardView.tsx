@@ -1,0 +1,202 @@
+import React, { useMemo } from 'react';
+import { CheckCircle2, AlertTriangle, Minus, Lock, Printer, ClipboardCheck } from 'lucide-react';
+import type { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
+import type { FinancialStatementType } from './FinancialStatementSidebar';
+import { STATEMENT_CARDS } from './SidebarNav';
+import { buildCrossStatementAuditReport, type AuditCheckItem } from '../utils/auditChecks';
+import { getComparativeYear } from '../utils/yearUtils';
+import { useLockedYears } from '../utils/lockedYears';
+
+type CellStatus = 'done' | 'check' | 'missing';
+
+/** Which statements each cross-statement check compares. */
+const CHECK_STATEMENTS: Record<AuditCheckItem['id'], FinancialStatementType[]> = {
+  sfp_accum_surplus_vs_na_ending: ['position', 'net_assets'],
+  sfp_cash_vs_cf_ending: ['position', 'cash_flows'],
+  equity_vs_assets_less_liab: ['position'],
+  perf_surplus_vs_na_surplus: ['performance', 'net_assets'],
+  na_beg_vs_prev_ending: ['net_assets'],
+  cf_beg_vs_prev_ending: ['cash_flows'],
+};
+/** Checks that compare with last year's figures (only counted when last year was encoded). */
+const PRIOR_YEAR_CHECKS = new Set<AuditCheckItem['id']>(['na_beg_vs_prev_ending', 'cf_beg_vs_prev_ending']);
+
+const hasAmounts = (
+  dataStore: FinancialDataStore,
+  year: string,
+  officeId: string,
+  ids: string[]
+) => {
+  const office = dataStore[year]?.[officeId];
+  if (!office) return false;
+  return ids.some((id) => Math.abs(office[id] || 0) >= 0.005);
+};
+
+interface Props {
+  divisions: Division[];
+  lineItems: LineItemDefinition[];
+  dataStore: FinancialDataStore;
+  selectedYear: string;
+  /** Opens one office's statement on the Single Office Report. */
+  onOpen: (officeId: string, statement: FinancialStatementType) => void;
+}
+
+/**
+ * One line per office, one box per statement for the chosen year:
+ * ✓ saved and its checks pass, ⚠ saved but a check doesn't match, — nothing saved yet.
+ */
+export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataStore, selectedYear, onOpen }) => {
+  const lockedYears = useLockedYears();
+  const isLocked = lockedYears.has(selectedYear);
+
+  const idsByStatement = useMemo(() => {
+    const map = {} as Record<FinancialStatementType, string[]>;
+    for (const card of STATEMENT_CARDS) map[card.id] = [];
+    for (const item of lineItems) {
+      const st = (item.statementType || 'position') as FinancialStatementType;
+      if (map[st]) map[st].push(item.id);
+    }
+    return map;
+  }, [lineItems]);
+
+  const rows = useMemo(() => {
+    const priorYear = getComparativeYear(selectedYear);
+    return divisions.map((office) => {
+      const saved = {} as Record<FinancialStatementType, boolean>;
+      for (const card of STATEMENT_CARDS) {
+        saved[card.id] = hasAmounts(dataStore, selectedYear, office.id, idsByStatement[card.id]);
+      }
+      const problems = {} as Record<FinancialStatementType, string[]>;
+      for (const card of STATEMENT_CARDS) problems[card.id] = [];
+      if (Object.values(saved).some(Boolean)) {
+        const priorSaved = Object.values(idsByStatement).some((ids) =>
+          hasAmounts(dataStore, priorYear, office.id, ids)
+        );
+        const report = buildCrossStatementAuditReport(lineItems, dataStore, selectedYear, office.id);
+        for (const check of report.checks) {
+          if (check.currentYear.status !== 'fail') continue;
+          if (PRIOR_YEAR_CHECKS.has(check.id) && !priorSaved) continue;
+          const involved = CHECK_STATEMENTS[check.id] || [];
+          // Only flag a check once every statement it compares has been saved;
+          // until then the box simply shows what is still missing.
+          if (!involved.every((st) => saved[st])) continue;
+          for (const st of involved) problems[st].push(check.title);
+        }
+      }
+      const status = {} as Record<FinancialStatementType, CellStatus>;
+      for (const card of STATEMENT_CARDS) {
+        status[card.id] = !saved[card.id] ? 'missing' : problems[card.id].length ? 'check' : 'done';
+      }
+      const doneCount = STATEMENT_CARDS.filter((c) => status[c.id] === 'done').length;
+      return { office, status, problems, doneCount };
+    });
+  }, [divisions, dataStore, selectedYear, idsByStatement, lineItems]);
+
+  const total = STATEMENT_CARDS.length;
+  const completeOffices = rows.filter((r) => r.doneCount === total).length;
+  const startedOffices = rows.filter((r) => r.doneCount > 0 || Object.values(r.status).some((s) => s !== 'missing')).length;
+
+  const cellClass: Record<CellStatus, string> = {
+    done: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40',
+    check: 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/50',
+    missing: 'bg-th-subtle/40 text-th-muted border-th-border',
+  };
+
+  return (
+    <div className="space-y-5 status-board">
+      <div className="bg-th-surface border border-th-border rounded-2xl p-5 flex flex-wrap items-center gap-4 justify-between">
+        <div className="flex items-start gap-3 min-w-0">
+          <span className="p-2.5 rounded-xl bg-th-subtle text-th-accent-text shrink-0">
+            <ClipboardCheck className="w-6 h-6" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-th-text flex flex-wrap items-center gap-2">
+              Status of every office, FY {selectedYear}
+              {isLocked && (
+                <span className="inline-flex items-center gap-1 text-sm font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">
+                  <Lock className="w-3.5 h-3.5" /> Final
+                </span>
+              )}
+            </h2>
+            <p className="text-base text-th-muted mt-0.5">
+              <strong className="text-th-text">{completeOffices}</strong> of {divisions.length} offices complete
+              {' · '}
+              <strong className="text-th-text">{divisions.length - startedOffices}</strong> not started. Click a box to
+              open that statement.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="no-print inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg border border-th-border-strong bg-th-surface hover:bg-th-subtle-hover text-base font-bold text-th-text cursor-pointer"
+        >
+          <Printer className="w-4 h-4" /> Print checklist
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-th-muted px-1">
+        <span className="inline-flex items-center gap-1.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Saved and checks match
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" /> Saved, but a check doesn't match
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <Minus className="w-4 h-4" /> Nothing saved yet
+        </span>
+      </div>
+
+      <div className="bg-th-surface border border-th-border rounded-2xl overflow-x-auto">
+        <table className="app-table w-full min-w-[820px]">
+          <thead>
+            <tr>
+              <th className="text-left">Office</th>
+              {STATEMENT_CARDS.map((c) => (
+                <th key={c.id} className="text-center">
+                  {c.friendlyTitle}
+                </th>
+              ))}
+              <th className="text-center">Done</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ office, status, problems, doneCount }) => (
+              <tr key={office.id}>
+                <td className="font-semibold text-th-text">{office.name}</td>
+                {STATEMENT_CARDS.map((c) => {
+                  const s = status[c.id];
+                  const title =
+                    s === 'done'
+                      ? `${c.friendlyTitle}: saved, checks match`
+                      : s === 'check'
+                        ? `${c.friendlyTitle}: doesn't match — ${problems[c.id].join('; ')}`
+                        : `${c.friendlyTitle}: nothing saved yet`;
+                  return (
+                    <td key={c.id} className="text-center">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(office.id, c.id)}
+                        title={title}
+                        aria-label={`${office.name}, ${title}`}
+                        className={`inline-flex items-center justify-center gap-1.5 min-w-[92px] min-h-[38px] px-2 rounded-lg border text-sm font-bold cursor-pointer hover:brightness-110 ${cellClass[s]}`}
+                      >
+                        {s === 'done' && <CheckCircle2 className="w-4 h-4" />}
+                        {s === 'check' && <AlertTriangle className="w-4 h-4" />}
+                        {s === 'missing' && <Minus className="w-4 h-4" />}
+                        {s === 'done' ? 'Done' : s === 'check' ? 'Check' : 'Missing'}
+                      </button>
+                    </td>
+                  );
+                })}
+                <td className="text-center font-mono font-bold text-th-text">
+                  {doneCount}/{total}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};

@@ -10,13 +10,14 @@ It works offline, and all data stays on your own computer.
 
 | Task | Where in the app |
 | --- | --- |
-| Type in amounts, or upload an Excel file | **Encode & Upload Data** |
+| Upload an Excel file, or type amounts in a statement-shaped form | **Encode & Upload Data** |
 | View and print one office's statements | **Single Office Report** |
 | See all offices added together | **Region VI Consolidated** |
 | Compare offices side by side | **Compare Offices Table** |
-| Manage offices, accounts and saved data | **Settings** (top right) |
+| See which offices are done for the year (✓ done, ⚠ check, — missing), and print it as a checklist | **Status Board** |
+| Manage offices, accounts and saved data (**Data Bank**), lock finished years, see **Change History** | **Settings** (top right) |
 | Put the app on a Windows computer (picture steps) | **How to Install** |
-| Learn how to use the app (picture steps) | **About & User Guide** (bottom of the left menu) |
+| Learn how to use the app (picture steps, welcome tour) and email feedback | **About & User Guide** (bottom of the left menu) |
 
 **Supported statements**
 
@@ -26,7 +27,7 @@ It works offline, and all data stays on your own computer.
 4. Net Assets / Equity (Statement of Changes in Net Assets/Equity)
 5. Budget vs. Actual (Statement of Comparison of Budget and Actual Amounts)
 
-Each statement can be shown as a **Detailed Report** or a **Condensed Summary**, printed, or exported to Excel.
+Each statement can be shown as a **Detailed Report** or a **Condensed Summary**, printed, or exported to Excel. **Print all 5 statements** prints (or saves as one PDF) all five statements for the office or region, each on its own page, with page numbers.
 
 **Automatic checks:** the app checks that the statements agree with each other. For example, it checks that cash on the Balance Sheet matches cash on the Cash Flows statement. The result is shown at the top right (for example, "All 12 checks passed").
 
@@ -72,6 +73,11 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 - **Back up regularly:** **Settings → Your data → Back up data** saves everything (amounts, notes, offices, accounts and remembered Excel matches) in one file. **Restore from a file** brings it back on any computer: tick the offices to add (other offices stay as they are), or replace everything. **Export Data Bank** still makes a readable Excel copy of the amounts.
 - **Working as a team:** one person collects everyone's backups (**Restore → add their offices**), then saves one combined backup as the project's official data in `data/starting-data.json` (see `data/README.md`) and rebuilds the installers. New installs start with that data, every copy picks up its remembered Excel matches, and others can bring the amounts in with **Settings → Your data → Load official data**.
 - **Uploaded an Excel file with a mistake?** The **things to check** box at the top lists each problem with one button to fix it. You can also click any amount right on the **Preview statement** to change it (Enter saves). Before saving, you can open **Edit accounts & amounts** and click any account or amount to change it. Changed amounts turn yellow, and **Undo** puts back the Excel value. The balance check at the top updates as you type. If a total doesn't match, click **Show in Excel** to open your sheet beside the window (click **Hide** to fold it away).
+- **Encode & Upload Data** has two ways in: **Upload Excel** (recommended) and **Type amounts**, which lists the statement's accounts in statement order. Changed amounts turn yellow, Enter moves to the next box, and the Balance Sheet shows whether it balances as you type. Everything saved for an office is listed in **Settings → Data Bank**, which can also clear one office's year.
+- **Finished years:** **Settings → Finished years** locks a year once it is final. A locked year can't be typed over, uploaded over, moved or deleted (uploads only compare) until it is unlocked. Locked years show 🔒 in the Fiscal year picker.
+- **Change History:** **Settings → Change History** lists every change to saved amounts (who did what is not tracked, only what changed and when), with the old and new amount. It is kept on this computer and included in backups.
+- **Welcome tour:** a short tour shows the main parts the first time the app opens. Run it again from **About & User Guide → Show the welcome tour**.
+- **Feedback:** **About & User Guide → Send feedback** opens your email app with the message ready to send. No sign-in is needed.
 - **Statement headings** are always made from the office and fiscal year you choose, so a wrong heading in an uploaded Excel file doesn't matter.
 - **Notes on condensed statements:** click a light-blue box (✎) in the **Note** column of the condensed Balance Sheet or Income & Expenses and type, for example `6a`. The boxes don't show when printed.
 - **Sub-accounts** (for example CNA, PEI and PBB under Other Bonuses and Allowances) are saved separately when your Excel file lists them. On the Detailed Income & Expenses statement, click **▾** next to the parent account to show them as one line, and **▸** to show them again.
@@ -148,7 +154,7 @@ src/
   data/          Default offices and the COA chart of accounts
   utils/         Statement calculations, audit checks, Excel import/export
   live_edit/     Live statement preview shown during data entry
-  context/       Light/dark mode, colour theme and text size
+  context/       Light/dark mode and text size
 desktop/         Desktop app and installer settings
 docs/reference/  Sample statement PDFs used as reference (not shipped with the app)
 ```

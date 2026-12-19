@@ -7,6 +7,9 @@
  * or committed to the project as data/starting-data.json so new installs start with it.
  */
 
+import { diffStores, recordHistory } from './changeHistory';
+import type { FinancialDataStore } from '../types/fs';
+
 const PREFIX = 'deped_ro6_';
 export const BACKUP_APP_ID = 'deped-ro6-financial-statements';
 
@@ -27,6 +30,7 @@ const PERSONAL_KEYS = new Set([
   'deped_ro6_feedback_log_v1',
   'deped_ro6_collapsed_subaccounts_v1',
   'deped_ro6_starting_data_applied_v1',
+  'deped_ro6_tour_done_v1',
 ]);
 
 const KEY_DATA = 'deped_ro6_fs_data_v1';
@@ -229,6 +233,7 @@ function mergeYears(backup: AppBackup) {
  * doesn't have yet. Other offices are left exactly as they are.
  */
 export function restoreAddOffices(backup: AppBackup, officeIds: string[]) {
+  const before = readJson<FinancialDataStore>(localStorage.getItem(KEY_DATA), {});
   const ids = new Set(officeIds);
   mergeById(KEY_DIVISIONS, backup);
   mergeById(KEY_LINE_ITEMS, backup);
@@ -239,10 +244,15 @@ export function restoreAddOffices(backup: AppBackup, officeIds: string[]) {
   mergeYears(backup);
   mergeAliases(backup.data);
   localStorage.setItem(KEY_DATA_KEEP_MARKER, 'true');
+  recordHistory(
+    'Added offices from a backup',
+    diffStores(before, readJson<FinancialDataStore>(localStorage.getItem(KEY_DATA), {}))
+  );
 }
 
 /** "Replace everything": this computer's data becomes exactly the backup's (screen preferences stay). */
-export function restoreReplaceAll(backup: AppBackup) {
+export function restoreReplaceAll(backup: AppBackup, logIt = true) {
+  const before = readJson<FinancialDataStore>(localStorage.getItem(KEY_DATA), {});
   allAppKeys()
     .filter((k) => !PERSONAL_KEYS.has(k))
     .forEach((k) => localStorage.removeItem(k));
@@ -250,6 +260,12 @@ export function restoreReplaceAll(backup: AppBackup) {
     if (k.startsWith(PREFIX) && !PERSONAL_KEYS.has(k) && typeof v === 'string') localStorage.setItem(k, v);
   });
   localStorage.setItem(KEY_DATA_KEEP_MARKER, 'true');
+  if (logIt) {
+    recordHistory(
+      'Replaced everything from a backup',
+      diffStores(before, readJson<FinancialDataStore>(localStorage.getItem(KEY_DATA), {}))
+    );
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -283,7 +299,7 @@ export function applyStartingData() {
     const isFreshInstall =
       !localStorage.getItem(KEY_DATA) && !localStorage.getItem(KEY_LINE_ITEMS) && !localStorage.getItem(KEY_DIVISIONS);
     if (isFreshInstall) {
-      restoreReplaceAll(OFFICIAL_DATA);
+      restoreReplaceAll(OFFICIAL_DATA, false);
       localStorage.setItem(KEY_STARTING_APPLIED, OFFICIAL_DATA.createdAt);
     } else {
       mergeAliases(OFFICIAL_DATA.data);

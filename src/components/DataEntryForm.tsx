@@ -33,6 +33,7 @@ import {
   AlertCircle,
   Calculator,
   Upload,
+  Keyboard,
   Info,
   X,
   PanelRight, // [live_edit]
@@ -40,6 +41,16 @@ import {
 import { ConfirmModal } from './ConfirmModal';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { BudgetComparisonEntryTable } from './BudgetComparisonEntryTable';
+import { TypeAmountsModal } from './TypeAmountsModal';
+import { useLockedYears } from '../utils/lockedYears';
+
+const TYPE_STATEMENT_NAMES: Record<FinancialStatementType, string> = {
+  position: 'Balance Sheet',
+  performance: 'Income & Expenses',
+  cash_flows: 'Cash Flows',
+  net_assets: 'Net Assets / Equity',
+  budget_comparison: 'Budget vs. Actual',
+};
 import { ExcelPositionImportModal, MultiStatementSaveItem } from './ExcelPositionImportModal';
 import { TipsButton } from './TipsButton';
 import { calculateCashFlowsSummary } from '../utils/cashFlowCalculations';
@@ -125,6 +136,8 @@ interface DataEntryFormProps {
   budgetDraftsByKey?: Record<string, BudgetComparisonDraft>;
   onBudgetDraftChange?: (draftKey: string, draft: BudgetComparisonDraft | null) => void;
   onLiveEditLayoutChange?: (isExpandedDocked: boolean) => void;
+  /** Opens Settings → Data Bank (the full list of saved amounts). */
+  onOpenDataBank?: () => void;
 }
 
 const EMPTY_TOP_DRAFT: TopEntryDraft = {
@@ -156,6 +169,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   budgetDraftsByKey,
   onBudgetDraftChange,
   onLiveEditLayoutChange,
+  onOpenDataBank,
 }) => {
   // Financial Statement selection (synced across views when controlled)
   const [internalStatement, setInternalStatement] = useState<FinancialStatementType>('position');
@@ -454,6 +468,8 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
 
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [isTypeAmountsOpen, setIsTypeAmountsOpen] = useState(false);
+  const lockedYearsForEntry = useLockedYears();
   const skipNextSaveMsgClearRef = useRef(false);
 
   // Confirmation for discarding staged entries
@@ -1024,99 +1040,11 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
       /* [live_edit] Side-by-side wrapper around Data Entry column + LiveEditStatementPanel */
       <div className="flex flex-col xl:flex-row gap-5 items-start">
       <div className="@container flex-1 min-w-0 w-full space-y-6">
-      {/* Batch & Quick Data Entry Card */}
-      <div className="civic-card overflow-visible transition-colors">
-        {/* Header with Plain-English Title and Actions */}
-        <div className="px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between border-b border-th-border gap-x-4 gap-y-3">
-          <div className="flex-[1_1_17rem] min-w-[min(100%,17rem)]">
-            <h3 className="font-display text-base sm:text-lg font-bold text-th-text flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-2">
-                <Layers className="w-4 h-4 text-th-accent-text shrink-0" />
-                <span>Quick Add &amp; Batch Entry</span>
-              </span>
-              {validStagedCount > 0 && (
-                <span className="text-xs font-semibold text-th-accent-text whitespace-nowrap">
-                  · {validStagedCount} ready
-                </span>
-              )}
-              <TipsButton heading="Quick Add & Batch Tips">
-                <p>
-                  Add figures one by one below or upload an Excel file, then click{' '}
-                  <strong className="text-th-text font-bold">&quot;Save All Entries&quot;</strong>{' '}
-                  to record them.
-                </p>
-                <p className="pt-2 border-t border-th-border">
-                  Select or type any account from the official list. Missing hyphens and spaces are matched automatically (for example, typing{' '}
-                  <strong className="text-th-text font-bold">
-                    &quot;{activeEncodingMeta.batchExampleTyped}&quot;
-                  </strong>{' '}
-                  suggests{' '}
-                  <strong className="text-th-text font-bold">
-                    &quot;{activeEncodingMeta.batchExampleMatched}&quot;
-                  </strong>
-                  ).
-                </p>
-                <div className="pt-2 border-t border-th-border space-y-1">
-                  <div className="font-bold text-th-text">Fast Keyboard Shortcuts:</div>
-                  <ul className="list-disc pl-4 space-y-0.5">
-                    <li>Use ↑ and ↓ arrow keys to highlight an option</li>
-                    <li>Press Tab or Enter to select &amp; enter amount</li>
-                    <li>Enter on amount advances to next line</li>
-                    <li>
-                      <strong className="text-th-text font-bold">Shift + Enter</strong> to Save All
-                    </li>
-                  </ul>
-                </div>
-              </TipsButton>
-            </h3>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-[38px] text-sm font-bold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover px-3.5 py-1.5 rounded-lg border border-th-excel-border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-              title="Upload any financial statement Excel (.xlsx, .xls) file with Year headers (e.g. 2025, 2024) and line items before amounts"
-            >
-              <Upload className="w-4 h-4 shrink-0" />
-              <span>Upload Excel</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleAddStagedRow}
-              className="min-h-[38px] text-sm font-semibold text-th-text bg-th-surface hover:bg-th-subtle border border-th-border-strong px-3 py-1.5 rounded-lg transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-4 h-4 text-th-muted shrink-0" />
-              <span>Row</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleAdd5StagedRows}
-              className="min-h-[38px] text-sm font-semibold text-th-text bg-th-surface hover:bg-th-subtle border border-th-border-strong px-3 py-1.5 rounded-lg transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-4 h-4 text-th-muted shrink-0" />
-              <span>5 Rows</span>
-            </button>
-            {/* [live_edit] Toggle button for Live Financial Statement side preview */}
-            <button
-              type="button"
-              onClick={() => setIsLiveEditOpen((prev) => !prev)}
-              className={`min-h-[38px] text-sm font-semibold px-3 py-1.5 rounded-lg border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                isLiveEditOpen
-                  ? 'bg-th-accent text-th-accent-fg border-th-accent'
-                  : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
-              }`}
-              title="Open or hide a live report preview beside your entries"
-            >
-              <PanelRight className="w-4 h-4 shrink-0" />
-              <span>Live Preview</span>
-            </button>
-          </div>
-        </div>
-
+      {/* Add amounts: upload an Excel file (main way) or type them in */}
+      <div className="civic-card p-5 sm:p-6 space-y-4">
         {uploadFeedback && (
           <div
-            className={`mx-5 sm:mx-6 mt-4 px-4 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2 border ${
+            className={`px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 border ${
               uploadFeedback.isError
                 ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800'
                 : 'bg-th-subtle text-th-text border-th-border-strong'
@@ -1130,516 +1058,68 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <span>{uploadFeedback.message}</span>
           </div>
         )}
-
-        {/* PRIMARY DATA ENTRY & ENCODING STATION (Flat Surface Band, No Nested Card) */}
-        <div className="px-5 sm:px-6 py-4 bg-th-subtle/35 border-b border-th-border">
-
-          <form onSubmit={handleAddTopItemToBatch} className="space-y-3">
-            <div className="flex flex-wrap items-end gap-3">
-              {/* Step 1: Searchable Combobox */}
-              <div className="flex-[1_1_17rem] min-w-[min(100%,17rem)]">
-                <label className="block text-xs font-bold text-th-muted mb-1.5 whitespace-nowrap">
-                  Line Item Account
-                </label>
-                <SearchableLineItemSelect
-                  inputRef={topLineItemInputRef}
-                  lineItems={encodableStatementLineItems}
-                  selectedItemId={topSelectedItemId}
-                  rawText={topRawText}
-                  onChangeRawText={setTopRawText}
-                  isInvalid={isTopInvalid}
-                  onSelectItem={(itemId, itemName) => {
-                    setTopSelectedItemId(itemId);
-                    if (itemName) setTopRawText(itemName);
-                  }}
-                  onSelectAndNext={() => {
-                    topAmountInputRef.current?.focus();
-                    topAmountInputRef.current?.select();
-                  }}
-                  placement="bottom"
-                  placeholder={activeEncodingMeta.topPlaceholder}
-                />
-              </div>
-
-              {/* Step 2: Amount Input */}
-              <div className="flex-[1_1_11rem] @2xl:flex-none @2xl:w-52">
-                <label className="block text-xs font-bold text-th-muted mb-1.5 whitespace-nowrap">
-                  Amount (₱)
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-th-muted font-mono text-base font-bold">
-                    ₱
-                  </span>
-                  <input
-                    ref={topAmountInputRef}
-                    type="text"
-                    value={topAmountInput}
-                    onChange={(e) => setTopAmountInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && e.shiftKey) {
-                        e.preventDefault();
-                        handleSaveAllStagedToDatabase(e);
-                        return;
-                      }
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddTopItemToBatch();
-                      }
-                    }}
-                    placeholder="0.00"
-                    className="w-full h-[46px] pl-8 pr-3.5 py-2 text-base font-mono font-bold tabular-nums text-right bg-th-input border border-th-border-strong rounded-lg text-th-text focus:outline-hidden focus:border-th-accent focus:ring-2 focus:ring-th-accent/20"
-                  />
-                </div>
-              </div>
-
-              {/* Step 3: Add to Batch Button */}
-              <div className="w-full @xl:w-auto shrink-0">
-                <button
-                  type="submit"
-                  disabled={!topSelectedItemId && !topRawText.trim()}
-                  className="w-full @xl:w-auto h-[46px] py-2 px-5 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
-                >
-                  <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
-                  <span>Add to Batch</span>
-                </button>
-              </div>
-            </div>
-
-            {topSameNameVariants.length > 1 ? (
-              <div className="p-3 rounded-xl bg-th-surface border-2 border-th-border-strong space-y-2 animate-in fade-in shadow-2xs">
-                <div className="text-xs sm:text-sm font-bold text-th-text flex items-center justify-between gap-2">
-                  <span>
-                    Choose which &quot;{topSameNameVariants[0].name}&quot; line item to add to:
-                  </span>
-                  {!topSelectedItemDetail && (
-                    <span className="text-xs font-bold text-amber-700 dark:text-amber-300">
-                      Select 1 option
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 gap-1.5">
-                  {topSameNameVariants.map((variant, vIdx) => {
-                    const isChosen = topSelectedItemId === variant.id;
-                    return (
-                      <button
-                        key={variant.id}
-                        type="button"
-                        onClick={() => {
-                          setTopSelectedItemId(variant.id);
-                          setTopRawText(variant.name);
-                          setTopFeedbackMsg(null);
-                          topAmountInputRef.current?.focus();
-                        }}
-                        className={`w-full text-left px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                          isChosen
-                            ? 'bg-th-accent/15 border-th-accent text-th-text font-bold ring-1 ring-th-accent/30'
-                            : 'bg-th-subtle/60 border-th-border hover:border-th-border-strong text-th-muted hover:text-th-text'
-                        }`}
-                      >
-                        <span className="min-w-0 truncate">
-                          <span className="font-bold text-th-text mr-1.5">
-                            Option {vIdx + 1}
-                            {variant.section === 'NON_OPERATING' ? ' (Default)' : ''}:
-                          </span>
-                          <span>{formatItemPlacementPath(variant)}</span>
-                          <span className="text-th-muted"> → {variant.name}</span>
-                        </span>
-                        {isChosen ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-th-accent-text shrink-0">
-                            <Check className="w-3.5 h-3.5" />
-                            Selected
-                          </span>
-                        ) : (
-                          <span className="text-xs font-bold text-th-muted shrink-0">
-                            Choose
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              (topSelectedItemDetail || topAmountInput.trim() !== '') && (
-                <div className="px-3.5 py-2 rounded-xl bg-th-surface border border-th-border-strong shadow-2xs animate-in fade-in flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs sm:text-sm">
-                  <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                    {topSelectedItemDetail && (
-                      <>
-                        <span className="font-bold text-th-text">Selected:</span>
-                        <span className="font-bold text-th-text">{topSelectedItemDetail.name}</span>
-                        <span className="text-th-muted" aria-hidden="true">·</span>
-                        <span className="text-th-muted font-medium">{formatItemPlacementPath(topSelectedItemDetail)}</span>
-                        {topSelectedItemDetail.isContra && (
-                          <span className="px-1.5 py-0.5 rounded bg-th-subtle text-th-text text-xs font-bold border border-th-border-strong">
-                            Contra Account
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  {topAmountInput.trim() !== '' && (
-                    <div className="flex items-center gap-2.5 shrink-0 ml-auto">
-                      <span className="font-mono font-semibold text-th-muted tabular-nums">
-                        ₱ {formatAccounting(parseNumberInput(topAmountInput))}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setTopAmountInput('')}
-                        className="text-xs text-th-muted hover:text-red-600 dark:hover:text-red-400 font-semibold cursor-pointer underline"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )
-            )}
-          </form>
-
-          {topFeedbackMsg && (
-            <div className="mt-3.5 p-3 bg-th-surface text-base text-th-text font-bold rounded-xl border-2 border-th-border-strong flex items-center gap-2.5 animate-in fade-in shadow-xs">
-              <Check className="w-5 h-5 text-th-accent-text" />
-              <span>{topFeedbackMsg}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Staging Rows Table */}
-        <div className="p-5 sm:p-6">
-        <form
-          onSubmit={handleSaveAllStagedToDatabase}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && e.shiftKey) {
-              e.preventDefault();
-              handleSaveAllStagedToDatabase(e);
-            }
-          }}
-        >
-          {stagedEntries.length === 0 ? (
-            <div className="py-1 flex items-center gap-2 text-sm text-th-muted">
-              <span>No pending entries — quick-add above, click + Row, or upload Excel.</span>
-              <TipsButton heading="About the Pending Batch List">
-                <p>
-                  Accounts added via <strong className="text-th-text">Quick Add</strong> or <strong className="text-th-text">Upload Excel</strong> appear here for final review before saving to the official ledger.
-                </p>
-              </TipsButton>
-            </div>
-          ) : (
-            <>
-          {/* If there are invalid/unrecognized items highlighted in red, display clear notice */}
-          {invalidStagedCount > 0 && (
-            <div className="mb-4 px-4 py-3 bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 rounded-lg flex flex-wrap items-center justify-between gap-3 text-sm animate-in fade-in">
-              <div className="flex items-center gap-2.5 text-red-950 dark:text-red-100 min-w-0">
-                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
-                <span>
-                  <strong>{invalidStagedCount} line item{invalidStagedCount > 1 ? 's are' : ' is'} highlighted in red</strong> because {invalidStagedCount > 1 ? 'they do' : 'it does'} not exist in the official line items database.
-                </span>
-              </div>
-              <span className="text-xs text-red-800 dark:text-red-300 font-bold">
-                Saving will offer to save valid items only.
-              </span>
-            </div>
-          )}
-
-          {/* Live Batch Tape Summary & Running Total Bar */}
-          <div className="mb-3 px-1 flex flex-wrap items-center justify-between gap-3 text-sm">
-            <div className="flex items-center gap-3 flex-wrap text-th-muted">
-              <span className="inline-flex items-center gap-1.5 font-bold text-th-text">
-                <Calculator className="w-4 h-4 text-th-muted shrink-0" />
-                <span>Pending Batch</span>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                <strong className="text-th-text font-mono">{stagedEntries.length}</strong> rows
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                <strong className="text-th-text font-mono">{validStagedCount}</strong> ready
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                Total <strong className="text-th-text font-mono text-base ml-1">₱ {formatAccounting(stagedBatchTotal)}</strong>
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {stagedEntries.some((r) => !r.lineItemId && !r.rawText?.trim() && !r.amount?.trim()) && (
-                <button
-                  type="button"
-                  onClick={handleClearEmptyStagedRows}
-                  className="text-xs font-bold text-th-muted hover:text-th-text hover:underline cursor-pointer"
-                  title="Removes unused blank rows from the batch table"
-                >
-                  Clear Blank Rows
-                </button>
-              )}
-            </div>
+        {saveSuccessMsg && (
+          <div className="p-3.5 bg-th-subtle text-th-text border border-th-border-strong rounded-xl text-base font-bold flex items-center gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-th-accent-text shrink-0" />
+            <span>{saveSuccessMsg}</span>
           </div>
-
-          <div className="border border-th-border-strong rounded-xl mb-5 overflow-visible bg-th-surface">
-            <div className="bg-th-table-head px-4 py-2.5 border-b border-th-border rounded-t-xl flex @lg:hidden items-center justify-between text-xs font-bold text-th-table-head-fg uppercase tracking-wider">
-              <span>Staged Entries</span>
-              <span>Line Item &amp; Balance</span>
-            </div>
-            <div className="bg-th-table-head px-5 py-3 border-b border-th-border rounded-t-xl hidden @lg:grid @lg:grid-cols-12 gap-3 text-xs font-bold text-th-table-head-fg uppercase tracking-wider">
-              <div className="col-span-1 text-center">#</div>
-              <div className="col-span-6 @2xl:col-span-7">Line Item (Type to Search)</div>
-              <div className="col-span-4 @2xl:col-span-3 text-right">Amount (₱ Balance)</div>
-              <div className="col-span-1" aria-hidden="true" />
-            </div>
-
-            <div className="divide-y divide-th-border overflow-visible rounded-b-xl">
-              {stagedEntries.map((row, idx) => {
-                  const isThisRowDropdownOpen = activeDropdownRowId === row.id;
-                  // Line items dropdown opens on top so it is never cut off and choices are easy to see
-                  const preferredPlacement = 'top';
-                  const isInvalid = isRowLineItemInvalid(row);
-                  const rowVariants = getRowSameNameVariants(row);
-
-                return (
-                  <div
-                    key={row.id}
-                    className={`px-3.5 sm:px-4 py-3 grid grid-cols-12 gap-2.5 @lg:gap-3.5 items-start hover:bg-th-subtle transition-colors ${
-                      isThisRowDropdownOpen ? 'relative z-50 bg-th-subtle' : 'relative z-auto'
-                    }`}
-                  >
-                    <div className="col-span-6 @lg:col-span-1 @lg:order-1 flex items-center @lg:justify-center font-mono text-sm @lg:text-base font-bold text-th-text pt-1 @lg:pt-2.5">
-                      <span className="@lg:hidden mr-1.5 text-xs uppercase font-sans text-th-muted">Row</span>
-                      {idx + 1}
-                    </div>
-
-                    {/* Searchable Combobox with Arrow Navigation, Tab/Enter Selection & Red Highlight when not in database */}
-                    <div className="col-span-12 @lg:col-span-6 @2xl:col-span-7 @lg:order-2 space-y-2">
-                      <SearchableLineItemSelect
-                        inputRef={(el) => {
-                          lineItemInputRefs.current[row.id] = el;
-                        }}
-                        lineItems={encodableStatementLineItems}
-                        selectedItemId={row.lineItemId}
-                        rawText={row.rawText}
-                        onChangeRawText={(text) => handleUpdateStagedRow(row.id, 'rawText', text)}
-                        isInvalid={isInvalid}
-                        onSelectItem={(itemId, itemName) => {
-                          setStagedEntries((prev) =>
-                            prev.map((r) =>
-                              r.id === row.id
-                                ? { ...r, lineItemId: itemId, rawText: itemName !== undefined ? itemName : r.rawText }
-                                : r
-                            )
-                          );
-                        }}
-                        onSelectAndNext={() => {
-                          const amtInput = amountInputRefs.current[row.id];
-                          if (amtInput) {
-                            amtInput.focus();
-                            amtInput.select();
-                          }
-                        }}
-                        placement={preferredPlacement}
-                        onOpenStateChange={(isOpen) => setActiveDropdownRowId(isOpen ? row.id : null)}
-                        placeholder={activeEncodingMeta.rowPlaceholder}
-                      />
-
-                      {rowVariants.length > 1 && (
-                        <div className="rounded-xl bg-th-subtle/80 border border-th-border-strong p-2.5 space-y-1.5">
-                          <div className="text-xs font-bold text-th-text flex items-center justify-between gap-2">
-                            <span>
-                              Choose which &quot;{rowVariants[0].name}&quot; line item to add to:
-                            </span>
-                            {!row.lineItemId && (
-                              <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                                Select 1 option
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            {rowVariants.map((variant, vIdx) => {
-                              const isChosen = row.lineItemId === variant.id;
-                              return (
-                                <button
-                                  key={variant.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setStagedEntries((prev) =>
-                                      prev.map((r) =>
-                                        r.id === row.id
-                                          ? { ...r, lineItemId: variant.id, rawText: variant.name }
-                                          : r
-                                      )
-                                    );
-                                  }}
-                                  className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                                    isChosen
-                                      ? 'bg-th-accent/15 border-th-accent text-th-text font-bold ring-1 ring-th-accent/30'
-                                      : 'bg-th-surface border-th-border hover:border-th-border-strong text-th-muted hover:text-th-text'
-                                  }`}
-                                >
-                                  <span className="min-w-0 truncate">
-                                    <span className="font-bold text-th-text mr-1.5">
-                                      Option {vIdx + 1}
-                                      {variant.section === 'NON_OPERATING' ? ' (Default)' : ''}:
-                                    </span>
-                                    <span>{formatItemPlacementPath(variant)}</span>
-                                    <span className="text-th-muted"> → {variant.name}</span>
-                                  </span>
-                                  {isChosen ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-th-accent-text shrink-0">
-                                      <Check className="w-3.5 h-3.5" />
-                                      Selected
-                                    </span>
-                                  ) : (
-                                    <span className="text-[11px] font-bold text-th-muted shrink-0">
-                                      Choose
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      {row.aggregationRecord && (
-                        <div className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800 px-3 py-1.5 text-xs text-sky-900 dark:text-sky-200 flex items-center gap-2 flex-wrap">
-                          <Info className="w-3.5 h-3.5 text-sky-700 dark:text-sky-300 shrink-0" />
-                          <span className="font-bold">
-                            {row.aggregationRecord.aggregationReason === 'duplicate_entries'
-                              ? 'Aggregated from duplicate entries'
-                              : row.aggregationRecord.wasAggregated
-                              ? 'This account has been aggregated'
-                              : 'Parent matched sub-items'}
-                          </span>
-                          <span>
-                            ({row.aggregationRecord.components.length} {row.aggregationRecord.aggregationReason === 'duplicate_entries' ? 'entries' : `sub-item${row.aggregationRecord.components.length === 1 ? '' : 's'}`} · Total ₱{formatAccounting(row.aggregationRecord.totalAmount)})
-                          </span>
-                          {row.aggregationRecord.aggregationNote && (
-                            <span className="w-full text-[11px] text-sky-800 dark:text-sky-300 font-medium">
-                              Note: {row.aggregationRecord.aggregationNote}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Amount Input with Auto-Advance to Next Line Item & Shift+Enter Save */}
-                    <div className="col-span-12 @lg:col-span-4 @2xl:col-span-3 @lg:order-3">
-                      <div className="relative">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-th-muted font-mono text-base font-bold">
-                          ₱
-                        </span>
-                        <input
-                          ref={(el) => {
-                            amountInputRefs.current[row.id] = el;
-                          }}
-                          type="text"
-                          value={row.amount}
-                          onChange={(e) => handleUpdateStagedRow(row.id, 'amount', e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && e.shiftKey) {
-                              e.preventDefault();
-                              handleSaveAllStagedToDatabase(e);
-                              return;
-                            }
-
-                            if (e.key === 'Enter' || e.key === 'Tab') {
-                              if (!e.shiftKey) {
-                                e.preventDefault();
-                                if (idx < stagedEntries.length - 1) {
-                                  const nextRow = stagedEntries[idx + 1];
-                                  const nextInput = lineItemInputRefs.current[nextRow.id];
-                                  if (nextInput) {
-                                    nextInput.focus();
-                                    nextInput.select();
-                                  }
-                                } else {
-                                  // At the last row: automatically append a new row and focus it!
-                                  const newRowId = `stage-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
-                                  setStagedEntries((prev) => [
-                                    ...prev,
-                                    { id: newRowId, lineItemId: '', amount: '' },
-                                  ]);
-                                  setRowToFocusAfterRender(newRowId);
-                                }
-                              }
-                            }
-                          }}
-                          placeholder="0.00"
-                          className="w-full pl-8 pr-4 py-3 text-base font-mono font-bold tabular-nums text-right bg-th-input border-2 border-th-border-strong text-th-text rounded-xl focus:outline-hidden focus:ring-2 focus:ring-th-accent focus:border-th-accent shadow-2xs"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Delete row */}
-                    <div className="col-span-6 col-start-7 row-start-1 @lg:col-span-1 @lg:col-start-auto @lg:row-start-auto @lg:order-4 flex justify-end @lg:justify-center">
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveStagedRow(row.id)}
-                        className="min-w-[40px] min-h-[40px] @lg:min-w-[44px] @lg:min-h-[44px] flex items-center justify-center text-th-muted hover:text-red-700 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/50 border border-transparent hover:border-red-200 dark:hover:border-red-800 transition-colors cursor-pointer"
-                        title="Remove row"
-                        aria-label={`Remove row ${idx + 1}`}
-                      >
-                        <Trash2 className="w-5 h-5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Form Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
-            <div className="flex items-center gap-3 flex-wrap">
-              <button
-                type="button"
-                onClick={handleAddStagedRow}
-                className="px-4 sm:px-5 py-2.5 min-h-[44px] text-sm sm:text-base font-bold text-th-text bg-th-subtle border border-th-border-strong hover:bg-th-subtle-hover rounded-xl transition-colors inline-flex items-center gap-2 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="w-5 h-5 text-th-muted shrink-0" />
-                <span>Add Row</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsDiscardConfirmOpen(true)}
-                className="px-4 sm:px-5 py-2.5 min-h-[44px] text-sm sm:text-base font-semibold text-th-muted hover:text-red-700 dark:hover:text-red-400 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <RotateCcw className="w-5 h-5 shrink-0" />
-                <span>Clear Form</span>
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 w-full @2xl:w-auto justify-end">
-              {invalidStagedCount > 0 && (
-                <span className="text-sm sm:text-base text-red-800 dark:text-red-300 font-bold flex items-center gap-2 bg-red-50 dark:bg-red-950/60 px-4 py-2.5 rounded-xl border border-red-300 dark:border-red-800">
-                  <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
-                  <span>{invalidStagedCount} unrecognized line item{invalidStagedCount > 1 ? 's' : ''}</span>
-                </span>
-              )}
-
-              <button
-                type="submit"
-                disabled={validStagedCount === 0 && invalidStagedCount === 0}
-                className="w-full @sm:w-auto px-5 sm:px-7 py-3 min-h-[48px] text-sm sm:text-base font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-md transition-all flex items-center justify-center gap-2.5 text-center cursor-pointer"
-              >
-                <Check className="w-5 h-5 shrink-0" />
-                <span>
-                  Save All {validStagedCount > 0 ? `(${validStagedCount})` : ''} Entries to Database
-                </span>
-              </button>
-            </div>
-          </div>
-            </>
-          )}
-
-          {saveSuccessMsg && (
-            <div className="mt-4 p-3.5 bg-th-subtle text-th-text border border-th-border-strong rounded-lg text-sm font-bold flex items-center gap-2.5 animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4 text-th-accent-text shrink-0" />
-              <span>{saveSuccessMsg}</span>
-            </div>
-          )}
-        </form>
+        )}
+        <div className="grid gap-4 md:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            data-tour="upload"
+            className="group text-left rounded-2xl p-5 bg-th-accent text-th-accent-fg hover:bg-th-accent-hover cursor-pointer flex items-start gap-4"
+          >
+            <span className="p-3 rounded-xl bg-white/15 shrink-0">
+              <Upload className="w-6 h-6" />
+            </span>
+            <span>
+              <span className="block text-lg font-bold">Upload Excel</span>
+              <span className="block text-sm opacity-90 mt-0.5">
+                Recommended. Choose your statement file; you check it before anything is saved.
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsTypeAmountsOpen(true)}
+            className="text-left rounded-2xl p-5 bg-th-surface border-2 border-th-border-strong hover:bg-th-subtle-hover cursor-pointer flex items-start gap-4"
+          >
+            <span className="p-3 rounded-xl bg-th-subtle shrink-0 text-th-accent-text">
+              <Keyboard className="w-6 h-6" />
+            </span>
+            <span>
+              <span className="block text-lg font-bold text-th-text">Type amounts</span>
+              <span className="block text-sm text-th-muted mt-0.5">
+                Type or fix amounts account by account, laid out like the statement.
+              </span>
+            </span>
+          </button>
         </div>
       </div>
+      {isTypeAmountsOpen && (
+        <TypeAmountsModal
+          statementName={TYPE_STATEMENT_NAMES[selectedStatement]}
+          allLineItems={lineItems}
+          items={encodableStatementLineItems}
+          officeId={selectedDivisionId}
+          officeName={currentDivision?.name || ''}
+          year={selectedYear}
+          isLocked={lockedYearsForEntry.has(selectedYear)}
+          dataStore={dataStore}
+          showBalanceCheck={selectedStatement === 'position'}
+          onClose={() => setIsTypeAmountsOpen(false)}
+          onSave={(entries, removedIds) => {
+            if (entries.length > 0) onSaveBatchAmounts(selectedYear, selectedDivisionId, entries);
+            removedIds.forEach((id) => onDeleteAmount(selectedYear, selectedDivisionId, id));
+            setSaveSuccessMsg(
+              `Saved ${entries.length + removedIds.length} change${entries.length + removedIds.length === 1 ? '' : 's'} for ${currentDivision?.name} (FY ${selectedYear}).`
+            );
+            setIsTypeAmountsOpen(false);
+          }}
+        />
+      )}
 
       {/* Saved Balances for this Office & Fiscal Year */}
       <div className="civic-card overflow-hidden transition-colors">
@@ -1649,7 +1129,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             <div className="flex-[1_1_18rem] min-w-[min(100%,18rem)]">
               <h4 className="font-display text-base sm:text-lg font-bold text-th-text flex items-center gap-2 flex-wrap">
                 <FileText className="w-4 h-4 text-th-accent-text shrink-0" />
-                <span>Saved Balances</span>
+                <span>Saved for {currentDivision?.name}, FY {selectedYear}</span>
                 <TipsButton heading="Saved Balances Ledger">
                   <p>
                     {showZeroBalancesInLedger
@@ -1660,6 +1140,16 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               </h4>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+            {onOpenDataBank && (
+              <button
+                type="button"
+                onClick={onOpenDataBank}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-sm font-bold text-th-text bg-th-surface border border-th-border-strong hover:bg-th-subtle-hover rounded-lg cursor-pointer shrink-0"
+              >
+                See all in Data Bank
+              </button>
+            )}
             <button
               type="button"
               onClick={onNavigateToViewFS}
@@ -1668,77 +1158,9 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
               <span>View Report</span>
               <ChevronRight className="w-4 h-4 shrink-0" />
             </button>
-          </div>
-
-          {/* Row 2: Tidy Action Toolbar */}
-          <div className="pt-3 border-t border-th-border flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowZeroBalancesInLedger(!showZeroBalancesInLedger)}
-                className="px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-semibold text-th-text bg-th-surface border border-th-border-strong rounded-lg hover:bg-th-subtle-hover transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {showZeroBalancesInLedger ? (
-                  <EyeOff className="w-3.5 h-3.5 text-th-muted shrink-0" />
-                ) : (
-                  <Eye className="w-3.5 h-3.5 text-th-muted shrink-0" />
-                )}
-                <span>{showZeroBalancesInLedger ? 'Hide Zeroes' : 'Show All'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSelectMultipleMode((prev) => !prev);
-                  setSelectedRecordedIds([]);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isSelectMultipleMode
-                    ? 'bg-th-primary text-th-primary-fg border-th-primary'
-                    : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle-hover'
-                }`}
-              >
-                <span>{isSelectMultipleMode ? 'Cancel Select' : 'Select'}</span>
-              </button>
-
-              {selectedRecordedIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setPendingDeleteSelectedRecorded(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                >
-                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Delete ({selectedRecordedIds.length})</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (deletedHistory.length === 0) return;
-                  const last = deletedHistory[deletedHistory.length - 1];
-                  onSaveBatchAmounts(last.year, last.divisionId, last.entries);
-                  setDeletedHistory((prev) => prev.slice(0, -1));
-                }}
-                disabled={deletedHistory.length === 0}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-semibold rounded-lg border border-th-border-strong bg-th-surface text-th-text hover:bg-th-subtle-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title={deletedHistory.length > 0 ? 'Undo last delete' : 'Nothing to undo'}
-              >
-                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                <span>Undo</span>
-              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setIsDeleteAllConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-semibold text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Reset all balances to zero for this division and year"
-            >
-              <Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
-              <span>Reset to Zero</span>
-            </button>
           </div>
+
         </div>
 
         {/* Aggregated Accounts Notice Banner for Saved Division Data */}
@@ -2018,367 +1440,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           </div>
         )}
 
-        {/* Ledger Search Filter */}
-        <div className="px-4 sm:px-6 py-3 bg-th-subtle/40 border-b border-th-border flex flex-col @lg:flex-row items-stretch @lg:items-center gap-3">
-          <input
-            type="text"
-            value={ledgerSearch}
-            onChange={(e) => setLedgerSearch(e.target.value)}
-            placeholder="Search recorded accounts..."
-            className="flex-1 min-w-0 px-3.5 py-2 text-sm bg-th-input border border-th-border-strong rounded-lg text-th-text font-medium placeholder:text-th-muted focus:outline-hidden focus:border-th-accent"
-          />
-          <span className="self-start @lg:self-auto text-xs font-semibold text-th-muted whitespace-nowrap tabular-nums">
-            {ledgerAccountsList.length} {showZeroBalancesInLedger ? 'accounts' : 'items'}
-          </span>
-        </div>
-
-        {/* Ledger Table or Empty State */}
-        {ledgerAccountsList.length === 0 ? (
-          <div className="py-12 px-6 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-th-subtle border border-th-border flex items-center justify-center mx-auto mb-3 text-th-muted">
-              <FileText className="w-6 h-6" />
-            </div>
-            <h5 className="text-base sm:text-lg font-bold text-th-text">
-              No balances recorded yet for {currentDivision?.name} (FY {selectedYear})
-            </h5>
-            <p className="text-sm text-th-muted mt-1">
-              Encode or upload amounts above, or show empty accounts to edit directly.
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowZeroBalancesInLedger(true)}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-th-text bg-th-subtle hover:bg-th-subtle-hover border border-th-border-strong rounded-xl transition-colors cursor-pointer"
-            >
-              <Eye className="w-4 h-4" />
-              <span>Show All Accounts (Include Zeroes)</span>
-            </button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto max-h-[580px]">
-            <table className="w-full text-left text-base border-collapse">
-              <thead className="bg-th-table-head text-sm font-bold text-th-table-head-fg uppercase tracking-wider border-b-2 border-th-border sticky top-0 z-10">
-                <tr>
-                  {isSelectMultipleMode && (() => {
-                    const selectableLedgerIds = ledgerAccountsList
-                      .filter((i) => {
-                        const isEditable2024 =
-                          selectedYear === '2024' &&
-                          ((selectedStatement === 'cash_flows' && i.id === 'cf-sum-beg-cash') ||
-                            (selectedStatement === 'net_assets' && i.id === 'na-beg-balance'));
-                        return !NON_ENCODABLE_SUMMARY_IDS.has(i.id) || isEditable2024;
-                      })
-                      .map((i) => i.id);
-                    const allSelectableSelected =
-                      selectableLedgerIds.length > 0 &&
-                      selectableLedgerIds.every((id) => selectedRecordedIds.includes(id));
-
-                    return (
-                      <th
-                        onClick={() => {
-                          if (allSelectableSelected) {
-                            setSelectedRecordedIds([]);
-                          } else {
-                            setSelectedRecordedIds(selectableLedgerIds);
-                          }
-                        }}
-                        className="py-3.5 px-4 w-14 text-center cursor-pointer select-none"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={allSelectableSelected}
-                          onChange={() => {}}
-                          className="w-5 h-5 rounded border-white/40 text-th-accent accent-th-accent focus:ring-th-accent cursor-pointer pointer-events-none"
-                          aria-label="Select all recorded balances"
-                        />
-                      </th>
-                    );
-                  })()}
-                  <th className="py-3.5 px-6">Official Account Title</th>
-                  <th className="py-3.5 px-6">Classification & Group</th>
-                  <th className="py-3.5 px-6 text-right">Balance (₱)</th>
-                  <th className="py-3.5 px-6 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-th-border">
-                {ledgerAccountsList.map((item) => {
-                  const amt = currentDbEntries[item.id] || 0;
-                  const hasValue = currentDbEntries[item.id] !== undefined && currentDbEntries[item.id] !== 0;
-                  const isEditable2024Jan1 =
-                    selectedYear === '2024' &&
-                    ((selectedStatement === 'cash_flows' && item.id === 'cf-sum-beg-cash') ||
-                      (selectedStatement === 'net_assets' && item.id === 'na-beg-balance'));
-                  const isAutoComputedCashFlow = NON_ENCODABLE_SUMMARY_IDS.has(item.id) && !isEditable2024Jan1;
-                  const aggRec = divisionAggMap[item.id];
-                  const showAggBadge = Boolean(aggRec && hasValue);
-                  const isAggExpanded = Boolean(expandedLedgerAggIds[item.id]);
-
-                  return (
-                    <tr
-                      key={item.id}
-                      onClick={() => {
-                        if (!isSelectMultipleMode || isAutoComputedCashFlow) return;
-                        setSelectedRecordedIds((prev) =>
-                          prev.includes(item.id)
-                            ? prev.filter((id) => id !== item.id)
-                            : [...prev, item.id]
-                        );
-                      }}
-                      className={`hover:bg-th-subtle transition-colors ${
-                        isSelectMultipleMode && !isAutoComputedCashFlow ? 'cursor-pointer select-none' : ''
-                      } ${
-                        hasValue ? 'bg-th-subtle/40' : ''
-                      }`}
-                    >
-                      {isSelectMultipleMode && (
-                        <td className="py-3.5 px-4 text-center">
-                          {!isAutoComputedCashFlow && (
-                            <input
-                              type="checkbox"
-                              checked={selectedRecordedIds.includes(item.id)}
-                              onChange={() => {}}
-                              className="w-5 h-5 rounded border-th-border-strong text-th-accent accent-th-accent focus:ring-th-accent cursor-pointer pointer-events-none"
-                              aria-label={`Select ${item.name}`}
-                            />
-                          )}
-                        </td>
-                      )}
-                      <td className="py-3.5 px-6 font-medium text-th-text">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <span
-                            className={`text-base font-bold ${
-                              item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID
-                                ? 'text-red-700 dark:text-red-400'
-                                : 'text-th-text'
-                            }`}
-                          >
-                            {item.name}
-                          </span>
-                          {item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID && (
-                            <span className="text-xs text-red-800 dark:text-red-200 bg-red-50 dark:bg-red-950/60 px-2.5 py-0.5 rounded-md font-bold border border-red-300 dark:border-red-700">
-                              Temporary Notice · Excluded from Consolidated FS
-                            </span>
-                          )}
-                          {showAggBadge && aggRec && (
-                            <>
-                              <span className="inline-flex items-center gap-1 text-xs text-sky-900 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/60 px-2.5 py-0.5 rounded-md font-bold border border-sky-300 dark:border-sky-700">
-                                <Info className="w-3.5 h-3.5 shrink-0" />
-                                <span>
-                                  {aggRec.aggregationReason === 'duplicate_entries'
-                                    ? 'Aggregated from duplicate entries'
-                                    : aggRec.wasAggregated
-                                    ? 'This account has been aggregated'
-                                    : 'Parent matched sub-items'}
-                                </span>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setExpandedLedgerAggIds((prev) => ({
-                                    ...prev,
-                                    [item.id]: !prev[item.id],
-                                  }));
-                                }}
-                                className="inline-flex items-center gap-1 text-xs font-bold text-sky-800 dark:text-sky-300 hover:underline px-2 py-0.5 rounded-md bg-sky-100/70 dark:bg-sky-900/40 border border-sky-200 dark:border-sky-800 cursor-pointer"
-                              >
-                                {isAggExpanded ? (
-                                  <ChevronUp className="w-3.5 h-3.5" />
-                                ) : (
-                                  <ChevronDown className="w-3.5 h-3.5" />
-                                )}
-                                <span>
-                                  {isAggExpanded ? 'Hide' : 'View'} breakdown ({aggRec.components.length})
-                                </span>
-                              </button>
-                            </>
-                          )}
-                          {item.id === 'cf-sum-beg-cash' && (
-                            <span className="text-xs text-th-muted font-medium">
-                              · {selectedYear === '2024' ? 'Editable 2024' : 'Prior Dec 31'}
-                            </span>
-                          )}
-                          {(item.id === 'cf-sum-end-cash' ||
-                            item.id === 'cf-sum-net-inc-dec' ||
-                            item.id === 'na-restated-balance' ||
-                            item.id === 'na-end-balance') && (
-                            <span className="text-xs text-th-muted font-medium">
-                              · Auto
-                            </span>
-                          )}
-                          {item.id === 'na-beg-balance' && (
-                            <span className="text-xs text-th-muted font-medium">
-                              · {selectedYear === '2024' ? 'Editable 2024' : 'Auto'}
-                            </span>
-                          )}
-                          {item.isContra && (
-                            <span className="text-xs text-amber-700 dark:text-amber-300 font-medium">
-                              · Contra
-                            </span>
-                          )}
-                        </div>
-                        {item.subgroup && (
-                          <div className="text-xs text-th-muted mt-0.5">
-                            {item.subgroup}
-                          </div>
-                        )}
-                        {showAggBadge && aggRec && isAggExpanded && (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="mt-2.5 p-3 rounded-lg bg-sky-50/90 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800 text-xs space-y-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-2 font-bold text-sky-950 dark:text-sky-100">
-                              <span>Aggregated Line Items &amp; Amounts</span>
-                              {aggRec.sourceFileName && (
-                                <span className="font-normal text-sky-800 dark:text-sky-300 truncate max-w-[220px]">
-                                  Source: {aggRec.sourceFileName}
-                                </span>
-                              )}
-                            </div>
-                            {aggRec.aggregationNote && (
-                              <div className="text-[11px] font-semibold text-sky-900 dark:text-sky-200">
-                                Note: {aggRec.aggregationNote}
-                              </div>
-                            )}
-                            {aggRec.components.map((comp, cIdx) => (
-                              <div
-                                key={`${item.id}-comp-${cIdx}`}
-                                className={`flex items-center justify-between gap-3 ${
-                                  comp.isParentOriginal ? 'text-sky-900 dark:text-sky-200 font-semibold' : 'text-th-muted'
-                                }`}
-                              >
-                                <span>
-                                  {comp.label}
-                                  {comp.excelRowNumber ? ` (Excel Row ${comp.excelRowNumber})` : ''}
-                                </span>
-                                <span className="font-mono font-semibold text-th-text shrink-0">
-                                  ₱ {formatAccounting(comp.amount)}
-                                </span>
-                              </div>
-                            ))}
-                            <div className="pt-1.5 border-t border-sky-200 dark:border-sky-800 flex items-center justify-between gap-3 font-bold text-sky-950 dark:text-sky-100">
-                              <span>
-                                {aggRec.wasAggregated ? 'Total Recorded (Aggregated)' : 'Recorded Parent Balance'}
-                              </span>
-                              <span className="font-mono">₱ {formatAccounting(aggRec.totalAmount)}</span>
-                            </div>
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-6 text-sm text-th-muted">
-                        <div className="font-bold text-th-text">{item.subsection}</div>
-                        <div className="text-sm text-th-muted">{item.group}</div>
-                      </td>
-
-                      <td
-                        className={`py-3.5 px-6 text-right font-mono tabular-nums text-base ${
-                          hasValue ? 'font-bold text-th-text' : 'text-th-muted font-medium'
-                        }`}
-                      >
-                        {isEditable2024Jan1 && isEditingJan1_2024 ? (
-                          <input
-                            type="text"
-                            value={jan1_2024Input}
-                            onChange={(e) => setJan1_2024Input(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleSaveJan1_2024();
-                              } else if (e.key === 'Escape') {
-                                setIsEditingJan1_2024(false);
-                              }
-                            }}
-                            placeholder="0.00"
-                            className="w-44 ml-auto px-3 py-1.5 text-right font-mono font-bold bg-th-input border-2 border-th-accent rounded-lg text-th-text focus:outline-hidden"
-                          />
-                        ) : item.isContra && amt > 0 ? (
-                          `(${formatAccounting(amt)})`
-                        ) : (
-                          formatAccounting(amt)
-                        )}
-                      </td>
-
-                      <td className="py-3 px-6 text-right">
-                        {isAutoComputedCashFlow ? (
-                          <span className="text-xs font-medium text-th-muted">
-                            Auto
-                          </span>
-                        ) : isEditable2024Jan1 ? (
-                          isEditingJan1_2024 ? (
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={handleSaveJan1_2024}
-                                className="inline-flex items-center gap-1 text-xs font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Save</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setIsEditingJan1_2024(false)}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-th-text bg-th-subtle hover:bg-th-subtle-hover px-3 py-1.5 rounded-lg border border-th-border-strong transition-colors cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={handleStartEditJan1_2024}
-                                className="text-xs sm:text-sm font-semibold text-th-text hover:text-th-primary-fg hover:bg-th-primary px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border-strong transition-colors cursor-pointer"
-                              >
-                                {hasValue ? 'Adjust' : 'Set Jan 1'}
-                              </button>
-                              {hasValue && (
-                                <button
-                                  type="button"
-                                  onClick={() => setPendingDeleteRecordedItem(item)}
-                                  className="text-th-muted hover:text-red-700 dark:hover:text-red-400 p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
-                                  title="Reset to zero"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              )}
-                            </div>
-                          )
-                        ) : (
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStagedEntries((prev) => [
-                                  { id: `stage-edit-${item.id}`, lineItemId: item.id, amount: amt !== 0 ? amt.toString() : '' },
-                                  ...prev,
-                                ]);
-                                window.scrollTo({ top: 220, behavior: 'smooth' });
-                              }}
-                              className="min-h-[36px] text-xs sm:text-sm font-semibold text-th-text hover:text-th-primary-fg hover:bg-th-primary px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border-strong transition-colors cursor-pointer"
-                            >
-                              {hasValue ? 'Edit' : 'Add'}
-                            </button>
-                            {hasValue && (
-                              <button
-                                type="button"
-                                onClick={() => setPendingDeleteRecordedItem(item)}
-                                className="min-w-[36px] min-h-[36px] flex items-center justify-center text-th-muted hover:text-red-700 dark:hover:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 border border-transparent hover:border-red-200 dark:hover:border-red-800 transition-colors cursor-pointer"
-                                title="Reset to zero"
-                                aria-label={`Reset ${item.name} to zero`}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
       </div>
       {isLiveEditOpen && (

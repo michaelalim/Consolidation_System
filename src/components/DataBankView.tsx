@@ -4,6 +4,7 @@ import { calculateReport } from '../utils/calculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import { getComparativeYear, YEAR_RANGE } from '../utils/yearUtils';
 import { TipsButton } from './TipsButton';
+import { ConfirmModal } from './ConfirmModal';
 import { Search, Database, Download, Edit3, Check, Filter, Trash2, X } from 'lucide-react';
 
 interface DataBankViewProps {
@@ -15,6 +16,8 @@ interface DataBankViewProps {
   onSaveAmount: (year: string, divisionId: string, lineItemId: string, amount: number) => void;
   /** Asks to delete every saved amount (all offices, all years). */
   onDeleteAll: () => void;
+  /** Removes one office's saved amounts for one year. */
+  onClearOfficeYear?: (year: string, officeId: string) => void;
 }
 
 export const DataBankView: React.FC<DataBankViewProps> = ({
@@ -25,7 +28,9 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
   dataStore,
   onSaveAmount,
   onDeleteAll,
+  onClearOfficeYear,
 }) => {
+  const [confirmClearOffice, setConfirmClearOffice] = useState(false);
   const [selectedDivisionFilter, setSelectedDivisionFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedClassificationFilter, setSelectedClassificationFilter] = useState<string>('all');
@@ -258,6 +263,16 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
               <p>Click the pencil on a row to change that amount.</p>
             </TipsButton>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          {onClearOfficeYear && selectedDivisionFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setConfirmClearOffice(true)}
+              className="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg cursor-pointer whitespace-nowrap"
+            >
+              Clear this office's FY {selectedYear}
+            </button>
+          )}
           <button
             type="button"
             onClick={onDeleteAll}
@@ -266,10 +281,24 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
             <Trash2 className="w-4 h-4 shrink-0" />
             Delete all data
           </button>
+          </div>
+          <ConfirmModal
+            isOpen={confirmClearOffice}
+            title={`Clear ${divisions.find((d) => d.id === selectedDivisionFilter)?.name || 'this office'}'s FY ${selectedYear}?`}
+            message={`This removes every saved amount for this office in FY ${selectedYear}. Other offices and years are not touched.`}
+            confirmLabel="Yes, clear it"
+            cancelLabel="Cancel"
+            variant="danger"
+            onConfirm={() => {
+              onClearOfficeYear?.(selectedYear, selectedDivisionFilter);
+              setConfirmClearOffice(false);
+            }}
+            onCancel={() => setConfirmClearOffice(false)}
+          />
         </div>
 
         <div className="overflow-x-auto max-h-[600px]">
-          <table className="w-full text-left text-sm border-collapse">
+          <table className="app-table w-full text-left text-sm border-collapse">
             <thead className="bg-th-table-head text-th-table-head-fg font-bold sticky top-0 z-10 border-b border-th-border text-xs uppercase tracking-wider">
               <tr>
                 <th className="py-3 px-4 min-w-[260px]">Account Title</th>

@@ -19,6 +19,7 @@ import { formatBudgetComparisonNumber } from '../utils/budgetComparisonCalculati
 import { calculateCashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
 import { SearchableLineItemSelect } from './SearchableLineItemSelect';
+import { useLockedYears } from '../utils/lockedYears';
 import {
   DraftStatementPreview,
   DraftAuditColumnMarker,
@@ -1075,6 +1076,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   const [isDbCheckOpen, setIsDbCheckOpen] = useState<boolean>(false);
   const [isSummaryTotalsOpen, setIsSummaryTotalsOpen] = useState<boolean>(false);
   const [isChecksCollapsed, setIsChecksCollapsed] = useState<boolean>(false);
+  // Finished (locked) years are only compared, never saved over
+  const lockedYears = useLockedYears();
   const [expandedAggRowIds, setExpandedAggRowIds] = useState<Record<string, boolean>>({});
   const [manualBegCash2024, setManualBegCash2024] = useState<number | null>(null);
   const [isEditingModalBegCash2024, setIsEditingModalBegCash2024] = useState<boolean>(false);
@@ -2620,17 +2623,19 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         enabledTargets.length > 1 && Number(target.targetYear) < Number(newestEnabledYear);
       const defaultVerifyOnly = isPriorComparativeYear && comparison.hasExistingData;
       const overrideKey = `${target.id}::${target.targetYear}`;
-      const isVerifyOnly = verifyOnlyOverrides[overrideKey] ?? defaultVerifyOnly;
+      const isLocked = lockedYears.has(target.targetYear);
+      const isVerifyOnly = isLocked || (verifyOnlyOverrides[overrideKey] ?? defaultVerifyOnly);
 
       return {
         target,
         comparison,
         isPriorComparativeYear,
         isVerifyOnly,
+        isLocked,
         overrideKey,
       };
     });
-  }, [enabledTargets, deferredRows, encodableItemsForActiveSheet, dataStore, effectiveDivisionId, verifyOnlyOverrides, activeSheetStatement]);
+  }, [enabledTargets, deferredRows, encodableItemsForActiveSheet, dataStore, effectiveDivisionId, verifyOnlyOverrides, activeSheetStatement, lockedYears]);
 
   const existingDbComparisons = useMemo(
     () => dbComparisonEntries.filter((entry) => entry.comparison.hasExistingData),
@@ -3980,6 +3985,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           sheetEnabledTargets.length > 1 && Number(target.targetYear) < Number(newestYr);
         const defaultVerifyOnly = isPriorComp && comp.hasExistingData;
         const overrideKey = `${target.id}::${target.targetYear}`;
+        if (lockedYears.has(target.targetYear)) return false;
         const isVerifyOnly = sheetVerifyOverrides[overrideKey] ?? defaultVerifyOnly;
         return !isVerifyOnly;
       });
@@ -5739,7 +5745,25 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               });
             }
 
-            const savedDiffering = existingDbComparisons.filter(({ comparison }) => !comparison.isFullMatch);
+            const lockedInFile = Array.from(new Set(enabledTargets.map((t) => t.targetYear))).filter((y) =>
+              lockedYears.has(y)
+            );
+            if (lockedInFile.length > 0) {
+              checks.push({
+                key: 'locked',
+                tone: 'info',
+                title: (
+                  <>
+                    FY {lockedInFile.join(' and FY ')} {lockedInFile.length === 1 ? 'is' : 'are'} locked (finished).
+                  </>
+                ),
+                detail: <>It is only compared with this file and stays as saved. Unlock it in Settings → Finished years.</>,
+                actions: <></>,
+              });
+            }
+            const savedDiffering = existingDbComparisons.filter(
+              ({ comparison, target }) => !comparison.isFullMatch && !lockedYears.has(target.targetYear)
+            );
             if (savedDiffering.length > 0) {
               const yrs = savedDiffering.map(({ target }) => `FY ${target.targetYear}`).join(' and ');
               const replacing = savedDiffering.filter((c) => !c.isVerifyOnly).map(({ target }) => `FY ${target.targetYear}`);

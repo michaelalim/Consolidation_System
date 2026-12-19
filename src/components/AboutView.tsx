@@ -1,46 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { User } from 'firebase/auth';
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  ClipboardCopy,
-  Download,
-  ExternalLink,
-  Info,
-  LogOut,
-  Mail,
-  MessageSquarePlus,
-  Send,
-  Trash2,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, ClipboardCopy, Info, Mail, MessageSquarePlus } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
-import { ConfirmModal } from './ConfirmModal';
 import { UserGuide } from './UserGuide';
-import {
-  FEEDBACK_RECIPIENT_EMAIL,
-  getGmailAccessToken,
-  googleSignInForGmail,
-  initGmailAuth,
-  sendFeedbackEmailViaGmail,
-  signOutGmail,
-} from '../utils/gmailFeedback';
 
-export interface FeedbackEntry {
-  id: string;
-  createdAt: string;
-  senderName: string;
-  category: 'General Feedback' | 'Balance / Audit Issue' | 'Account Mapping' | 'Feature Request';
-  officeContext: string;
-  statementContext: string;
-  subject: string;
-  message: string;
-  emailedTo?: string;
-  emailedAt?: string;
-}
+/** Where feedback emails go. */
+export const FEEDBACK_RECIPIENT_EMAIL = 'alim.michaeljasonp@gmail.com';
 
-const FEEDBACK_STORAGE_KEY = 'deped_ro6_feedback_log_v1';
+const CATEGORIES = ['General feedback', 'Balance / check problem', 'Account matching', 'Idea for a new feature'] as const;
 
 const STATEMENT_LABELS: Record<FinancialStatementType, string> = {
   position: 'Balance Sheet (Financial Position)',
@@ -63,265 +30,35 @@ export const AboutView: React.FC<AboutViewProps> = ({
   selectedStatement,
   onNavigateTab,
 }) => {
-  const [senderName, setSenderName] = useState('');
-  const [category, setCategory] = useState<FeedbackEntry['category']>('General Feedback');
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(CATEGORIES[0]);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
-  const [includeActiveContext, setIncludeActiveContext] = useState(true);
-  const [submitStatusMessage, setSubmitStatusMessage] = useState<string | null>(null);
-  const [lastSubmittedEntry, setLastSubmittedEntry] = useState<FeedbackEntry | null>(null);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [gmailUser, setGmailUser] = useState<User | null>(null);
-  const [needsGmailAuth, setNeedsGmailAuth] = useState<boolean>(!getGmailAccessToken());
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [isSendingEmail, setIsSendingEmail] = useState(false);
-  const [pendingSendEntry, setPendingSendEntry] = useState<{
-    entry: FeedbackEntry;
-    existingEntryId?: string;
-  } | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [copiedAll, setCopiedAll] = useState(false);
+  const [includeContext, setIncludeContext] = useState(true);
+  const [copied, setCopied] = useState(false);
 
-  const [feedbackLog, setFeedbackLog] = useState<FeedbackEntry[]>(() => {
+  const emailSubject = `[DepEd RO6 FS] ${category}${subject.trim() ? `: ${subject.trim()}` : ''}`;
+  const emailBody = [
+    name.trim() ? `From: ${name.trim()}` : null,
+    includeContext ? `Where: ${currentOfficeName}, FY ${selectedYear}, ${STATEMENT_LABELS[selectedStatement]}` : null,
+    '',
+    message.trim(),
+  ]
+    .filter((l) => l !== null)
+    .join('\n');
+  const mailto = `mailto:${FEEDBACK_RECIPIENT_EMAIL}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+
+  const copyText = async () => {
     try {
-      const saved = localStorage.getItem(FEEDBACK_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Ignore malformed storage
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    const unsubscribe = initGmailAuth(
-      (user) => {
-        setGmailUser(user);
-        setNeedsGmailAuth(false);
-      },
-      () => {
-        setGmailUser(null);
-        setNeedsGmailAuth(true);
-      }
-    );
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(feedbackLog));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [feedbackLog]);
-
-  const buildEntryFromForm = (): FeedbackEntry => ({
-    id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    createdAt: new Date().toISOString(),
-    senderName:
-      senderName.trim() || gmailUser?.displayName || gmailUser?.email || 'User / Reviewer',
-    category,
-    officeContext: includeActiveContext
-      ? `${currentOfficeName} (FY ${selectedYear})`
-      : 'General / All Offices',
-    statementContext: includeActiveContext ? STATEMENT_LABELS[selectedStatement] : 'Whole App',
-    subject: subject.trim() || `${category} Note`,
-    message: message.trim(),
-  });
-
-  const handleGoogleSignIn = async (): Promise<boolean> => {
-    setAuthError(null);
-    setIsLoggingIn(true);
-    try {
-      const result = await googleSignInForGmail();
-      if (result) {
-        setGmailUser(result.user);
-        setNeedsGmailAuth(false);
-        return true;
-      }
-      return false;
-    } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'Google sign-in did not complete.'
-      );
-      return false;
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
-
-  const handleGoogleSignOut = async () => {
-    setAuthError(null);
-    await signOutGmail();
-    setGmailUser(null);
-    setNeedsGmailAuth(true);
-  };
-
-  const buildMailtoHref = (item: FeedbackEntry): string => {
-    const emailSubject = `[DepEd RO6 FS Feedback] [${item.category}] ${item.subject}`;
-    const body = [
-      `Category: ${item.category}`,
-      `From: ${item.senderName}`,
-      `Workspace: ${item.officeContext} · ${item.statementContext}`,
-      '',
-      item.message,
-    ].join('\n');
-    return `mailto:${FEEDBACK_RECIPIENT_EMAIL}?subject=${encodeURIComponent(
-      emailSubject
-    )}&body=${encodeURIComponent(body)}`;
-  };
-
-  const handleSubmitFeedback = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!message.trim()) return;
-    setAuthError(null);
-
-    const entry = buildEntryFromForm();
-    if (!needsGmailAuth && getGmailAccessToken()) {
-      setPendingSendEntry({ entry });
-      return;
-    }
-
-    setFeedbackLog((prev) => [entry, ...prev]);
-    setLastSubmittedEntry(entry);
-    setSubject('');
-    setMessage('');
-    setSubmitStatusMessage(
-      'Feedback saved! No sign-in required — use "Open in Email App" below or optional Gmail to email it.'
-    );
-  };
-
-  const handleConfirmSendEmail = async () => {
-    if (!pendingSendEntry) return;
-    const { entry, existingEntryId } = pendingSendEntry;
-    setPendingSendEntry(null);
-    setAuthError(null);
-    setIsSendingEmail(true);
-
-    try {
-      await sendFeedbackEmailViaGmail({
-        senderName: entry.senderName,
-        category: entry.category,
-        officeContext: entry.officeContext,
-        statementContext: entry.statementContext,
-        subject: entry.subject,
-        message: entry.message,
-      });
-
-      const sentAt = new Date().toISOString();
-      if (existingEntryId) {
-        setFeedbackLog((prev) =>
-          prev.map((item) =>
-            item.id === existingEntryId
-              ? { ...item, emailedTo: FEEDBACK_RECIPIENT_EMAIL, emailedAt: sentAt }
-              : item
-          )
-        );
-      } else {
-        setFeedbackLog((prev) => [
-          { ...entry, emailedTo: FEEDBACK_RECIPIENT_EMAIL, emailedAt: sentAt },
-          ...prev,
-        ]);
-        setSubject('');
-        setMessage('');
-      }
-
-      setLastSubmittedEntry(null);
-      setSubmitStatusMessage(`Feedback emailed to ${FEEDBACK_RECIPIENT_EMAIL}.`);
-      window.setTimeout(() => setSubmitStatusMessage(null), 5000);
-    } catch (err) {
-      const errMsg =
-        err instanceof Error ? err.message : 'Unable to send feedback email.';
-      setAuthError(errMsg);
-      if (!getGmailAccessToken()) {
-        setNeedsGmailAuth(true);
-      }
-      if (!existingEntryId) {
-        setFeedbackLog((prev) => [entry, ...prev]);
-      }
-    } finally {
-      setIsSendingEmail(false);
-    }
-  };
-
-  const handleRequestResendSaved = async (item: FeedbackEntry) => {
-    setAuthError(null);
-    if (needsGmailAuth || !getGmailAccessToken()) {
-      const signedIn = await handleGoogleSignIn();
-      if (!signedIn) return;
-    }
-    setPendingSendEntry({ entry: item, existingEntryId: item.id });
-  };
-
-  const formatEntryText = (item: FeedbackEntry) => {
-    const dateStr = new Date(item.createdAt).toLocaleString('en-PH', {
-      year: 'numeric',
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    return [
-      `[${item.category}] ${item.subject}`,
-      `From: ${item.senderName} | Date: ${dateStr}`,
-      `Context: ${item.officeContext} · ${item.statementContext}`,
-      `Feedback: ${item.message}`,
-    ].join('\n');
-  };
-
-  const handleCopySingle = async (item: FeedbackEntry) => {
-    try {
-      await navigator.clipboard.writeText(formatEntryText(item));
-      setCopiedId(item.id);
-      window.setTimeout(() => setCopiedId((curr) => (curr === item.id ? null : curr)), 2000);
-    } catch {
-      // Clipboard blocked in restricted frame
-    }
-  };
-
-  const handleCopyAll = async () => {
-    if (feedbackLog.length === 0) return;
-    const text = [
-      'DepEd Region VI Financial Statement System — Feedback Log',
-      '========================================================',
-      '',
-      feedbackLog.map(formatEntryText).join('\n\n--------------------------------------------------------\n\n'),
-    ].join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedAll(true);
-      window.setTimeout(() => setCopiedAll(false), 2000);
+      await navigator.clipboard.writeText(`To: ${FEEDBACK_RECIPIENT_EMAIL}\nSubject: ${emailSubject}\n\n${emailBody}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard blocked
     }
   };
 
-  const handleDownloadLog = () => {
-    if (feedbackLog.length === 0) return;
-    const text = [
-      'DepEd Region VI Financial Statement System — Feedback Log',
-      `Exported: ${new Date().toLocaleString('en-PH')}`,
-      '========================================================================',
-      '',
-      feedbackLog.map(formatEntryText).join('\n\n------------------------------------------------------------------------\n\n'),
-    ].join('\n');
-
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `DepEd-RO6-FS-Feedback-${new Date().toISOString().slice(0, 10)}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleDeleteEntry = (id: string) => {
-    setFeedbackLog((prev) => prev.filter((item) => item.id !== id));
-  };
+  const field = 'w-full min-h-[42px] px-3 py-2 rounded-lg bg-th-input border border-th-border-strong text-base text-th-text';
 
   return (
     <div className="w-full space-y-6 pb-10">
@@ -355,6 +92,13 @@ export const AboutView: React.FC<AboutViewProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => window.dispatchEvent(new Event('deped-ro6:start-tour'))}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold bg-th-subtle text-th-text border border-th-border hover:bg-th-subtle-hover transition-colors cursor-pointer"
+            >
+              Show the welcome tour
+            </button>
+            <button
+              type="button"
               onClick={() => onNavigateTab('consolidated')}
               className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold bg-th-subtle text-th-text border border-th-border hover:bg-th-subtle-hover transition-colors cursor-pointer"
             >
@@ -366,355 +110,79 @@ export const AboutView: React.FC<AboutViewProps> = ({
 
       <UserGuide onNavigateTab={onNavigateTab} />
 
-      {/* Feedback */}
-      <section className="civic-card p-6 sm:p-7 transition-colors space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-th-border">
-          <div className="flex items-center gap-2.5">
-            <MessageSquarePlus className="w-5 h-5 text-th-accent-text shrink-0" />
-            <div>
-              <h2 className="font-display text-xl font-bold text-th-text">
-                Feedback &amp; Notes
-              </h2>
-              <p className="text-xs sm:text-sm text-th-muted">
-                No sign-in needed to save feedback. You can send notes via your device&apos;s email app to{' '}
-                <strong className="text-th-text">{FEEDBACK_RECIPIENT_EMAIL}</strong>, or optionally sign in with Google to send straight from this page.
-              </p>
-            </div>
+      {/* Feedback: opens the computer's email app, no sign-in */}
+      <section className="civic-card p-6 sm:p-7 space-y-4">
+        <div className="flex items-start gap-2.5 pb-3 border-b border-th-border">
+          <MessageSquarePlus className="w-5 h-5 text-th-accent-text shrink-0 mt-1" />
+          <div>
+            <h2 className="font-display text-xl font-bold text-th-text">Send feedback</h2>
+            <p className="text-sm text-th-muted">
+              Found a problem or have an idea? Write it here and click <strong className="text-th-text">Email feedback</strong>.
+              Your email app opens with the message ready to send to{' '}
+              <strong className="text-th-text">{FEEDBACK_RECIPIENT_EMAIL}</strong>.
+            </p>
           </div>
-
-          {feedbackLog.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyAll}
-                className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold bg-th-subtle text-th-text border border-th-border hover:bg-th-subtle-hover inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                {copiedAll ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <ClipboardCopy className="w-3.5 h-3.5" />
-                )}
-                <span>{copiedAll ? 'Copied All' : 'Copy All Notes'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadLog}
-                className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold bg-th-primary text-th-primary-fg hover:opacity-95 inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download .TXT</span>
-              </button>
-            </div>
-          )}
         </div>
-
-        {authError && (
-          <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs sm:text-sm text-red-700 dark:text-red-300 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{authError}</span>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Submission Form */}
-          <form onSubmit={handleSubmitFeedback} className="lg:col-span-6 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-th-text mb-1">
-                  Your Name or Office (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
-                  placeholder="e.g., Audit Team / SDO Iloilo"
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm text-th-text placeholder:text-th-muted focus:outline-hidden focus:ring-2 focus:ring-th-accent/40"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-th-text mb-1">
-                  What is this about?
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as FeedbackEntry['category'])}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm font-medium text-th-text focus:outline-hidden focus:ring-2 focus:ring-th-accent/40 cursor-pointer"
-                >
-                  <option value="General Feedback">General Feedback</option>
-                  <option value="Balance / Audit Issue">Balance / Audit Issue</option>
-                  <option value="Account Mapping">Account Mapping</option>
-                  <option value="Feature Request">Feature Request</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-th-text mb-1">
-                Short Title
-              </label>
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="e.g., Excel row mismatch or idea for new feature"
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-th-input border border-th-border-strong text-sm text-th-text placeholder:text-th-muted focus:outline-hidden focus:ring-2 focus:ring-th-accent/40"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-th-text mb-1">
-                Your Message <span className="text-red-600 dark:text-red-400">*</span>
-              </label>
-              <textarea
-                rows={4}
-                required
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Tell us what worked well, what was confusing, or what you would like improved..."
-                className="w-full px-3 py-2 rounded-lg bg-th-input border border-th-border-strong text-sm text-th-text placeholder:text-th-muted focus:outline-hidden focus:ring-2 focus:ring-th-accent/40 resize-y"
-              />
-            </div>
-
-            <label className="flex items-center gap-2 text-xs text-th-muted cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={includeActiveContext}
-                onChange={(e) => setIncludeActiveContext(e.target.checked)}
-                className="rounded border-th-border-strong cursor-pointer"
-              />
-              <span>
-                Include current screen (<strong className="text-th-text">{currentOfficeName}</strong> · FY {selectedYear} · {STATEMENT_LABELS[selectedStatement]})
-              </span>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                type="submit"
-                disabled={!message.trim() || isSendingEmail}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-th-accent text-th-accent-fg hover:bg-th-accent-hover disabled:opacity-45 disabled:cursor-not-allowed text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer shadow-xs"
-              >
-                <Send className="w-4 h-4" />
-                <span>
-                  {isSendingEmail
-                    ? 'Sending...'
-                    : !needsGmailAuth && gmailUser
-                    ? 'Send Feedback to Email'
-                    : 'Save Feedback'}
-                </span>
-              </button>
-
-              {message.trim() && (
-                <a
-                  href={buildMailtoHref(buildEntryFromForm())}
-                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-th-subtle text-th-text border border-th-border-strong hover:bg-th-subtle-hover text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Open in Email App</span>
-                </a>
-              )}
-            </div>
-
-            {submitStatusMessage && (
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 space-y-2">
-                <div className="flex items-center gap-1.5 font-bold">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{submitStatusMessage}</span>
-                </div>
-                {lastSubmittedEntry && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href={buildMailtoHref(lastSubmittedEntry)}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5 hover:bg-emerald-800 transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Open in Email App</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => handleRequestResendSaved(lastSubmittedEntry)}
-                      className="px-2.5 py-1 rounded-lg bg-th-surface text-th-text border border-th-border-strong font-bold inline-flex items-center gap-1.5 hover:bg-th-subtle-hover transition-colors cursor-pointer"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      <span>Optional: Send via Gmail</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Optional Gmail Connection Footer */}
-            <div className="pt-2 border-t border-th-border flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-th-muted min-w-0">
-                <Mail className="w-3.5 h-3.5 text-th-accent-text shrink-0" />
-                {!needsGmailAuth && gmailUser ? (
-                  <span className="truncate">
-                    Optional Gmail connected: <strong className="text-th-text">{gmailUser.email || gmailUser.displayName}</strong>
-                  </span>
-                ) : (
-                  <span>Optional: Connect Google to send directly without leaving this tab.</span>
-                )}
-              </div>
-
-              {!needsGmailAuth && gmailUser ? (
-                <button
-                  type="button"
-                  onClick={handleGoogleSignOut}
-                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle-hover inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <LogOut className="w-3 h-3" />
-                  <span>Sign Out</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={isLoggingIn}
-                  className="h-9 px-3 rounded-md bg-white hover:bg-slate-50 active:bg-slate-100 text-[#1f1f1f] border border-[#747775] text-xs font-medium inline-flex items-center gap-2 shadow-2xs transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  <svg
-                    version="1.1"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 48 48"
-                    className="w-4 h-4 shrink-0"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#EA4335"
-                      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-                    />
-                    <path
-                      fill="#4285F4"
-                      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-                    />
-                    <path fill="none" d="M0 0h48v48H0z" />
-                  </svg>
-                  <span>{isLoggingIn ? 'Signing in...' : 'Sign in with Google'}</span>
-                </button>
-              )}
-            </div>
-          </form>
-
-          {/* Saved Feedback Log */}
-          <div className="lg:col-span-6 space-y-3">
-            <h3 className="text-sm font-bold text-th-text">
-              Saved Feedback Notes ({feedbackLog.length})
-            </h3>
-
-            {feedbackLog.length === 0 ? (
-              <div className="p-6 rounded-xl border border-dashed border-th-border bg-th-subtle/25 text-center space-y-1.5">
-                <p className="text-sm font-semibold text-th-text">No notes saved yet</p>
-                <p className="text-xs text-th-muted">
-                  Sent emails and saved feedback notes appear here so you can review, copy, or download them anytime.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
-                {feedbackLog.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-3.5 rounded-xl bg-th-subtle/45 border border-th-border space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-th-primary text-th-primary-fg">
-                            {item.category}
-                          </span>
-                          {item.emailedTo && (
-                            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800">
-                              Emailed
-                            </span>
-                          )}
-                          <span className="text-sm font-bold text-th-text truncate">
-                            {item.subject}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-th-muted mt-1">
-                          {item.senderName} · {item.officeContext} ·{' '}
-                          {new Date(item.createdAt).toLocaleDateString('en-PH', {
-                            month: 'short',
-                            day: '2-digit',
-                            year: 'numeric',
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <a
-                          href={buildMailtoHref(item)}
-                          title={`Open in email app to ${FEEDBACK_RECIPIENT_EMAIL}`}
-                          className="p-1.5 rounded-lg text-th-muted hover:text-th-text hover:bg-th-subtle-hover transition-colors"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                        {!item.emailedTo && (
-                          <button
-                            type="button"
-                            onClick={() => handleRequestResendSaved(item)}
-                            title={`Send via Gmail to ${FEEDBACK_RECIPIENT_EMAIL}`}
-                            className="p-1.5 rounded-lg text-th-accent-text hover:bg-th-subtle-hover transition-colors cursor-pointer"
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleCopySingle(item)}
-                          title="Copy feedback note"
-                          className="p-1.5 rounded-lg text-th-muted hover:text-th-text hover:bg-th-subtle-hover transition-colors cursor-pointer"
-                        >
-                          {copiedId === item.id ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                          ) : (
-                            <ClipboardCopy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteEntry(item.id)}
-                          title="Delete feedback note"
-                          className="p-1.5 rounded-lg text-th-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-th-subtle-hover transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    <p className="text-xs sm:text-sm text-th-text whitespace-pre-wrap leading-relaxed">
-                      {item.message}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1">
+            <span className="text-sm font-bold text-th-text">Your name (optional)</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
+          </label>
+          <label className="space-y-1">
+            <span className="text-sm font-bold text-th-text">About</span>
+            <select value={category} onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])} className={field}>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label className="block space-y-1">
+          <span className="text-sm font-bold text-th-text">Subject (optional)</span>
+          <input value={subject} onChange={(e) => setSubject(e.target.value)} className={field} />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-sm font-bold text-th-text">Message</span>
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            rows={5}
+            placeholder="What happened, or what would you like the app to do?"
+            className={`${field} min-h-[120px]`}
+          />
+        </label>
+        <label className="flex items-center gap-2.5 text-sm text-th-text cursor-pointer">
+          <input type="checkbox" checked={includeContext} onChange={(e) => setIncludeContext(e.target.checked)} className="w-4 h-4" />
+          Include where I am in the app ({currentOfficeName}, FY {selectedYear}, {STATEMENT_LABELS[selectedStatement]})
+        </label>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href={message.trim() ? mailto : undefined}
+            aria-disabled={!message.trim()}
+            onClick={(e) => {
+              if (!message.trim()) e.preventDefault();
+            }}
+            className={`inline-flex items-center gap-2 min-h-[44px] px-5 rounded-lg text-base font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover ${
+              message.trim() ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+            }`}
+          >
+            <Mail className="w-4 h-4" />
+            Email feedback
+          </a>
+          <button
+            type="button"
+            disabled={!message.trim()}
+            onClick={copyText}
+            className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg border border-th-border-strong bg-th-surface text-sm font-bold text-th-text hover:bg-th-subtle-hover disabled:opacity-50 cursor-pointer"
+          >
+            {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <ClipboardCopy className="w-4 h-4" />}
+            {copied ? 'Copied' : 'Copy text instead'}
+          </button>
+          <span className="text-sm text-th-muted">No email app? Copy the text and paste it into Gmail or Outlook.</span>
         </div>
       </section>
-
-      <ConfirmModal
-        isOpen={pendingSendEntry !== null}
-        title="Send Feedback Email?"
-        message={
-          pendingSendEntry
-            ? `Send "${pendingSendEntry.entry.subject}" directly to ${FEEDBACK_RECIPIENT_EMAIL} using your connected Gmail account${
-                gmailUser?.email ? ` (${gmailUser.email})` : ''
-              }?`
-            : ''
-        }
-        confirmLabel="Yes, Send Email"
-        cancelLabel="Cancel"
-        variant="primary"
-        onConfirm={handleConfirmSendEmail}
-        onCancel={() => setPendingSendEntry(null)}
-      />
     </div>
   );
 };
