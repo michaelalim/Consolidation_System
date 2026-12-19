@@ -18,6 +18,9 @@ export const BACKUP_APP_ID = 'deped-ro6-financial-statements';
 const PERSONAL_KEYS = new Set([
   'deped_ro6_theme_mode_v4',
   'deped_ro6_text_scale_v1',
+  'deped_ro6_easy_view_v1',
+  'deped_ro6_fs_view_text_size_v1',
+  'deped_ro6_upload_review_text_size_v1',
   'deped_ro6_color_theme_v2',
   'deped_ro6_contrast_accent_v1',
   'deped_ro6_selected_year_v1',

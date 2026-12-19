@@ -94,12 +94,49 @@ function chooseScale(sheet: HTMLElement): number {
   }
 }
 
+/** Large print for reading: the biggest of these sizes at which the statement still fits across A4. */
+const REVIEW_SCALES = [1.4, 1.3, 1.2, 1.1, 1];
+
+function chooseReviewScale(sheet: HTMLElement): number {
+  const copy = sheet.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('.no-print').forEach((el) => el.remove());
+  copy.classList.add('fs-print-measure');
+  document.body.appendChild(copy);
+  try {
+    for (const scale of REVIEW_SCALES) {
+      copy.style.width = `${PAGE_WIDTH / scale}px`;
+      if (copy.scrollWidth <= PAGE_WIDTH / scale + 1) return scale;
+    }
+    return 1;
+  } finally {
+    copy.remove();
+  }
+}
+
+const isReviewPrint = () => document.documentElement.getAttribute('data-print-mode') === 'review';
+
+/**
+ * Prints a large-print copy for reading and checking, marked "Review copy – not for submission".
+ * The official printout is not affected.
+ */
+export function printReviewCopy() {
+  const root = document.documentElement;
+  root.setAttribute('data-print-mode', 'review');
+  const done = () => {
+    root.removeAttribute('data-print-mode');
+    window.removeEventListener('afterprint', done);
+  };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+
 /** Runs for every way of printing, including Ctrl+P and "Print all 5 statements". */
 export function installStatementPrint() {
   window.addEventListener('beforeprint', () => {
+    const review = isReviewPrint();
     document.querySelectorAll<HTMLElement>('.fs-paper').forEach((sheet) => {
       markKeepWithNext(sheet);
-      sheet.style.setProperty('--fs-print-scale', chooseScale(sheet).toFixed(3));
+      sheet.style.setProperty('--fs-print-scale', (review ? chooseReviewScale(sheet) : chooseScale(sheet)).toFixed(3));
     });
   });
 }

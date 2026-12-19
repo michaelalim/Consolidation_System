@@ -12,10 +12,12 @@ import {
   Settings,
   Download,
   ClipboardCheck,
+  TrendingUp,
 } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { useTheme } from '../context/ThemeContext';
+import { setEasyView, useEasyView } from '../utils/easyView';
 import { TextScaleMode } from '../types/theme';
 
 export const STATEMENT_CARDS: {
@@ -96,6 +98,11 @@ export const PAGE_INFO: Record<
     description: 'Which offices are done',
     icon: ClipboardCheck,
   },
+  changes: {
+    label: 'Year-to-Year Check',
+    description: 'Big changes from last year',
+    icon: TrendingUp,
+  },
   options: {
     label: 'Settings',
     description: 'Offices, accounts and data',
@@ -115,7 +122,7 @@ export const PAGE_INFO: Record<
 
 const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
   { heading: 'Enter data', items: ['entry'] },
-  { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix', 'status'] },
+  { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix', 'status', 'changes'] },
   { heading: 'Help', items: ['install'] },
 ];
 
@@ -133,6 +140,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onCloseMobile,
 }) => {
   const { isDark, setMode, textScale, setTextScale } = useTheme();
+  const easyView = useEasyView();
 
   const sidebarBody = (
     <div className="app-rail flex flex-col h-full bg-th-primary text-th-primary-fg border-r border-white/10 select-none">
@@ -285,6 +293,19 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               );
             })}
           </div>
+          <label
+            title="Stronger contrast, bigger buttons and boxes, thick outlines, no animations"
+            className="mt-2 flex items-center gap-2.5 min-h-[40px] px-2.5 rounded-lg bg-black/25 border border-white/10 text-sm font-bold text-th-primary-fg cursor-pointer select-none"
+          >
+            <input
+              type="checkbox"
+              checked={easyView}
+              onChange={(e) => setEasyView(e.target.checked)}
+              className="w-[18px] h-[18px] shrink-0 cursor-pointer accent-th-accent"
+            />
+            Easy view
+            <span className="ml-auto text-xs font-semibold text-th-primary-fg/60">bigger, clearer</span>
+          </label>
         </div>
 
         {/* User guide, always within reach */}

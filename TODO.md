@@ -23,6 +23,9 @@ Last updated: 2026-12-19.
 
 ## Known behaviour (not bugs, but worth knowing)
 
+- **UACS codes:** on screen they show after the account name (small grey text); the Excel export still puts the code before the name. Change Excel too if the user asks.
+- **Edit balances (Net Assets / Equity):** for FY 2025 and later, the Balance at January 1 is last year's closing balance, so a fix either corrects the FY 2024 opening balance or is recorded under Prior period errors.
+
 - **Assistance/Subsidy to (5021400000)** stays in the Transfers section, not under MOOE (decided 2026-11-30: keep for now).
 - **Condensed statement notes** are one shared set for all offices and years. A note typed on the Single Office Report, Region VI Consolidated or the upload preview shows in all of them.
 - Reference PDFs from AI Studio are in `docs/reference/`; they are not shipped with the app.

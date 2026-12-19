@@ -15,6 +15,7 @@ It works offline, and all data stays on your own computer.
 | See all offices added together | **Region VI Consolidated** |
 | Compare offices side by side | **Compare Offices Table** |
 | See which offices are done for the year (✓ done, ⚠ check, — missing), and print it as a checklist | **Status Board** |
+| Find accounts that changed sharply from last year (often a typing mistake) | **Year-to-Year Check** |
 | Manage offices, accounts and saved data (**Data Bank**), lock finished years, see **Change History** | **Settings** (top right) |
 | Put the app on a Windows computer (picture steps) | **How to Install** |
 | Learn how to use the app (picture steps, welcome tour) and email feedback | **About & User Guide** (bottom of the left menu) |
@@ -27,7 +28,7 @@ It works offline, and all data stays on your own computer.
 4. Net Assets / Equity (Statement of Changes in Net Assets/Equity)
 5. Budget vs. Actual (Statement of Comparison of Budget and Actual Amounts)
 
-Each statement can be shown as a **Detailed Report** or a **Condensed Summary**, printed, or exported to Excel. **Print all statements** prints (or saves as one PDF) all five statements for the office or region, with the condensed versions of the Financial Position, Financial Performance and Cash Flows right after their detailed versions, each on its own page, with page numbers.
+Each statement can be shown **Detailed** (every account) or **Condensed** (main group totals), printed, or exported to Excel. **Print all statements** prints (or saves as one PDF) all five statements for the office or region, with the condensed versions of the Financial Position, Financial Performance and Cash Flows right after their detailed versions, each on its own page, with page numbers.
 
 **Automatic checks:** the app checks that the statements agree with each other. For example, it checks that cash on the Balance Sheet matches cash on the Cash Flows statement. The result is shown at the top right (for example, "All 12 checks passed").
 
@@ -82,7 +83,12 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 - **Impairment losses:** empty "Accumulated Impairment Losses" lines are left out the same way. To list them, tick **Show empty impairment losses** in the same place.
 - **Finding your place:** on the Detailed Balance Sheet, point at any line of an account to highlight it together with its depreciation and Net Value. The highlight is never printed.
 - **Printing:** statements are always one A4 page wide and use as many pages as needed. An account is kept on one page with its Net Value, and the text size adjusts slightly when the last page would hold only a few lines.
-- **UACS codes:** click **Show UACS Codes** above a statement (or tick it on the upload preview) to put each account's code before its name. Printouts and Excel files follow the same choice. Detailed Balance Sheet and Income & Expenses only.
+- **Balance at January 1 (Net Assets/Equity):** FY 2024 keeps its own January 1 amount; from FY 2025 on it is the previous year's December 31. To correct it, open **Single Office Report → Net Assets / Equity → Edit balances** (or **Edit** beside the line). The dialog offers the Balance Sheet figures to match and, for FY 2025 and later, asks whether to correct the FY 2024 opening balance or record the difference under Prior period errors. Undo works as usual.
+- **Easier reading:** on screen, a faint dotted line runs from each account name to its amounts (printouts stay plain). **Easy view** (left menu, under Text Size) gives stronger contrast, bigger buttons and boxes, thick outlines and no animations. The top bar always shows a small **Saved** note (with the time of the last save), or what is still open and not saved.
+- **Print for reading:** a large-print copy of the statement on screen, marked "Review copy – not for submission", for checking on paper. It is under **Print ▾ → Print for reading**; **Print official copy** is unchanged.
+- **Statement toolbar:** one row: find an account, **Detailed / Condensed**, **Display ▾** (Show zero rows, Show UACS codes, statement text size) and, on the right, **Export Excel ▾** and **Print ▾** (Print official copy, Print for reading, Print all statements). On wide screens the year headings stay at the top while you scroll a long statement.
+- **Correcting an amount on the Single Office Report:** deliberately takes several steps. Click the quiet **Correct an amount…** link at the right of the section links (on Net Assets / Equity that spot holds **Edit balances…** for the Balance at January 1 instead), read the warning and turn on correction mode (an amber banner shows while it is on). Click an amount in the current-year column, type the correct figure, click **Review**, check the old and new amounts, then **Save correction**. Undo works right after. Correction mode turns off when you change office or year, and is not available for a locked year.
+- **UACS codes:** tick **Show UACS codes** above a statement (or tick it on the upload preview) to show each account's code in small text after its name (the names keep their usual indentation). Printouts follow the same choice; in Excel files the code is placed before the name. Detailed Balance Sheet and Income & Expenses only.
 - **Change History:** **Settings → Change History** lists every change to saved amounts (who did what is not tracked, only what changed and when), with the old and new amount. It is kept on this computer and included in backups.
 - **Welcome tour:** a short tour shows the main parts the first time the app opens. Run it again from **About & User Guide → Show the welcome tour**.
 - **Feedback:** **About & User Guide → Send feedback** opens your email app with the message ready to send. No sign-in is needed.
@@ -94,7 +100,7 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 - **Fiscal years** 2024 to 2026 are listed. To work on a new year, open the **Fiscal year** picker at the top and choose **+ Add FY 2027** (it always offers the next year).
 - **Updates:** the desktop app checks the download page when it opens. If there is a newer version, the **Settings** button shows a dot, and **Settings → Download update** opens the download page. Install the new file over the old one; your saved data stays.
 - **Light or dark:** the app opens in dark mode. Switch with **Light / Dark** at the bottom of the left menu.
-- **Text too small?** Use the **Text Size** buttons (A- to A++) at the bottom of the left menu.
+- **Text too small?** Use the **Text Size** buttons (A- to A++) at the bottom of the left menu. The statement pages and the uploaded-workbook review also have their own **Statement text** buttons, which change only the statement on screen (not printouts) and are remembered separately.
 
 ---
 

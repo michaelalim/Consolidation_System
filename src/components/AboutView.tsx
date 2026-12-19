@@ -183,6 +183,10 @@ export const AboutView: React.FC<AboutViewProps> = ({
           <span className="text-sm text-th-muted">No email app? Copy the text and paste it into Gmail or Outlook.</span>
         </div>
       </section>
+
+      <p className="px-1 pb-2 text-xs text-th-muted/80">
+        Made by Michael Jason P. Alim for NGAS B – Cluster 5, primarily Team 1, to assist in consolidation.
+      </p>
     </div>
   );
 };
