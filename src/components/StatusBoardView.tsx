@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { tw } from '../appVariant';
 import { CheckCircle2, AlertTriangle, Minus, Lock, Printer, ClipboardCheck } from 'lucide-react';
 import type { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
@@ -116,7 +117,7 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
           </span>
           <div className="min-w-0">
             <h2 className="text-xl font-bold text-th-text flex flex-wrap items-center gap-2">
-              Status of every office, FY {selectedYear}
+              {tw('Status of every office')}, FY {selectedYear}
               {isLocked && (
                 <span className="inline-flex items-center gap-1 text-sm font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">
                   <Lock className="w-3.5 h-3.5" /> Final
@@ -124,7 +125,7 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
               )}
             </h2>
             <p className="text-base text-th-muted mt-0.5">
-              <strong className="text-th-text">{completeOffices}</strong> of {divisions.length} offices complete
+              <strong className="text-th-text">{completeOffices}</strong> of {divisions.length} {tw('offices')} complete
               {' · '}
               <strong className="text-th-text">{divisions.length - startedOffices}</strong> not started. Click a box to
               open that statement.
@@ -156,7 +157,7 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
         <table className="app-table w-full min-w-[820px]">
           <thead>
             <tr>
-              <th className="text-left">Office</th>
+              <th className="text-left">{tw('Office')}</th>
               {STATEMENT_CARDS.map((c) => (
                 <th key={c.id} className="text-center">
                   {c.friendlyTitle}

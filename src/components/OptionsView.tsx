@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { tw } from '../appVariant';
 import { Division, LineItemDefinition, FinancialDataStore, HierarchyMetaStore, HierarchyNodeUpdate } from '../types/fs';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { DataBankView } from './DataBankView';
@@ -104,10 +105,10 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-                <span>Data &amp; Offices</span>
+                <span>{tw('Data & Offices')}</span>
                 <TipsButton heading="Settings & Management">
                   <p>
-                    Choose a section below: look up or export saved amounts (Data Bank), add or rename offices, check accounts and UACS codes (Accounts List), copy data between years or offices, or see the history of changes. Light/dark mode and text size are at the bottom of the left menu.
+                    {tw('Choose a section below: look up or export saved amounts (Data Bank), add or rename offices, check accounts and UACS codes (Accounts List), copy data between years or offices, or see the history of changes.')} Light/dark mode and text size are at the bottom of the left menu.
                   </p>
                 </TipsButton>
               </h2>
@@ -147,7 +148,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             }`}
           >
             <Building2 className="w-4 h-4" />
-            <span>Offices ({divisions.length})</span>
+            <span>{tw('Offices')} ({divisions.length})</span>
           </button>
 
           <button
@@ -503,7 +504,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
       <ConfirmModal
         isOpen={isResetBenchmarkModalOpen}
         title="Delete all saved data?"
-        message="This deletes every saved amount, for every office and every fiscal year. It cannot be undone. To keep a copy, click Cancel, then Export Data Bank first."
+        message={tw("This deletes every saved amount, for every office and every fiscal year. It cannot be undone. To keep a copy, click Cancel, then Export Data Bank first.")}
         confirmLabel="Yes, delete all data"
         cancelLabel="Cancel"
         variant="danger"

@@ -1,4 +1,5 @@
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
+import { IS_FUNDS_APP } from '../appVariant';
 
 /**
  * Heading lines for a single office's statements (not Region VI Consolidated), laid out like
@@ -18,9 +19,27 @@ export function singleOfficeHeaderLines(params: {
   showComparative: boolean;
 }): string[] {
   const { officeName, statement, isCondensed, year } = params;
+  const title = statementTitle(statement, isCondensed);
+  const date = statementDateLine(statement, year);
+  // Funds app: always the Regional Office, with the fund named where "All Funds" goes.
+  if (IS_FUNDS_APP) return ['Department of Education', 'Regional Office No. VI', title, fundLine(officeName), date];
   const office = officeName.trim() === 'Regional Office VI' ? 'Regional Office No. VI' : officeName.trim();
+  return ['Department of Education', office, title, 'All Funds', date].filter(Boolean);
+}
+
+/** "Regular" -> "Regular Fund"; a name that already says Fund is kept as it is. */
+export function fundLine(name: string): string {
+  const n = name.trim();
+  return /\bfunds?\b/i.test(n) ? n : `${n} Fund`;
+}
+
+export function statementDateLine(statement: FinancialStatementType, year: string): string {
+  return statement === 'position' ? `As at December 31, ${year}` : `For the Year Ended December 31, ${year}`;
+}
+
+export function statementTitle(statement: FinancialStatementType, isCondensed: boolean): string {
   const kind = isCondensed ? 'Condensed' : 'Detailed';
-  const title =
+  return (
     statement === 'net_assets'
       ? 'Statement of Changes in Net Assets/Equity'
       : statement === 'budget_comparison'
@@ -29,8 +48,28 @@ export function singleOfficeHeaderLines(params: {
       ? `${kind} Statement of Cash Flows`
       : statement === 'performance'
       ? `${kind} Statement of Financial Performance`
-      : `${kind} Statement of Financial Position`;
-  const date =
-    statement === 'position' ? `As at December 31, ${year}` : `For the Year Ended December 31, ${year}`;
-  return ['Department of Education', office, title, 'All Funds', date].filter(Boolean);
+      : `${kind} Statement of Financial Position`);
+}
+
+/**
+ * Heading lines of the consolidated report. Region app: "Consolidated …" statements of
+ * Regional Office No. VI. Funds app: the Regional Office's own heading (all its funds).
+ */
+export function consolidatedHeaderLines(statement: FinancialStatementType, isCondensed: boolean, year: string): string[] {
+  const title = statementTitle(statement, isCondensed);
+  return [
+    'Department of Education',
+    'Regional Office No. VI',
+    IS_FUNDS_APP ? title : `Consolidated ${title}`,
+    'All Funds',
+    statementDateLine(statement, year),
+  ];
+}
+
+/** Heading of the Budget vs. Actual draft shown while encoding. */
+export function budgetDraftHeaderLines(officeName: string, year: string, draft = false): string[] {
+  const title = `Statement of Comparison of Budget and Actual Amounts${draft ? ' (Draft)' : ''}`;
+  const date = `For the Year Ended December 31, ${year}`;
+  if (IS_FUNDS_APP) return ['Department of Education', 'Regional Office No. VI', title, fundLine(officeName), date];
+  return ['Department of Education', 'Regional Office No. VI', officeName, title, 'All Funds', date];
 }

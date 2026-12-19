@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { tw } from '../appVariant';
 import { FileSpreadsheet, ChevronDown, FileText, Layers } from 'lucide-react';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 
@@ -68,7 +69,7 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
   const specificLabel = getSpecificStatementLabel(selectedStatement, mode);
   const wholeLabel =
     mode === 'divisional'
-      ? 'Export whole financial statement of this division'
+      ? tw('Export whole financial statement of this division')
       : 'Export whole consolidated financial statement';
 
   return (

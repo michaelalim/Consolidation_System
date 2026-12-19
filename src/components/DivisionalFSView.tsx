@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { tw } from '../appVariant';
 import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { singleOfficeHeaderLines } from '../utils/statementHeader';
@@ -152,7 +153,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   }, [lineItems, dataStore, priorYear, selectedDivisionId]);
 
   // Asks before printing or exporting when the Balance Sheet doesn't balance.
-  const balanceGuard = useBalanceGuard(reportCurrent, currentDivision?.name || 'This office');
+  const balanceGuard = useBalanceGuard(reportCurrent, currentDivision?.name || tw('This office'));
 
   // Statement-scoped line items
   const statementLineItems = useMemo(() => {
@@ -578,7 +579,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         isOpen={askCorrectionMode}
         variant="warning"
         title="Correct amounts on the report?"
-        message={`Amounts are normally typed or uploaded on Encode & Upload Data. A correction made here replaces the saved amount for ${currentDivision?.name || 'this office'}, FY ${selectedYear}, and changes every total and statement that uses it. Each correction shows the old and new amounts and asks you to confirm before it is saved.`}
+        message={`Amounts are normally typed or uploaded on Encode & Upload Data. A correction made here replaces the saved amount for ${currentDivision?.name || tw('this office')}, FY ${selectedYear}, and changes every total and statement that uses it. Each correction shows the old and new amounts and asks you to confirm before it is saved.`}
         confirmLabel="Turn on correction mode"
         cancelLabel="Go back"
         onConfirm={() => {
@@ -590,7 +591,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       {onSaveBatchAmounts && (
         <CorrectAmountDialog
           item={correctingItem}
-          officeName={currentDivision?.name || 'This office'}
+          officeName={currentDivision?.name || tw('This office')}
           year={selectedYear}
           savedAmount={dataStore[selectedYear]?.[selectedDivisionId]?.[correctingItemId ?? ''] ?? 0}
           onClose={() => setCorrectingItemId(null)}
@@ -601,7 +602,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         <EditNetAssetsBalanceModal
           isOpen={editingNaBalance}
           onClose={() => setEditingNaBalance(false)}
-          officeName={currentDivision?.name || 'This office'}
+          officeName={currentDivision?.name || tw('This office')}
           year={selectedYear}
           priorYear={priorYear}
           summary={netAssetsSummaryCurrent}
@@ -773,7 +774,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 <span>Editable Notes</span>
                 <TipsButton>
                   <p>
-                    Click a light-blue box (✎) in the <strong className="text-th-text font-semibold">Note</strong> column and type, for example 6 or 6a. Notes are shared: the same note shows on every office's report and on the consolidated report. The boxes don't show when printed.
+                    Click a light-blue box (✎) in the <strong className="text-th-text font-semibold">Note</strong> column and type, for example 6 or 6a. Notes are shared: the same note shows on every {tw('office')}'s report and on the consolidated report. The boxes don't show when printed.
                   </p>
                 </TipsButton>
               </span>
@@ -910,8 +911,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       {/* Official Financial Statement Document Container */}
             {onGoToEntry && !Object.values(dataStore[selectedYear]?.[selectedDivisionId] || {}).some((v) => typeof v === 'number' && Math.abs(v) >= 0.005) && (
         <EmptyState
-          title={`No amounts saved for ${currentDivision?.name || 'this office'}, FY ${selectedYear} yet`}
-          body="Upload the office's Excel statement or type the amounts, and the report fills in here."
+          title={`No amounts saved for ${currentDivision?.name || tw('this office')}, FY ${selectedYear} yet`}
+          body={tw("Upload the office's Excel statement or type the amounts, and the report fills in here.")}
           actionLabel="Go to Encode & Upload Data"
           onAction={onGoToEntry}
         />

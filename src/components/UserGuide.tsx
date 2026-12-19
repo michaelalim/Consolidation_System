@@ -1,4 +1,5 @@
 import React from 'react';
+import { IS_FUNDS_APP, tw } from '../appVariant';
 import { BookOpen, Check, Lightbulb } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 
@@ -8,6 +9,11 @@ import { ActiveTab } from './Navbar';
  * circled in red. To refresh them after a big screen change, retake the screenshots at the
  * same size and keep the file names.
  */
+
+// Pictures retaken for the Fund Statements app live in public/user-guide/funds/; the rest are shared.
+const FUNDS_PICTURES = new Set(['01-left-menu', '02-office-year-report', '06-detailed-condensed', '08-export-print', '09-correct-amount', '10-year-to-year']);
+const pic = (name: string) =>
+  IS_FUNDS_APP && FUNDS_PICTURES.has(name) ? `/user-guide/funds/${name}.webp` : `/user-guide/${name}.webp`;
 
 const Strong: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <strong className="font-bold text-th-text">{children}</strong>
@@ -25,11 +31,11 @@ interface GuideStep {
 const STEPS: GuideStep[] = [
   {
     title: 'Pick the office, the year and the report',
-    image: '/user-guide/02-office-year-report.webp',
+    image: pic('02-office-year-report'),
     alt: 'The Office and Fiscal year pickers at the top of the page, and the row of five reports below them, circled in red',
     body: (
       <p>
-        At the top of every page, choose the <Strong>Office</Strong> and the <Strong>Fiscal year</Strong>. The
+        At the top of every page, choose the <Strong>{tw('Office')}</Strong> and the <Strong>Fiscal year</Strong>. The
         arrows next to them move to the next or previous one. Then click one of the five reports:{' '}
         <Strong>Balance Sheet</Strong>, <Strong>Income &amp; Expenses</Strong>, <Strong>Cash Flows</Strong>,{' '}
         <Strong>Net Assets / Equity</Strong> or <Strong>Budget vs. Actual</Strong>.
@@ -44,7 +50,7 @@ const STEPS: GuideStep[] = [
   },
   {
     title: 'Type the amounts, or upload an Excel file',
-    image: '/user-guide/03-upload-excel.webp',
+    image: pic('03-upload-excel'),
     alt: 'The Quick Add and Batch Entry box, with the green Upload Excel button circled in red',
     body: (
       <p>
@@ -62,7 +68,7 @@ const STEPS: GuideStep[] = [
   },
   {
     title: 'Check the upload, fix any mistake, then save',
-    image: '/user-guide/04-review-upload.webp',
+    image: pic('04-review-upload'),
     alt: 'The Review Uploaded Excel File window, with "Edit accounts & amounts" and the blue Save button circled in red',
     body: (
       <>
@@ -80,14 +86,14 @@ const STEPS: GuideStep[] = [
     tip: (
       <>
         A total does not match your Excel file? Click <Strong>Show in Excel</Strong>: your sheet opens beside the
-        window with the row highlighted. Click <Strong>Hide</Strong> to fold it away. Also check that the office at the
+        window with the row highlighted. Click <Strong>Hide</Strong> to fold it away. Also check that the {tw('office')} at the
         top right is the right one.
       </>
     ),
   },
   {
     title: 'Look at the checks',
-    image: '/user-guide/05-checks.webp',
+    image: pic('05-checks'),
     alt: 'The checks button at the top right of the page, circled in red',
     body: (
       <p>
@@ -98,18 +104,23 @@ const STEPS: GuideStep[] = [
     ),
   },
   {
-    title: 'View the report: Detailed or Condensed',
-    image: '/user-guide/06-detailed-condensed.webp',
-    alt: 'The Detailed Report and Condensed Summary switch, circled in red',
+    title: 'View the report: Detailed or Condensed, and the Display menu',
+    image: pic('06-detailed-condensed'),
+    alt: 'The Detailed and Condensed switch and the Display button, circled in red',
     body: (
       <p>
-        Open <Strong>Single Office Report</Strong> for one office, or <Strong>Region VI Consolidated</Strong> for
-        all offices added together. Click <Strong>Detailed Report</Strong> to see every account, or{' '}
-        <Strong>Condensed Summary</Strong> for the short version.
+        Open <Strong>{tw('Single Office Report')}</Strong> {tw('for one office, or')} <Strong>{tw('Region VI Consolidated')}</Strong> for{' '}
+        {tw('all offices added together.')} Click <Strong>Detailed</Strong> to see every account, or{' '}
+        <Strong>Condensed</Strong> for the short version. <Strong>Display</Strong> changes only what you see on
+        the screen: show accounts with no amount, show the UACS codes, add <Strong>Row guides</Strong> (light lines
+        or dotted lines to follow a row across), and make the statement text bigger or smaller.
       </p>
     ),
     tip: (
       <>
+        On wide screens the year headings stay at the top while you scroll. Point at an account to light it up
+        with its depreciation and Net Value. None of this is printed.
+        <br />
         Some accounts have smaller accounts under them (for example CNA, PEI and PBB). On the Detailed Income &amp;
         Expenses report, click <Strong>▾</Strong> to show them as one line and <Strong>▸</Strong> to show them
         again.
@@ -119,7 +130,7 @@ const STEPS: GuideStep[] = [
   },
   {
     title: 'Type the note numbers',
-    image: '/user-guide/07-note-boxes.webp',
+    image: pic('07-note-boxes'),
     alt: 'The Note column of the condensed Balance Sheet, with an empty light-blue note box circled in red',
     body: (
       <p>
@@ -129,24 +140,85 @@ const STEPS: GuideStep[] = [
       </p>
     ),
     tip: (
-      <>The same note shows on every office&apos;s report. The blue boxes do not show when printed.</>
+      <>The same note shows on every {tw('office')}&apos;s report. The blue boxes do not show when printed.</>
     ),
   },
   {
     title: 'Save to Excel or print',
-    image: '/user-guide/08-export-print.webp',
-    alt: 'The green Export Excel button and the blue Print Official Copy button, circled in red',
+    image: pic('08-export-print'),
+    alt: 'The green Export Excel button and the open Print menu, circled in red',
+    body: (
+      <>
+        <p>
+          Click <Strong>Export Excel</Strong> to save the report as an Excel file. Click <Strong>Print</Strong> and
+          choose:
+        </p>
+        <ul className="mt-1.5 list-disc pl-5 space-y-1">
+          <li>
+            <Strong>Print official copy</Strong>: the statement on A4 paper, ready to submit.
+          </li>
+          <li>
+            <Strong>Print for reading</Strong>: bigger text for checking on paper, marked &quot;Review copy – not for
+            submission&quot;.
+          </li>
+          <li>
+            <Strong>Print all statements</Strong>: all five statements, with the condensed versions, as one document
+            (or one PDF).
+          </li>
+        </ul>
+      </>
+    ),
+    tip: (
+      <>
+        Excel files are named by {tw('office')} and report, for example <Strong>RO-SFPosition-detailed.xlsx</Strong>.
+      </>
+    ),
+  },
+  {
+    title: 'Fix a wrong amount on the report',
+    image: pic('09-correct-amount'),
+    alt: 'The Correct an amount link at the right of the section links, circled in red',
+    body: (
+      <>
+        <p>
+          Amounts are normally typed or uploaded on <Strong>Encode &amp; Upload Data</Strong>. If you spot a wrong
+          amount while reading the report, click <Strong>Correct an amount…</Strong>, read the warning and turn on
+          correction mode (an amber band shows while it is on). Click the amount in the current-year column, type
+          the right figure, click <Strong>Review</Strong>, check the old and new amounts, then{' '}
+          <Strong>Save correction</Strong>.
+        </p>
+        <p className="mt-2">
+          On <Strong>Net Assets / Equity</Strong>, the same spot says <Strong>Edit balances…</Strong>: use it to
+          correct the <Strong>Balance at January 1</Strong>.
+        </p>
+      </>
+    ),
+    tip: (
+      <>
+        Right after saving, an <Strong>Undo</Strong> button shows for 20 seconds. Correction mode turns off when you
+        change {tw('office')} or year, and a locked year cannot be corrected.
+      </>
+    ),
+  },
+  {
+    title: 'Check big changes from last year',
+    image: pic('10-year-to-year'),
+    alt: 'The Year-to-Year Check page with the Open report link circled in red',
     body: (
       <p>
-        Click <Strong>Export Excel</Strong> to save the report as an Excel file, or{' '}
-        <Strong>Print Official Copy</Strong> to print it on A4 paper.
+        Open <Strong>Year-to-Year Check</Strong> in the left menu. It lists the accounts of the chosen{' '}
+        {tw('office')} whose amount changed a lot from last year, biggest first. A big change is often a typing
+        mistake, such as a missing or extra digit. Click <Strong>Open report</Strong> to see the account on the
+        statement.
       </p>
     ),
     tip: (
       <>
-        Excel files are named by office and report, for example <Strong>RO-SFPosition-detailed.xlsx</Strong>.
+        Choose <Strong>25%</Strong>, <Strong>50%</Strong> or <Strong>100%</Strong> to see more or fewer accounts.
+        Changes under ₱1,000 are not listed.
       </>
     ),
+    go: { tab: 'changes', label: 'Go to Year-to-Year Check' },
   },
 ];
 
@@ -163,17 +235,37 @@ const MENU_ITEMS: { name: string; what: string }[] = [
 
 const GOOD_TO_KNOW: React.ReactNode[] = [
   <>
-    Your data is saved <Strong>on this computer only</Strong>. It is not uploaded anywhere.
+    Your data is saved <Strong>on this computer only</Strong>. It is not uploaded anywhere. The top bar shows{' '}
+    <Strong>Saved</Strong> once your amounts are kept, or what is still open and not saved yet.
   </>,
   <>
-    Keep a copy now and then: <Strong>Settings → Data Bank → Export Data Bank</Strong> saves everything to Excel.
+    The desktop app makes a backup by itself when it closes and every 30 minutes (Documents →{' '}
+    {IS_FUNDS_APP ? 'DepEd Fund Statements Backups' : 'DepEd FS Backups'}). To move your data to another computer,
+    use <Strong>Settings → Your data → Back up data</Strong>, then <Strong>Restore from a file</Strong> there.
+  </>,
+  <>
+    Made a big change by mistake? Click <Strong>Undo</Strong> in the bar at the bottom within 20 seconds. Lock a
+    finished year in <Strong>Settings → Finished years</Strong> so it cannot be changed by accident.
+  </>,
+  <>
+    Text too small? Click <Strong>A+</Strong> or <Strong>A++</Strong> at the bottom of the left menu. Tick{' '}
+    <Strong>Easy view</Strong> there for bigger buttons, stronger colours and no animations.
   </>,
   <>
     Every <Strong>?</Strong> button in the app shows a short tip about that part of the page.
   </>,
-  <>
-    Text too small? Click <Strong>A+</Strong> or <Strong>A++</Strong> at the bottom of the left menu.
-  </>,
+  IS_FUNDS_APP ? (
+    <>
+      This is the <Strong>Fund Statements</Strong> app, for the funds of Regional Office VI (Regular, Provident,
+      RELC, Trust). Add another fund in <Strong>Settings → Funds</Strong>. The{' '}
+      <Strong>Financial Statements</Strong> app, for Region VI, is a separate app with its own data.
+    </>
+  ) : (
+    <>
+      The <Strong>Fund Statements</Strong> app, for the funds of Regional Office VI, is a separate app with its
+      own data. Both are on the download page.
+    </>
+  ),
 ];
 
 export const UserGuide: React.FC<{ onNavigateTab: (tab: ActiveTab) => void }> = ({ onNavigateTab }) => (
@@ -186,7 +278,7 @@ export const UserGuide: React.FC<{ onNavigateTab: (tab: ActiveTab) => void }> = 
       </h2>
       <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,230px)_1fr] items-start">
         <img
-          src="/user-guide/01-left-menu.webp"
+          src={pic('01-left-menu')}
           alt="The left menu of the app, with Encode & Upload Data, the reports, How to Install, Appearance, Text Size and About & User Guide"
           loading="lazy"
           className="w-full max-w-[230px] mx-auto rounded-xl border border-th-border shadow-sm"
@@ -194,13 +286,13 @@ export const UserGuide: React.FC<{ onNavigateTab: (tab: ActiveTab) => void }> = 
         <div>
           <p className="text-base text-th-text leading-relaxed">
             Everything starts from the menu on the left. Click a name to open that page.{' '}
-            <Strong>Settings</Strong> (saved data, offices and accounts) is at the top right of every page.
+            <Strong>Settings</Strong> (saved data, {tw('offices')} and accounts) is at the top right of every page.
           </p>
           <dl className="mt-3 space-y-2.5">
             {MENU_ITEMS.map((m) => (
               <div key={m.name} className="rounded-lg bg-th-subtle/50 border border-th-border px-3.5 py-2.5">
-                <dt className="text-base font-bold text-th-text">{m.name}</dt>
-                <dd className="text-[0.95rem] text-th-muted leading-relaxed">{m.what}</dd>
+                <dt className="text-base font-bold text-th-text">{tw(m.name)}</dt>
+                <dd className="text-[0.95rem] text-th-muted leading-relaxed">{tw(m.what)}</dd>
               </div>
             ))}
           </dl>
@@ -231,7 +323,7 @@ export const UserGuide: React.FC<{ onNavigateTab: (tab: ActiveTab) => void }> = 
               <div className="min-w-0 flex-1">
                 <h3 className="font-display text-xl font-bold text-th-text leading-snug">
                   <span className="sr-only">Step {idx + 1}: </span>
-                  {step.title}
+                  {tw(step.title)}
                 </h3>
                 <div className="mt-2 text-base text-th-text leading-relaxed">{step.body}</div>
                 {step.tip && (
@@ -246,7 +338,7 @@ export const UserGuide: React.FC<{ onNavigateTab: (tab: ActiveTab) => void }> = 
                     onClick={() => onNavigateTab(step.go!.tab)}
                     className="mt-3 inline-flex items-center min-h-[42px] px-4 rounded-lg bg-th-accent text-th-accent-fg text-sm font-bold hover:bg-th-accent-hover cursor-pointer"
                   >
-                    {step.go.label}
+                    {tw(step.go.label)}
                   </button>
                 )}
               </div>

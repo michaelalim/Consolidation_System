@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { IS_FUNDS_APP, tw } from '../appVariant';
 import { Division, FinancialDataStore } from '../types/fs';
 import { YEAR_RANGE } from '../utils/yearUtils';
 import { formatAccounting } from '../utils/formatters';
@@ -81,7 +82,7 @@ export const TransferDivisionPanel: React.FC<TransferDivisionPanelProps> = ({
             <span>Transfer &amp; Reassign Financial Details</span>
             <TipsButton>
               <p>
-                Move or copy line items and recorded balances between division offices and fiscal years.
+                {tw('Move or copy line items and recorded balances between division offices and fiscal years.')}
               </p>
             </TipsButton>
           </h3>
@@ -106,7 +107,7 @@ export const TransferDivisionPanel: React.FC<TransferDivisionPanelProps> = ({
             onClick={handleApplyPresetIloilo}
             className="px-4 py-2 text-sm font-bold text-left text-th-primary-fg bg-th-primary hover:opacity-90 rounded-lg border border-th-primary dark:border-th-border-strong shadow-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <span>Transfer Iloilo Division 2024 → Iloilo City Division 2024</span>
+            <span>{IS_FUNDS_APP ? 'Transfer Regular Fund 2024 → Trust Fund 2024' : 'Transfer Iloilo Division 2024 → Iloilo City Division 2024'}</span>
             <ArrowRight className="w-4 h-4 shrink-0" />
           </button>
         </div>
@@ -126,7 +127,7 @@ export const TransferDivisionPanel: React.FC<TransferDivisionPanelProps> = ({
 
             <div>
               <label className="block text-sm font-bold text-th-text mb-1.5">
-                Source Division Office
+                {tw('Source Division Office').replace('Fund Fund', 'Fund')}
               </label>
               <select
                 value={fromDivId}
@@ -179,7 +180,7 @@ export const TransferDivisionPanel: React.FC<TransferDivisionPanelProps> = ({
 
             <div>
               <label className="block text-sm font-bold text-th-text mb-1.5">
-                Destination Division Office
+                {tw('Destination Division Office').replace('Fund Fund', 'Fund')}
               </label>
               <select
                 value={toDivId}
@@ -248,7 +249,7 @@ export const TransferDivisionPanel: React.FC<TransferDivisionPanelProps> = ({
                   <span>Move &amp; Clear Source (Recommended)</span>
                 </div>
                 <div className="text-sm text-th-muted mt-1 leading-relaxed">
-                  Transfers all accounts to destination and clears the source division for {fromYear}.
+                  Transfers all accounts to destination and clears the source {tw('division')} for {fromYear}.
                 </div>
               </div>
             </label>
@@ -285,7 +286,7 @@ export const TransferDivisionPanel: React.FC<TransferDivisionPanelProps> = ({
         {isSameTarget && (
           <div className="p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-xl flex items-center gap-2.5 text-sm text-amber-800 dark:text-amber-300 font-bold">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>Source and destination must be different divisions or different fiscal years.</span>
+            <span>{tw('Source and destination must be different divisions or different fiscal years.')}</span>
           </div>
         )}
       </div>

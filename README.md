@@ -1,6 +1,13 @@
 # DepEd Region VI Financial Statement System
 
-An app for encoding, checking, combining and printing the financial statements of **DepEd Regional Office VI** and its **Schools Division Offices**. It works offline, and all data stays on your own computer.
+Apps for encoding, checking, combining and printing financial statements. They work offline, and all data stays on your own computer. There are two, installed separately:
+
+| App | What it combines | Installer files |
+| --- | --- | --- |
+| **Financial Statements** | Region VI: the Regional Office and the Schools Division Offices | `DepEd-RO6-Financial-Statements-…` |
+| **Fund Statements** | Regional Office VI's own funds: Regular, Provident, RELC and Trust (more can be added in **Settings → Funds**) | `DepEd-RO6-Fund-Statements-…` |
+
+Both look and work the same. In the Fund Statements app, "office" becomes "fund": **Single Fund Report**, **Regional Office Consolidated** (headed like the Regional Office's own statements, "All Funds"), and **Compare Funds Table**. Each fund's statements name the fund where "All Funds" normally goes. The two apps keep separate data and separate backups.
 
 ---
 
@@ -27,7 +34,7 @@ An app for encoding, checking, combining and printing the financial statements o
 
 1. Go to the [download page](https://github.com/michaelalim/Revamped-version/releases/latest) and download the file for your computer:
 
-   | Your computer | File |
+   | Your computer | File (for either app) |
    | --- | --- |
    | **Windows** (most users) | `…-Windows-Setup-….exe` |
    | Windows, can't install programs | `…-Windows-Portable-….exe` |
@@ -50,7 +57,7 @@ Picture steps are in the app under **How to Install**. You can also install it f
 - **Undo:** after saving, clearing, moving or deleting amounts, an **Undo** button shows for 20 seconds.
 - **Locked years:** **Settings → Finished years** locks a final year so it can't be changed by mistake.
 - **Fixing an amount on a report:** **Correct an amount…** (right of the section links) asks for a warning and a review before saving. On Net Assets / Equity, **Edit balances…** fixes the Balance at January 1.
-- **Display ▾** above a statement: show zero rows, show UACS codes, and change the statement's text size on screen.
+- **Display ▾** above a statement: show zero rows, show UACS codes, **Row guides** (none, light lines or dotted lines, to follow a row across; off at first, never printed), and the statement's text size on screen.
 - **Print ▾:** **Print official copy** for submission, or **Print for reading** for a large-print copy marked "Review copy".
 - **Easier on the eyes:** **Text Size** and **Easy view** (bigger buttons, stronger contrast) are at the bottom of the left menu, with **Light / Dark**.
 - **New fiscal year:** open the **Fiscal year** picker and choose **+ Add FY …**.
@@ -75,12 +82,15 @@ npm run dev          # http://localhost:3000
 | `npm test` | Browser tests in `tests/e2e/` (build first; first time: `npx playwright install chromium`) |
 | `npm run desktop:start` | Open the app in an Electron window |
 | `npm run desktop:win` / `desktop:mac` | Build installers into `desktop/release/` |
+| `npm run dev:funds`, `build:funds`, `desktop:win:funds`, `desktop:mac:funds` | The same for the Fund Statements app |
 
-**New installers:** GitHub builds them. Run **Actions → Build Desktop Installers** on `main`, or push a version tag such as `v1.1.0`. It takes about 15 minutes; the tests run first and no installers are made if any fails. The new download page replaces the old one only when both Windows and Mac files are ready. To change the version number, edit `"version"` in `desktop/package.json`.
+**Two apps, one code base:** `vite --mode funds` builds the Fund Statements app into `dist-funds/`. The differences (wording, default funds, headings, Excel detection, backup and data folders) are switched by `IS_FUNDS_APP` in `src/appVariant.ts`; `tw()` there turns "office" wording into "fund" wording. The desktop installer settings for it are in `desktop/electron-builder.funds.cjs`.
+
+**New installers:** GitHub builds both apps (Windows and Mac) onto one download page. Run **Actions → Build Desktop Installers** on `main`, or push a version tag such as `v1.1.0`. It takes about 15 minutes; the tests run first and no installers are made if any fails. The new download page replaces the old one only when both Windows and Mac files are ready. To change the version number, edit `"version"` in `desktop/package.json`.
 
 **Who can download:** this project is private, so only people signed in to GitHub with access can download or see updates. To make update notices work, create a public project and set the `UPDATES_REPO` variable and `UPDATES_TOKEN` secret (Contents: read and write on that project only) under **Settings → Secrets and variables → Actions**.
 
-**Official starting data:** put a combined backup in `data/starting-data.json` (see `data/README.md`) and rebuild; new installs start with it.
+**Official starting data:** put a combined backup in `data/starting-data.json` (Fund Statements app: `data/starting-data-funds.json`; see `data/README.md`) and rebuild; new installs start with it.
 
 **App icon:** replace `desktop/icons/deped-logo-source.png`, then run `pip install pillow` and `python3 desktop/icons/make-icons.py`.
 

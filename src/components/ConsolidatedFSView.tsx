@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { consolidatedHeaderLines } from '../utils/statementHeader';
+import { W, tw } from '../appVariant';
 import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
@@ -96,7 +98,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   }, [lineItems, dataStore, priorYear]);
 
   // Asks before printing or exporting when the Balance Sheet doesn't balance.
-  const balanceGuard = useBalanceGuard(reportCurrent, 'Region VI Consolidated');
+  const balanceGuard = useBalanceGuard(reportCurrent, W.consolidated);
 
   // Statement-scoped line items
   const statementLineItems = useMemo(() => {
@@ -450,9 +452,9 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
               showUacs={canShowUacs ? { checked: isUacsOn, onChange: setShowUacs } : undefined}
             />
 
-            <TipsButton heading="Regional Consolidated Report">
+            <TipsButton heading={W.consolidated}>
               <p>
-                Adds together the amounts of every office (Regional Office VI and all Schools Division Offices) for FY {selectedYear}, with FY {priorYear} beside it for comparison.
+                {tw('Adds together the amounts of every office (Regional Office VI and all Schools Division Offices) for FY')} {selectedYear}, with FY {priorYear} beside it for comparison.
               </p>
               <p>
                 Switch between <strong className="text-th-text">Detailed</strong> and <strong className="text-th-text">Condensed</strong>, or print an official A4 copy anytime.
@@ -556,7 +558,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 
           <div className="inline-flex items-center gap-1.5 font-mono font-medium whitespace-nowrap tabular-nums">
             <Building2 className="w-3.5 h-3.5 text-th-accent-text shrink-0" />
-            <span>{divisionsReportingCount}/{divisions.length} offices reporting</span>
+            <span>{divisionsReportingCount}/{divisions.length} {tw('offices')} reporting</span>
           </div>
         </div>
       </div>
@@ -602,8 +604,8 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
       {/* Official Financial Statement Document Container */}
             {onGoToEntry && !Object.values(dataStore[selectedYear] || {}).some((office) => Object.values(office || {}).some((v) => typeof v === 'number' && Math.abs(v) >= 0.005)) && (
         <EmptyState
-          title={`No office has amounts for FY ${selectedYear} yet`}
-          body="Once offices' statements are uploaded, the region's combined report appears here."
+          title={tw(`No office has amounts for FY ${selectedYear} yet`)}
+          body={tw("Once offices' statements are uploaded, the region's combined report appears here.")}
           actionLabel="Go to Encode & Upload Data"
           onAction={onGoToEntry}
         />
@@ -612,34 +614,11 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
         <div className="fs-review-label">Review copy – not for submission</div>
         {/* Document Header */}
         <div className="text-center mb-8">
-          <div className="text-base font-bold">Department of Education</div>
-          <div className="text-base font-bold">Regional Office No. VI</div>
-          <div className="text-base font-bold">
-            {selectedStatement === 'cash_flows'
-              ? isCondensed
-                ? 'Consolidated Condensed Statement of Cash Flows'
-                : 'Consolidated Detailed Statement of Cash Flows'
-              : selectedStatement === 'performance'
-              ? isCondensed
-                ? 'Consolidated Condensed Statement of Financial Performance'
-                : 'Consolidated Detailed Statement of Financial Performance'
-              : selectedStatement === 'net_assets'
-              ? 'Consolidated Statement of Changes in Net Assets/Equity'
-              : selectedStatement === 'budget_comparison'
-              ? 'Consolidated Statement of Comparison of Budget and Actual Amounts'
-              : isCondensed
-              ? 'Consolidated Condensed Statement of Financial Position'
-              : 'Consolidated Detailed Statement of Financial Position'}
-          </div>
-          <div className="text-base font-bold">All Funds</div>
-          <div className="text-base font-bold">
-            {selectedStatement === 'cash_flows' ||
-            selectedStatement === 'performance' ||
-            selectedStatement === 'net_assets' ||
-            selectedStatement === 'budget_comparison'
-              ? `For the Year Ended December 31, ${selectedYear}`
-              : `As at December 31, ${selectedYear}`}
-          </div>
+          {consolidatedHeaderLines(selectedStatement, isCondensed, selectedYear).map((line) => (
+            <div key={line} className="text-base font-bold">
+              {line}
+            </div>
+          ))}
         </div>
 
         {/* Statement Body Table */}

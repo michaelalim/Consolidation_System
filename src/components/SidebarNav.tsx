@@ -1,4 +1,5 @@
 import React from 'react';
+import { W } from '../appVariant';
 import {
   PenSquare,
   FileText,
@@ -79,23 +80,23 @@ export const PAGE_INFO: Record<
     icon: PenSquare,
   },
   divisional: {
-    label: 'Single Office Report',
-    description: "One office's statements",
+    label: W.singleReport,
+    description: W.singleReportHint,
     icon: FileText,
   },
   consolidated: {
-    label: 'Region VI Consolidated',
-    description: 'All offices added together',
+    label: W.consolidated,
+    description: W.consolidatedHint,
     icon: Building2,
   },
   matrix: {
-    label: 'Compare Offices Table',
-    description: 'See every office side by side',
+    label: W.compare,
+    description: W.compareHint,
     icon: Table2,
   },
   status: {
     label: 'Status Board',
-    description: 'Which offices are done',
+    description: W.statusHint,
     icon: ClipboardCheck,
   },
   changes: {
@@ -105,7 +106,7 @@ export const PAGE_INFO: Record<
   },
   options: {
     label: 'Settings',
-    description: 'Offices, accounts and data',
+    description: `${W.Units}, accounts and data`,
     icon: Settings,
   },
   install: {
@@ -162,10 +163,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           />
           <div className="min-w-0">
             <div className="font-display text-base font-bold text-th-primary-fg leading-tight truncate">
-              DepEd Region VI
+              {W.brandTitle}
             </div>
             <div className="text-xs text-th-primary-fg/75 truncate">
-              Financial Statements
+              {W.brandSubtitle}
             </div>
           </div>
         </button>

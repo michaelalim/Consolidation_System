@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { IS_FUNDS_APP, W, tw } from '../appVariant';
+
 import { Check, ClipboardCopy, Info, Mail, MessageSquarePlus } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
@@ -74,10 +76,10 @@ export const AboutView: React.FC<AboutViewProps> = ({
                 About &amp; User Guide
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-th-text leading-tight mt-0.5">
-                DepEd Region VI Financial Statement System
+                {IS_FUNDS_APP ? W.appName : 'DepEd Region VI Financial Statement System'}
               </h1>
               <p className="mt-1.5 text-sm sm:text-base text-th-muted max-w-3xl leading-relaxed">
-                Store, check, combine and print the financial statements of Regional Office VI and all Schools Division Offices. Follow the picture steps below.
+                {tw('Store, check, combine and print the financial statements of Regional Office VI and all Schools Division Offices. Follow the picture steps below.')}
               </p>
             </div>
           </div>
@@ -88,7 +90,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
               onClick={() => onNavigateTab('entry')}
               className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold bg-th-primary text-th-primary-fg hover:opacity-95 transition-opacity cursor-pointer"
             >
-              Go to Data Entry
+              Go to Encode &amp; Upload Data
             </button>
             <button
               type="button"
@@ -102,7 +104,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
               onClick={() => onNavigateTab('consolidated')}
               className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold bg-th-subtle text-th-text border border-th-border hover:bg-th-subtle-hover transition-colors cursor-pointer"
             >
-              Open Consolidated FS
+              Open {W.consolidated}
             </button>
           </div>
         </div>
@@ -184,8 +186,12 @@ export const AboutView: React.FC<AboutViewProps> = ({
         </div>
       </section>
 
-      <p className="px-1 pb-2 text-xs text-th-muted/80">
-        Made by Michael Jason P. Alim for NGAS B – Cluster 5, primarily Team 1, to assist in consolidation.
+      <p className="px-1 pb-2 text-xs text-th-muted/80 leading-relaxed max-w-3xl">
+        Developed in 2026 by Michael Jason P. Alim, State Auditing Examiner, for NGAS B – Cluster 5, primarily
+        Team 1. Built to make consolidating the financial statements of{' '}
+        {IS_FUNDS_APP ? 'the funds of DepEd Regional Office VI' : 'DepEd Region VI'} faster, more accurate and
+        easier to review, so that less time goes to retyping and re-adding figures and more goes to the audit
+        itself.
       </p>
     </div>
   );

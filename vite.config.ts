@@ -4,8 +4,17 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  // `--mode funds` builds the separate Regional Office funds app (see src/appVariant.ts).
+  const funds = mode === 'funds';
+  // The funds app has its own icons (public/funds/), made by desktop/icons/make-icons.py
+  const iconDir = funds ? 'funds/' : '';
+  const appTitle = funds ? 'DepEd Regional Office VI Fund Statements' : 'DepEd Region VI Financial Statement System';
+  const appDescription = funds
+    ? 'Financial statements of each fund of DepEd Regional Office VI (Regular, Provident, RELC, Trust), and the Regional Office consolidated across its funds.'
+    : 'Consolidated Detailed Statement of Financial Position and Divisional Financial Statements manager for DepEd Regional Office VI and its Schools Division Offices.';
   return {
+    build: { outDir: funds ? 'dist-funds' : 'dist' },
     // Which GitHub build made this copy of the app (used by Settings → Check for updates)
     define: {
       __APP_BUILD_ID__: JSON.stringify(process.env.GITHUB_RUN_ID || ''),
@@ -15,23 +24,36 @@ export default defineConfig(() => {
       __APP_UPDATES_REPO__: JSON.stringify(process.env.UPDATES_REPO || ''),
     },
     plugins: [
+      {
+        name: 'app-variant-html',
+        transformIndexHtml: (html: string) =>
+          funds
+            ? html
+                .replaceAll('DepEd Region VI Financial Statement System', appTitle)
+                .replace('href="/apple-touch-icon.png"', 'href="/funds/apple-touch-icon.png"')
+                .replace('content="DepEd RO6 FS"', 'content="DepEd RO6 Funds"')
+                .replaceAll(
+                  'Consolidated Detailed Statement of Financial Position and Divisional Financial Statements manager for DepEd Regional Office VI and its Schools Division Offices.',
+                  appDescription
+                )
+            : html,
+      },
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
           'deped-logo.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
+          `${iconDir}apple-touch-icon.png`,
+          `${iconDir}pwa-192x192.png`,
+          `${iconDir}pwa-512x512.png`,
+          `${iconDir}pwa-maskable-512x512.png`,
         ],
         manifest: {
           id: '/',
-          name: 'DepEd Region VI Financial Statement System',
-          short_name: 'DepEd RO6 FS',
-          description:
-            'Consolidated Detailed Statement of Financial Position and Divisional Financial Statements manager for DepEd Regional Office VI and its Schools Division Offices.',
+          name: appTitle,
+          short_name: funds ? 'DepEd RO6 Funds' : 'DepEd RO6 FS',
+          description: appDescription,
           theme_color: '#0f2744',
           background_color: '#0f2744',
           display: 'standalone',
@@ -39,19 +61,19 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: `/${iconDir}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: `/${iconDir}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: `/${iconDir}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -105,7 +127,7 @@ export default defineConfig(() => {
     },
     server: {
       host: '0.0.0.0',
-      port: 3000,
+      port: funds ? 3001 : 3000,
       allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { tw } from '../appVariant';
 import { IS_DESKTOP_APP, useUpdateCheck } from '../hooks/useUpdateCheck';
 import { useLockedYears } from '../utils/lockedYears';
 import { SaveStatusNote } from './SaveStatusNote';
@@ -90,10 +91,10 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
           {/* Office Picker */}
           <div className="flex flex-col min-w-0">
-            <span className="ridge-label text-th-muted mb-1 pl-0.5">Office</span>
+            <span className="ridge-label text-th-muted mb-1 pl-0.5">{tw('Office')}</span>
             {isRegionalScope ? (
               <span className="min-h-[42px] px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
-                All Region VI Offices
+                {tw('All Region VI Offices')}
               </span>
             ) : (
               <div className="inline-flex items-stretch h-[42px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs min-w-0">
@@ -106,15 +107,15 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                   }}
                   disabled={!hasPrevDivision}
                   className="w-10 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
-                  title="Previous Office"
-                  aria-label="Previous Office"
+                  title={tw('Previous Office')}
+                  aria-label={tw('Previous Office')}
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
                 <select
                   value={selectedDivisionId}
                   onChange={(e) => onSelectDivision(e.target.value)}
-                  aria-label="Select Office"
+                  aria-label={tw('Select Office')}
                   className="min-w-0 max-w-[44vw] sm:max-w-[240px] md:max-w-none px-3 bg-transparent text-[0.95rem] font-bold text-th-text cursor-pointer focus:outline-hidden"
                 >
                   {divisions.map((div) => (
@@ -132,8 +133,8 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                   }}
                   disabled={!hasNextDivision}
                   className="w-10 flex items-center justify-center bg-th-subtle/50 hover:bg-th-subtle-hover disabled:opacity-35 disabled:cursor-not-allowed text-th-text transition-colors cursor-pointer shrink-0"
-                  title="Next Office"
-                  aria-label="Next Office"
+                  title={tw('Next Office')}
+                  aria-label={tw('Next Office')}
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
@@ -231,9 +232,9 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           <button
             type="button"
             onClick={onOpenOptions}
-            aria-label="Settings: data and offices"
+            aria-label={tw('Settings: data and offices')}
             data-tour="settings"
-            title={updateAvailable ? 'Settings · a new version is available' : 'Settings: data and offices'}
+            title={updateAvailable ? 'Settings · a new version is available' : tw('Settings: data and offices')}
             className={`ridge-round relative min-w-[38px] min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'options'
                 ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-2xs'

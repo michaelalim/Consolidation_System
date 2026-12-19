@@ -12,6 +12,9 @@ Last updated: 2026-12-19.
 
 ## Ready to do
 
+- [ ] **Fund Statements app (new):** check with the user: fund headings read "Regular Fund", "Provident Fund", "RELC Fund", "Trust Fund" on the line where "All Funds" goes (an added fund is shown with "Fund" after its name unless it already says Fund). The consolidated report uses the Regional Office heading with "All Funds" (no "Consolidated"). Excel uploads pick the fund from a fund name in the file's heading, sheet tab or file name. In the Fund Statements User Guide, pictures 1, 2, 6, 8, 9 and 10 come from the Fund Statements app; pictures 3, 4, 5 and 7 still show the Region VI app.
+- [ ] **Test the Fund Statements installers** on Windows and Mac: installs beside the Region VI app, keeps its own data, backups go to Documents → DepEd Fund Statements Backups.
+
 - [ ] **Update notice for the desktop app:** to switch it on, create the public updates project and the `UPDATES_REPO` variable + `UPDATES_TOKEN` secret (steps in README → Who can download). Until then the app can't see new versions because this project is private.
 - [ ] **Account list in its own file (not done):** the 400 KB account list is needed the moment the app starts, so splitting it out would not make the app open faster. Revisit only if start-up feels slow.
 

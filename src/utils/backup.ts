@@ -8,17 +8,22 @@
  */
 
 import { diffStores, recordHistory } from './changeHistory';
+import { IS_FUNDS_APP } from '../appVariant';
 import { announceDownload } from '../components/DownloadNotice';
 import type { FinancialDataStore } from '../types/fs';
 
 const PREFIX = 'deped_ro6_';
-export const BACKUP_APP_ID = 'deped-ro6-financial-statements';
+// Each app writes and reads only its own backups (see src/appVariant.ts).
+const REGION_BACKUP_ID = 'deped-ro6-financial-statements';
+const FUNDS_BACKUP_ID = 'deped-ro6-fund-statements';
+export const BACKUP_APP_ID: string = IS_FUNDS_APP ? FUNDS_BACKUP_ID : REGION_BACKUP_ID;
 
 /** Personal screen preferences: never backed up, never overwritten by a restore. */
 const PERSONAL_KEYS = new Set([
   'deped_ro6_theme_mode_v4',
   'deped_ro6_text_scale_v1',
   'deped_ro6_easy_view_v1',
+  'deped_ro6_row_guides_v1',
   'deped_ro6_fs_view_text_size_v1',
   'deped_ro6_upload_review_text_size_v1',
   'deped_ro6_color_theme_v2',
@@ -103,7 +108,7 @@ const SHARED_NOTE_KEYS = ['deped_ro6_condensed_notes_v1', 'deped_ro6_scbaa_conso
 const isAliasKey = (k: string) => k.startsWith(PREFIX) && k.endsWith('_excel_aliases_v1');
 
 export interface AppBackup {
-  app: typeof BACKUP_APP_ID;
+  app: string;
   version: 1;
   createdAt: string;
   /** Raw stored values, exactly as the app keeps them. */
@@ -153,7 +158,7 @@ export function createBackup(): AppBackup {
 /** Saves a backup file to the computer (Downloads folder, or a save box in the desktop app). */
 export function downloadBackup(): string {
   const backup = createBackup();
-  const name = `deped-backup-${backup.createdAt.slice(0, 10)}.json`;
+  const name = `${IS_FUNDS_APP ? 'deped-funds-backup' : 'deped-backup'}-${backup.createdAt.slice(0, 10)}.json`;
   const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -177,6 +182,13 @@ export function parseBackup(text: string): AppBackup {
     throw new Error('This file is not a backup from this app.');
   }
   const b = parsed as Partial<AppBackup>;
+  if (b && (b.app === REGION_BACKUP_ID || b.app === FUNDS_BACKUP_ID) && b.app !== BACKUP_APP_ID) {
+    throw new Error(
+      b.app === FUNDS_BACKUP_ID
+        ? 'This backup is from the Fund Statements app. Open it there instead.'
+        : 'This backup is from the Region VI Financial Statements app. Open it there instead.'
+    );
+  }
   if (!b || b.app !== BACKUP_APP_ID || !b.data || typeof b.data !== 'object') {
     throw new Error('This file is not a backup from this app.');
   }
@@ -330,14 +342,15 @@ export function restoreReplaceAll(backup: AppBackup, logIt = true) {
 /* Official data that ships with the app (data/starting-data.json)      */
 /* ------------------------------------------------------------------ */
 
-const bundled = import.meta.glob('../../data/starting-data.json', { eager: true, import: 'default' }) as Record<
-  string,
-  unknown
->;
+// Region app: data/starting-data.json. Funds app: data/starting-data-funds.json.
+const bundled = import.meta.glob(['../../data/starting-data.json', '../../data/starting-data-funds.json'], {
+  eager: true,
+  import: 'default',
+}) as Record<string, unknown>;
 
 /** The official data committed to the project, if any. */
 export const OFFICIAL_DATA: AppBackup | null = (() => {
-  const raw = Object.values(bundled)[0];
+  const raw = bundled[IS_FUNDS_APP ? '../../data/starting-data-funds.json' : '../../data/starting-data.json'];
   if (!raw) return null;
   try {
     return parseBackup(JSON.stringify(raw));

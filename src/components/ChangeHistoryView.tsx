@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tw } from '../appVariant';
 import { ChevronDown, ChevronRight, History, Search } from 'lucide-react';
 import type { Division, LineItemDefinition } from '../types/fs';
 import { formatAccounting } from '../utils/formatters';
@@ -81,7 +82,7 @@ export const ChangeHistoryView: React.FC<{ divisions: Division[]; lineItems: Lin
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by office, account, UACS or year…"
+              placeholder={tw('Search by office, account, UACS or year…')}
               className="w-full min-h-[40px] pl-9 pr-3 rounded-lg bg-th-input border border-th-border-strong text-sm text-th-text"
             />
           </div>
@@ -102,7 +103,7 @@ export const ChangeHistoryView: React.FC<{ divisions: Division[]; lineItems: Lin
                     <span className="min-w-0 flex-1">
                       <span className="block text-base font-bold text-th-text">{a.source}</span>
                       <span className="block text-sm text-th-muted">
-                        {offices.length <= 2 ? offices.join(', ') : `${offices.length} offices`} · FY {years.join(', ')} ·{' '}
+                        {offices.length <= 2 ? offices.join(', ') : `${offices.length} ${tw('offices')}`} · FY {years.join(', ')} ·{' '}
                         {a.lines.length} amount{a.lines.length === 1 ? '' : 's'}
                       </span>
                     </span>
@@ -113,7 +114,7 @@ export const ChangeHistoryView: React.FC<{ divisions: Division[]; lineItems: Lin
                       <table className="app-table w-full text-sm">
                         <thead>
                           <tr>
-                            <th>Office</th>
+                            <th>{tw('Office')}</th>
                             <th>FY</th>
                             <th>Account</th>
                             <th className="num">Before</th>

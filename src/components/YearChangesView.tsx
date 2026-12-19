@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tw } from '../appVariant';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
@@ -46,7 +47,7 @@ export const YearChangesView: React.FC<Props> = ({
   const [threshold, setThreshold] = useState(50);
   const [statementFilter, setStatementFilter] = useState<Checked | 'all'>('all');
   const priorYear = getComparativeYear(selectedYear);
-  const officeName = divisions.find((d) => d.id === selectedDivisionId)?.name || 'This office';
+  const officeName = divisions.find((d) => d.id === selectedDivisionId)?.name || tw('This office');
   const current = dataStore[selectedYear]?.[selectedDivisionId] || {};
   const prior = dataStore[priorYear]?.[selectedDivisionId] || {};
   const hasPrior = Object.values(prior).some((v) => Math.abs(v || 0) >= 0.005);

@@ -672,10 +672,16 @@
     zoom: var(--fs-view-zoom, 1);
   }
 
-  /* Dot leaders: a faint dotted line from each account name across to its amounts, so the eye
+  /* Row guides (Display menu): off by default. "Light lines" draws a faint line under each account
+     row; "Dotted lines" runs a faint dotted line from each account name across to its amounts.
+     Screen only; printouts stay plain. */
+  html[data-row-guides='lines'] .fs-paper tr:has(.fs-name):not([data-block-hover]) > td {
+    box-shadow: inset 0 -1px 0 #e3e8ef;
+  }
+  /* Dotted lines help the eye
      can follow a row on a wide screen. Screen only; printouts stay plain. The name and the
      amounts sit on the row's own colour so the dots run between them, not behind them. */
-  .fs-paper tr:has(.fs-name) > td {
+  html[data-row-guides='dots'] .fs-paper tr:has(.fs-name) > td {
     background-image: radial-gradient(circle, #a8a8a8 0.75px, transparent 1.05px);
     background-size: 5px 4px;
     background-repeat: repeat-x;
@@ -683,30 +689,30 @@
   }
   /* Dots start where the name starts (not in the indent). The empty second layer keeps the
      row colour (e.g. the hover highlight) filling the whole cell. */
-  .fs-paper tr:has(.fs-name) > td:first-child {
+  html[data-row-guides='dots'] .fs-paper tr:has(.fs-name) > td:first-child {
     background-image: radial-gradient(circle, #a8a8a8 0.75px, transparent 1.05px), linear-gradient(transparent, transparent);
     background-origin: content-box, border-box;
     background-clip: content-box, border-box;
   }
-  .fs-paper tr:has(.fs-name) > td:not(:first-child) {
+  html[data-row-guides='dots'] .fs-paper tr:has(.fs-name) > td:not(:first-child) {
     background-position: left bottom calc(0.3em + 2px);
   }
   /* No dots after the last amount */
-  .fs-paper tr:has(.fs-name) > td:last-child:not(:first-child) {
+  html[data-row-guides='dots'] .fs-paper tr:has(.fs-name) > td:last-child:not(:first-child) {
     background-image: linear-gradient(var(--leader-mask, #fff), var(--leader-mask, #fff)),
       radial-gradient(circle, #a8a8a8 0.75px, transparent 1.05px);
     background-size: 1rem 100%, 5px 4px;
     background-repeat: no-repeat, repeat-x;
     background-position: right top, left bottom calc(0.3em + 2px);
   }
-  .fs-paper .fs-name,
-  .fs-paper .fs-num {
+  html[data-row-guides='dots'] .fs-paper .fs-name,
+  html[data-row-guides='dots'] .fs-paper .fs-num {
     background-color: var(--leader-mask, #fff);
     padding-right: 0.4em;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
-  .fs-paper tr:has(.fs-name) > td:not(:first-child)::first-line {
+  html[data-row-guides='dots'] .fs-paper tr:has(.fs-name) > td:not(:first-child)::first-line {
     background-color: var(--leader-mask, #fff);
   }
   .fs-paper tr[data-block-hover] {
@@ -1416,4 +1422,35 @@ html.dark[data-easy-view='on'] {
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+}
+
+/* ======================================================================
+ * Fund Statements app (html[data-app="funds"]): the same look with a teal accent instead of
+ * blue, so the two apps are easy to tell apart. Only the accent colours change.
+ * ==================================================================== */
+html[data-app='funds'],
+html[data-app='funds'][data-theme],
+html[data-app='funds'][data-theme][data-contrast-accent] {
+  --t-accent: #0f766e;
+  --t-accent-hover: #115e59;
+  --t-accent-fg: #ffffff;
+  --t-accent-text: #0e6b63;
+  --t-accent-soft: #e5f4f2;
+  --t-accent-soft-hover: #cdeae6;
+}
+html.dark[data-app='funds'],
+html.dark[data-app='funds'][data-theme],
+html.dark[data-app='funds'][data-theme][data-contrast-accent] {
+  --t-accent: #0f8f83;
+  --t-accent-hover: #14a596;
+  --t-accent-fg: #ffffff;
+  --t-accent-text: #7fdcd0;
+  --t-accent-soft: #0b2a2e;
+  --t-accent-soft-hover: #10393d;
+}
+html[data-app='funds'][data-easy-view='on']:not(.dark) {
+  --t-accent-text: #0b5a53;
+}
+html.dark[data-app='funds'][data-easy-view='on'] {
+  --t-accent-text: #a6ece3;
 }
