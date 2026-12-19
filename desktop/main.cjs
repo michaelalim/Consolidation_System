@@ -60,12 +60,6 @@ function createMainWindow() {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (
-      url.startsWith('https://accounts.google.com') ||
-      url.includes('.firebaseapp.com')
-    ) {
-      return { action: 'allow' };
-    }
     if (url.startsWith('http:') || url.startsWith('https:') || url.startsWith('mailto:')) {
       shell.openExternal(url);
     }
@@ -81,7 +75,80 @@ function createMainWindow() {
     }
   });
 
+  // Automatic backups: when the window closes, and every 30 minutes while it is open.
+  let backupDoneBeforeClose = false;
+  win.on('close', (event) => {
+    if (backupDoneBeforeClose) return;
+    event.preventDefault();
+    const giveUp = new Promise((resolve) => setTimeout(resolve, 4000));
+    Promise.race([writeAutoBackup(win), giveUp])
+      .catch(() => {})
+      .finally(() => {
+        backupDoneBeforeClose = true;
+        if (!win.isDestroyed()) win.close();
+      });
+  });
+  const timer = setInterval(() => {
+    writeAutoBackup(win).catch(() => {});
+  }, AUTO_BACKUP_EVERY_MS);
+  win.on('closed', () => clearInterval(timer));
+  win.webContents.once('did-finish-load', () => {
+    setTimeout(() => writeAutoBackup(win).catch(() => {}), 60 * 1000);
+  });
+
   win.loadURL('app://deped-ro6.local/');
+}
+
+// ---------------------------------------------------------------------------
+// Automatic backups to Documents/DepEd FS Backups (one file per day, last 10 kept).
+// The page builds the same backup file as Settings → Back up data, so any of these
+// files can be brought back with Restore from a file.
+const AUTO_BACKUP_EVERY_MS = 30 * 60 * 1000;
+const AUTO_BACKUP_KEEP = 10;
+const AUTO_BACKUP_PATTERN = /^DepEd-FS-backup-\d{4}-\d{2}-\d{2}\.json$/;
+let lastBackupData = null;
+
+function backupFolder() {
+  return path.join(app.getPath('documents'), 'DepEd FS Backups');
+}
+
+function localDateStamp(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+async function writeAutoBackup(win) {
+  if (win.isDestroyed()) return;
+  const json = await win.webContents.executeJavaScript(
+    'typeof window.__depedCreateBackup === "function" ? window.__depedCreateBackup() : null',
+    true
+  );
+  if (typeof json !== 'string' || json.length === 0) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return;
+  }
+  const dataText = JSON.stringify(parsed.data || {});
+  // Nothing saved yet (a fresh install): no file needed.
+  if (!parsed.hasAmounts) return;
+  delete parsed.hasAmounts;
+  if (dataText === lastBackupData) return;
+
+  const folder = backupFolder();
+  await fs.promises.mkdir(folder, { recursive: true });
+  const filePath = path.join(folder, `DepEd-FS-backup-${localDateStamp()}.json`);
+  await fs.promises.writeFile(filePath, JSON.stringify(parsed), 'utf8');
+  lastBackupData = dataText;
+
+  const files = (await fs.promises.readdir(folder)).filter((f) => AUTO_BACKUP_PATTERN.test(f)).sort();
+  const extra = files.slice(0, Math.max(0, files.length - AUTO_BACKUP_KEEP));
+  await Promise.all(extra.map((f) => fs.promises.unlink(path.join(folder, f)).catch(() => {})));
+
+  if (!win.isDestroyed()) {
+    win.webContents.send('auto-backup-saved', { path: filePath, folder, at: new Date().toISOString() });
+  }
 }
 
 app.setName('DepEd Region VI Financial Statements');
@@ -94,6 +161,13 @@ ipcMain.handle('download-show-in-folder', (_event, filePath) => {
 ipcMain.handle('download-open-file', async (_event, filePath) => {
   if (downloadedFiles.has(filePath)) await shell.openPath(filePath);
 });
+ipcMain.handle('open-backup-folder', async () => {
+  const folder = backupFolder();
+  await fs.promises.mkdir(folder, { recursive: true });
+  await shell.openPath(folder);
+});
+ipcMain.handle('backup-folder-path', () => backupFolder());
+ipcMain.handle('app-version', () => app.getVersion());
 
 app.whenReady().then(() => {
   const distDir = path.resolve(resolveDistDir());

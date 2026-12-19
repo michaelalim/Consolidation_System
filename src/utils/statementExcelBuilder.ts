@@ -1314,6 +1314,7 @@ export const buildStatementSheetSpec = (
     });
     }
   } else if (selectedStatement === 'cash_flows') {
+    const cfNetRows: number[] = [];
     if (isCondensed) {
       const condensedCf = buildCondensedCashFlowsStructure(statementLineItems);
       const qCf = searchQuery.toLowerCase().trim();
@@ -1331,7 +1332,8 @@ export const buildStatementSheetSpec = (
         coreRows: CondensedCashFlowRowSpec[],
         extraRows: CondensedCashFlowRowSpec[],
         forceNonZeroOnlyExtras = false
-      ) => {
+      ): number[] => {
+        const made: number[] = [];
         coreRows.forEach((row) => {
           if (!matchesCfSearch(row.label, row.items)) return;
           const currVal = condensedCf.sumItemsNet(row.items, reportCurrent);
@@ -1343,7 +1345,7 @@ export const buildStatementSheetSpec = (
           ) {
             return;
           }
-          pushStdRow(row.label, currVal, priorVal, { indent: 2 });
+          made.push(pushStdRow(row.label, currVal, priorVal, { indent: 2, items: row.items }));
         });
         extraRows.forEach((row) => {
           if (!matchesCfSearch(row.label, row.items)) return;
@@ -1355,9 +1357,11 @@ export const buildStatementSheetSpec = (
           ) {
             return;
           }
-          pushStdRow(row.label, currVal, priorVal, { indent: 2 });
+          made.push(pushStdRow(row.label, currVal, priorVal, { indent: 2, items: row.items }));
         });
+        return made;
       };
+      const netRows: number[] = [];
 
       // Operating Activities (Annex CC)
       pushStdRow('Cash Flows From Operating Activities', null, null, {
@@ -1365,28 +1369,28 @@ export const buildStatementSheetSpec = (
         minHeight: 22,
       });
       pushStdRow('Cash Inflows', null, null, { indent: 1, bold: true });
-      pushCondensedCfRows(condensedCf.operatingInflowRows, condensedCf.extraOperatingInflowRows);
-      pushStdRow(
+      const operatingIn = pushCondensedCfRows(condensedCf.operatingInflowRows, condensedCf.extraOperatingInflowRows);
+      const operatingInTot = pushStdRow(
         'Total Cash Inflows',
         cashFlowsSummaryCurrent.operatingInflows,
         cashFlowsSummaryPrior.operatingInflows,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', rowsPlus: operatingIn }
       );
       pushSpacer();
       pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
-      pushCondensedCfRows(condensedCf.operatingOutflowRows, condensedCf.extraOperatingOutflowRows);
-      pushStdRow(
+      const operatingOut = pushCondensedCfRows(condensedCf.operatingOutflowRows, condensedCf.extraOperatingOutflowRows);
+      const operatingOutTot = pushStdRow(
         'Total Cash Outflows',
         cashFlowsSummaryCurrent.operatingOutflows,
         cashFlowsSummaryPrior.operatingOutflows,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', rowsPlus: operatingOut }
       );
-      pushStdRow(
+      netRows.push(pushStdRow(
         'Net Cash Provided by (Used in) Operating Activities',
         cashFlowsSummaryCurrent.netOperating,
         cashFlowsSummaryPrior.netOperating,
-        { bold: true, topBorder: 'thin', bottomBorder: 'thin' }
-      );
+        { bold: true, topBorder: 'thin', bottomBorder: 'thin', rowsPlus: [operatingInTot], rowsMinus: [operatingOutTot] }
+      ));
 
       // Investing Activities (Annex CC)
       pushSpacer();
@@ -1395,28 +1399,28 @@ export const buildStatementSheetSpec = (
         minHeight: 22,
       });
       pushStdRow('Cash Inflows', null, null, { indent: 1, bold: true });
-      pushCondensedCfRows(condensedCf.investingInflowRows, condensedCf.extraInvestingInflowRows);
-      pushStdRow(
+      const investingIn = pushCondensedCfRows(condensedCf.investingInflowRows, condensedCf.extraInvestingInflowRows);
+      const investingInTot = pushStdRow(
         'Total Cash Inflows',
         cashFlowsSummaryCurrent.investingInflows,
         cashFlowsSummaryPrior.investingInflows,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', rowsPlus: investingIn }
       );
       pushSpacer();
       pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
-      pushCondensedCfRows(condensedCf.investingOutflowRows, condensedCf.extraInvestingOutflowRows);
-      pushStdRow(
+      const investingOut = pushCondensedCfRows(condensedCf.investingOutflowRows, condensedCf.extraInvestingOutflowRows);
+      const investingOutTot = pushStdRow(
         'Total Cash Outflows',
         cashFlowsSummaryCurrent.investingOutflows,
         cashFlowsSummaryPrior.investingOutflows,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', rowsPlus: investingOut }
       );
-      pushStdRow(
+      netRows.push(pushStdRow(
         'Net Cash Provided by (Used in) Investing Activities',
         cashFlowsSummaryCurrent.netInvesting,
         cashFlowsSummaryPrior.netInvesting,
-        { bold: true, topBorder: 'thin', bottomBorder: 'thin' }
-      );
+        { bold: true, topBorder: 'thin', bottomBorder: 'thin', rowsPlus: [investingInTot], rowsMinus: [investingOutTot] }
+      ));
 
       // Financing Activities (Annex CC)
       pushSpacer();
@@ -1425,28 +1429,29 @@ export const buildStatementSheetSpec = (
         minHeight: 22,
       });
       pushStdRow('Cash Inflows', null, null, { indent: 1, bold: true });
-      pushCondensedCfRows([], condensedCf.financingInflowRows, true);
-      pushStdRow(
+      const finIn = pushCondensedCfRows([], condensedCf.financingInflowRows, true);
+      const finInTot = pushStdRow(
         'Total Cash Inflows',
         cashFlowsSummaryCurrent.financingInflows,
         cashFlowsSummaryPrior.financingInflows,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', rowsPlus: finIn }
       );
       pushSpacer();
       pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
-      pushCondensedCfRows([], condensedCf.financingOutflowRows, true);
-      pushStdRow(
+      const finOut = pushCondensedCfRows([], condensedCf.financingOutflowRows, true);
+      const finOutTot = pushStdRow(
         'Total Cash Outflows',
         cashFlowsSummaryCurrent.financingOutflows,
         cashFlowsSummaryPrior.financingOutflows,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', rowsPlus: finOut }
       );
-      pushStdRow(
+      netRows.push(pushStdRow(
         'Cash Provided by (Used in) Financing Activities',
         cashFlowsSummaryCurrent.netFinancing,
         cashFlowsSummaryPrior.netFinancing,
-        { bold: true, topBorder: 'thin', bottomBorder: 'thin' }
-      );
+        { bold: true, topBorder: 'thin', bottomBorder: 'thin', rowsPlus: [finInTot], rowsMinus: [finOutTot] }
+      ));
+      cfNetRows.push(...netRows);
     } else {
       const cfActivities: Array<{
         title: string;
@@ -1500,6 +1505,7 @@ export const buildStatementSheetSpec = (
           grp !== 'Replenishment of Negotiated MDS Checks (for BTr)');
 
       cfActivities.forEach((act, actIdx) => {
+        const actItems = statementLineItems.filter((i) => i.section === act.sectionKey);
         if (actIdx > 0) pushSpacer();
         pushStdRow(act.title, null, null, { bold: true, minHeight: 22 });
         pushSpacer();
@@ -1535,11 +1541,11 @@ export const buildStatementSheetSpec = (
           );
           pushSpacer();
         });
-        pushStdRow(
+        const inTot = pushStdRow(
           'Total Cash Inflows',
           act.getInflow(cashFlowsSummaryCurrent),
           act.getInflow(cashFlowsSummaryPrior),
-          { indent: 1, bold: true, topBorder: 'thin' }
+          { indent: 1, bold: true, topBorder: 'thin', items: actItems.filter((i) => i.subgroup !== 'Cash Outflows') }
         );
         pushSpacer();
 
@@ -1571,52 +1577,55 @@ export const buildStatementSheetSpec = (
           );
           pushSpacer();
         });
-        pushStdRow(
+        const outTot = pushStdRow(
           'Total Cash Outflows',
           act.getOutflow(cashFlowsSummaryCurrent),
           act.getOutflow(cashFlowsSummaryPrior),
-          { indent: 1, bold: true, topBorder: 'thin' }
+          { indent: 1, bold: true, topBorder: 'thin', items: actItems.filter((i) => i.subgroup === 'Cash Outflows') }
         );
         pushSpacer();
-        pushStdRow(act.netLabel, act.getNet(cashFlowsSummaryCurrent), act.getNet(cashFlowsSummaryPrior), {
+        cfNetRows.push(pushStdRow(act.netLabel, act.getNet(cashFlowsSummaryCurrent), act.getNet(cashFlowsSummaryPrior), {
           indent: 1,
           bold: true,
           topBorder: 'thin',
-        });
+          rowsPlus: [inTot],
+          rowsMinus: [outTot],
+        }));
       });
     }
 
     pushSpacer();
-    pushStdRow(
+    const cfEndParts: number[] = [];
+    cfEndParts.push(pushStdRow(
       isCondensed
         ? 'Increase(Decrease) in Cash and Cash Equivalents'
         : 'Increase/(Decrease) in Cash and Cash Equivalents',
       cashFlowsSummaryCurrent.netIncreaseDecrease,
       cashFlowsSummaryPrior.netIncreaseDecrease,
-      { bold: true, topBorder: 'thin' }
-    );
+      { bold: true, topBorder: 'thin', rowsPlus: cfNetRows }
+    ));
     const hasAnyFx =
       Math.abs(cashFlowsSummaryCurrent.fxEffects) >= 0.005 ||
       (showComparative && Math.abs(cashFlowsSummaryPrior.fxEffects) >= 0.005);
     if (hasAnyFx || !hideZeroRows) {
-      pushStdRow(
+      cfEndParts.push(pushStdRow(
         'Effects of Exchange Rate Changes on Cash and Cash Equivalents',
         cashFlowsSummaryCurrent.fxEffects,
         cashFlowsSummaryPrior.fxEffects,
         { indent: 1 }
-      );
+      ));
     }
-    pushStdRow(
+    cfEndParts.push(pushStdRow(
       'Cash and Cash Equivalents, January 1',
       cashFlowsSummaryCurrent.january1Cash,
       cashFlowsSummaryPrior.january1Cash,
       { bold: true }
-    );
+    ));
     pushStdRow(
       'CASH AND CASH EQUIVALENTS, DECEMBER 31',
       cashFlowsSummaryCurrent.december31Cash,
       cashFlowsSummaryPrior.december31Cash,
-      { bold: true, topBorder: 'thin', bottomBorder: 'double' }
+      { bold: true, topBorder: 'thin', bottomBorder: 'double', rowsPlus: cfEndParts }
     );
   } else if (selectedStatement === 'net_assets') {
     pushStdRow('Balance at January 1', netAssetsSummaryCurrent.january1Balance, netAssetsSummaryPrior.january1Balance, {

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertTriangle, FolderOpen, FileSpreadsheet, X } from 'lucide-react';
+import { desktopBridge } from '../utils/desktopBridge';
 
 /** Fired by the app right after it starts saving a file (Excel export, backup). */
 export const DOWNLOAD_EVENT = 'deped-ro6:download';
@@ -8,20 +9,7 @@ export function announceDownload(fileName: string) {
   window.dispatchEvent(new CustomEvent(DOWNLOAD_EVENT, { detail: { name: fileName } }));
 }
 
-interface DesktopDownloadInfo {
-  name: string;
-  path: string;
-  folder: string;
-  state: 'completed' | 'cancelled' | 'interrupted';
-}
-
-interface DesktopBridge {
-  onDownloadDone: (cb: (info: DesktopDownloadInfo) => void) => () => void;
-  showInFolder: (path: string) => Promise<void>;
-  openFile: (path: string) => Promise<void>;
-}
-
-const desktop = (): DesktopBridge | undefined => (window as unknown as { depedDesktop?: DesktopBridge }).depedDesktop;
+const desktop = desktopBridge;
 
 type Notice =
   | { kind: 'done'; name: string; path?: string; folder?: string }

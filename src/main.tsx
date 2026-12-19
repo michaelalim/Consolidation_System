@@ -2,13 +2,14 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import { ThemeProvider } from './context/ThemeContext';
 import './index.css';
-import { applyStartingData } from './utils/backup';
+import { applyStartingData, installDesktopBackupHook } from './utils/backup';
 import { installStatementPrint } from './utils/statementPrint';
 
 // New installs start with the official data (data/starting-data.json), and every copy
 // picks up the official remembered Excel matches. Must run before the app reads storage.
 applyStartingData();
 installStatementPrint();
+installDesktopBackupHook();
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider>

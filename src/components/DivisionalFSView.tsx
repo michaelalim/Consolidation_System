@@ -27,6 +27,7 @@ import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import { getComparativeYear } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { AccountingBalanceCheck } from './AccountingBalanceCheck';
+import { useBalanceGuard } from './BalanceGuard';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { ExportExcelMenu } from './ExportExcelMenu';
 import { TipsButton } from './TipsButton';
@@ -126,6 +127,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   const reportPrior = useMemo(() => {
     return calculateReport(lineItems, dataStore, priorYear, selectedDivisionId);
   }, [lineItems, dataStore, priorYear, selectedDivisionId]);
+
+  // Asks before printing or exporting when the Balance Sheet doesn't balance.
+  const balanceGuard = useBalanceGuard(reportCurrent, currentDivision?.name || 'This office');
 
   // Statement-scoped line items
   const statementLineItems = useMemo(() => {
@@ -263,7 +267,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   }, [lineItems]);
 
   const handlePrint = () => {
-    window.print();
+    if (selectedStatement === 'position') balanceGuard.guard(() => window.print(), 'printout');
+    else window.print();
   };
 
   const formatFSNumber = (val: number, isContra?: boolean): string => {
@@ -535,6 +540,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
 
   return (
     <div className="w-full space-y-5">
+      {balanceGuard.modal}
       <div className="@container w-full space-y-5">
       {/* Control Toolbar (No-Print) */}
       <div className="civic-card p-4 sm:p-5 space-y-3 no-print transition-colors">
@@ -624,8 +630,12 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               isCondensed={isCondensed}
               mode="divisional"
               divisionName={currentDivision?.name}
-              onExportCurrent={handleExportCurrentStatementExcel}
-              onExportWhole={handleExportWholeDivisionExcel}
+              onExportCurrent={() =>
+                selectedStatement === 'position'
+                  ? balanceGuard.guard(handleExportCurrentStatementExcel, 'Excel file')
+                  : handleExportCurrentStatementExcel()
+              }
+              onExportWhole={() => balanceGuard.guard(handleExportWholeDivisionExcel, 'Excel file')}
             />
             <button
               type="button"
@@ -638,7 +648,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
             {onPrintAll && (
               <button
                 type="button"
-                onClick={() => onPrintAll(isCondensed)}
+                onClick={() => balanceGuard.guard(() => onPrintAll(isCondensed), 'printout')}
                 title="Print or save all five statements, with the condensed versions, as one document (choose Save as PDF in the print window)"
                 className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
               >
