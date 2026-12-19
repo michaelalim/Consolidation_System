@@ -418,7 +418,8 @@ export const buildStatementSheetSpec = (
   ) => {
     const numBold = opts.bold || opts.numBold;
     const labelCell = textCell(label, {
-      indent: opts.indent,
+      // Each level steps in about as far as the final COA output (two Excel indent units).
+      indent: opts.indent ? opts.indent * 2 : undefined,
       bold: opts.bold,
       italic: opts.italic,
     });
@@ -496,21 +497,26 @@ export const buildStatementSheetSpec = (
         : selectedStatement === 'cash_flows'
         ? 'CASH FLOW ACTIVITY'
         : 'PARTICULARS';
+    const yearsOwnRow = selectedStatement === 'position';
     rows.push(
       showComparative
         ? [
-            textCell(firstHeader, { bold: true }),
+            textCell(yearsOwnRow ? '' : firstHeader, { bold: true }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(priorYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
         : [
-            textCell(firstHeader, { bold: true }),
+            textCell(yearsOwnRow ? '' : firstHeader, { bold: true }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
     );
   }
   rowHeights[colHeadIdx] = STD_ROW_PT;
-  pushSpacer();
+  if (!hasCondensedNoteCol && selectedStatement === 'position') {
+    pushStdRow('ASSETS', null, null, { bold: true });
+  } else {
+    pushSpacer();
+  }
 
   // 2. STATEMENT OF FINANCIAL POSITION
   if (selectedStatement === 'position') {
@@ -654,6 +660,7 @@ export const buildStatementSheetSpec = (
           pushStdRow(accountLabel(item), displayCurr, displayPrior, {
             indent: indentLevel,
             bold: item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID,
+            italic: Boolean(item.isContra) && /^Allowance/i.test(item.name),
           });
 
           if (hasContra) {
@@ -661,6 +668,7 @@ export const buildStatementSheetSpec = (
             if (!nextItem || !nextItem.isContra) {
               pushStdRow('Net Value', runningBaseCurr, runningBasePrior, {
                 indent: indentLevel,
+                topBorder: 'thin',
               });
               // A blank line after each account / allowance / net value block.
               if (idx < visibleItems.length - 1) pushSpacer();
@@ -683,7 +691,7 @@ export const buildStatementSheetSpec = (
             groupName,
             sumSubgroupsNet(subgroups, reportCurrent),
             sumSubgroupsNet(subgroups, reportPrior),
-            { indent: 1, bold: true }
+            { indent: 1, bold: true, bottomBorder: 'thin' }
           );
           pushSpacer();
           Object.entries(subgroups).forEach(([subgroupName, items]) => {
@@ -693,6 +701,7 @@ export const buildStatementSheetSpec = (
               pushStdRow(subgroupName, sumItemsNet(items, reportCurrent), sumItemsNet(items, reportPrior), {
                 indent: 2,
                 numBold: true,
+                bottomBorder: 'thin',
               });
             }
             pushPositionItems(items, showSubHeader ? 3 : 2);

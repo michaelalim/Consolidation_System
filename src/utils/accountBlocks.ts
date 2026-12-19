@@ -15,9 +15,14 @@ export const accountBlockHover = {
     clearHighlight(e.currentTarget);
     if (!row) return;
     const block = row.dataset.block!;
-    e.currentTarget
-      .querySelectorAll(`tr[data-block="${CSS.escape(block)}"]`)
-      .forEach((r) => r.setAttribute('data-block-hover', ''));
+    const rows = Array.from(
+      e.currentTarget.querySelectorAll(`tr[data-block="${CSS.escape(block)}"]`)
+    );
+    // Mark the top and bottom rows so the highlight is drawn as one framed block.
+    rows.forEach((r, i) => {
+      const edge = rows.length === 1 ? 'only' : i === 0 ? 'first' : i === rows.length - 1 ? 'last' : 'mid';
+      r.setAttribute('data-block-hover', edge);
+    });
   },
   onMouseLeave: (e: MouseEvent<HTMLElement>) => clearHighlight(e.currentTarget),
 };
