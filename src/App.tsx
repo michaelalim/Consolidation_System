@@ -8,6 +8,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { diffStores, recordHistory } from './utils/changeHistory';
 import { StatusBoardView } from './components/StatusBoardView';
 import { WelcomeTour } from './components/WelcomeTour';
+import { DownloadNotice } from './components/DownloadNotice';
 import { readLockedYears } from './utils/lockedYears';
 import { RidgeHero } from './components/RidgeHero';
 import {
@@ -2601,6 +2602,7 @@ export default function App() {
           )}
 
         <WelcomeTour />
+        <DownloadNotice />
 
         {/* Transfer Notification Banner */}
         {transferToastMessage && (

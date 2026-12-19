@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, net, shell } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -39,7 +39,24 @@ function createMainWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.cjs'),
     },
+  });
+
+  // Tell the page when a download (Excel export, backup) is saved, and where.
+  win.webContents.session.on('will-download', (_event, item) => {
+    item.once('done', (_e, state) => {
+      const savePath = item.getSavePath();
+      if (state === 'completed' && savePath) downloadedFiles.add(savePath);
+      if (!win.isDestroyed()) {
+        win.webContents.send('download-done', {
+          name: path.basename(savePath || item.getFilename()),
+          path: savePath || '',
+          folder: savePath ? path.dirname(savePath) : '',
+          state,
+        });
+      }
+    });
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -68,6 +85,15 @@ function createMainWindow() {
 }
 
 app.setName('DepEd Region VI Financial Statements');
+
+// Only files this app just saved can be shown or opened from the page.
+const downloadedFiles = new Set();
+ipcMain.handle('download-show-in-folder', (_event, filePath) => {
+  if (downloadedFiles.has(filePath)) shell.showItemInFolder(filePath);
+});
+ipcMain.handle('download-open-file', async (_event, filePath) => {
+  if (downloadedFiles.has(filePath)) await shell.openPath(filePath);
+});
 
 app.whenReady().then(() => {
   const distDir = path.resolve(resolveDistDir());

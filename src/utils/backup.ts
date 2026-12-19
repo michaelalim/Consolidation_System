@@ -8,6 +8,7 @@
  */
 
 import { diffStores, recordHistory } from './changeHistory';
+import { announceDownload } from '../components/DownloadNotice';
 import type { FinancialDataStore } from '../types/fs';
 
 const PREFIX = 'deped_ro6_';
@@ -106,6 +107,7 @@ export function downloadBackup(): string {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  announceDownload(name);
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   return name;
 }

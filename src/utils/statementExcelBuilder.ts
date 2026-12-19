@@ -79,19 +79,9 @@ const textCell = (
   ...opts,
 });
 
-const buildCenterContinuousRow = (
-  text: string,
-  totalCols: number,
-  fontSize: number
-): ExcelCellSpec[] => {
-  const row: ExcelCellSpec[] = [
-    textCell(text, { bold: true, align: 'centerContinuous', fontSize }),
-  ];
-  for (let c = 1; c < totalCols; c++) {
-    row.push(textCell('', { bold: true, align: 'centerContinuous', fontSize }));
-  }
-  return row;
-};
+
+/** Ordinary Excel row height for 11 pt Times New Roman, as in the final COA output. */
+const STD_ROW_PT = 15;
 
 const sumItemsNet = (items: LineItemDefinition[], report: FSReport): number =>
   items.reduce((sum, item) => {
@@ -193,17 +183,17 @@ export const buildStatementSheetSpec = (
             `${titlePrefix}Statement of Comparison of Budget and Actual Amounts`,
             'All Funds',
             `For the Year Ended December 31, ${selectedYear}`,
-            `Consolidating ${divisionsReportingCount} Divisions`,
           ];
 
-    headerLines.forEach((line, idx) => {
+    headerLines.forEach((line) => {
       const rIdx = rows.length;
-      rows.push(buildCenterContinuousRow(line, 6, idx <= 3 ? 12 : 11));
-      rowHeights[rIdx] = 20;
+      rows.push([textCell(line, { bold: true, align: 'center', wrapText: false })]);
+      merges.push({ startRow: rIdx, startCol: 0, endRow: rIdx, endCol: 5 });
+      rowHeights[rIdx] = STD_ROW_PT;
     });
 
     rows.push([]);
-    rowHeights[rows.length - 1] = 12;
+    rowHeights[rows.length - 1] = STD_ROW_PT;
 
     // 2-row table header (merges do NOT cross Col A->B so freeze xSplit="1" stays clean)
     const h1 = rows.length;
@@ -318,7 +308,7 @@ export const buildStatementSheetSpec = (
       merges,
       orientation: 'portrait',
       showGridLines: false,
-      freeze: { row: h2 + 1, col: 1 },
+      freeze: { row: h2 + 1, col: 0 },
     };
   }
 
@@ -393,18 +383,18 @@ export const buildStatementSheetSpec = (
           stmtTitle,
           'All Funds',
           dateLabel,
-          `Consolidating ${divisionsReportingCount} Divisions`,
         ];
 
-  // Center titles across all columns via centerContinuous (no horizontal merge crossing Col A->B freeze boundary)
-  headerLines.forEach((line, idx) => {
+  // Title lines: one per row, bold, centred across every column (merged, so it centres in any Excel).
+  headerLines.forEach((line) => {
     const rIdx = rows.length;
-    rows.push(buildCenterContinuousRow(line, totalCols, idx <= 3 ? 12 : 11));
-    rowHeights[rIdx] = 20;
+    rows.push([textCell(line, { bold: true, align: 'center', wrapText: false })]);
+    merges.push({ startRow: rIdx, startCol: 0, endRow: rIdx, endCol: totalCols - 1 });
+    rowHeights[rIdx] = STD_ROW_PT;
   });
 
   rows.push([]);
-  rowHeights[rows.length - 1] = 12;
+  rowHeights[rows.length - 1] = STD_ROW_PT;
 
   const showUacs = !isCondensed && getShowUacs();
   const accountLabel = (item: LineItemDefinition): string =>
@@ -422,8 +412,11 @@ export const buildStatementSheetSpec = (
       bottomBorder?: 'thin' | 'double';
       note?: string;
       minHeight?: number;
+      /** Bold amounts with a plain label (sub-group totals, as in the final COA output). */
+      numBold?: boolean;
     } = {}
   ) => {
+    const numBold = opts.bold || opts.numBold;
     const labelCell = textCell(label, {
       indent: opts.indent,
       bold: opts.bold,
@@ -433,7 +426,7 @@ export const buildStatementSheetSpec = (
       currVal === null
         ? textCell('', { topBorder: opts.topBorder, bottomBorder: opts.bottomBorder })
         : numCell(currVal, {
-            bold: opts.bold,
+            bold: numBold,
             topBorder: opts.topBorder,
             bottomBorder: opts.bottomBorder,
           });
@@ -441,7 +434,7 @@ export const buildStatementSheetSpec = (
       priorVal === null
         ? textCell('', { topBorder: opts.topBorder, bottomBorder: opts.bottomBorder })
         : numCell(priorVal, {
-            bold: opts.bold,
+            bold: numBold,
             topBorder: opts.topBorder,
             bottomBorder: opts.bottomBorder,
           });
@@ -461,19 +454,18 @@ export const buildStatementSheetSpec = (
       rows.push(showComparative ? [labelCell, currCell, priorCell] : [labelCell, currCell]);
     }
 
-    if (opts.minHeight) {
-      rowHeights[rIdx] = opts.minHeight;
-    } else if (opts.bottomBorder === 'double') {
-      rowHeights[rIdx] = 24;
-    } else if (opts.bold && (opts.topBorder || currVal === null)) {
-      rowHeights[rIdx] = 21;
+    if (opts.bottomBorder === 'double') {
+      rowHeights[rIdx] = 17;
     }
   };
 
-  const pushSpacer = (heightPt = 11) => {
+  // One ordinary blank row between blocks (never two in a row).
+  const pushSpacer = () => {
+    const last = rows[rows.length - 1];
+    if (last && last.length === 0) return;
     const rIdx = rows.length;
     rows.push([]);
-    rowHeights[rIdx] = heightPt;
+    rowHeights[rIdx] = STD_ROW_PT;
   };
 
   // Column Header Row (this row stays frozen at top along with title block; Col A stays frozen at left)
@@ -507,17 +499,18 @@ export const buildStatementSheetSpec = (
     rows.push(
       showComparative
         ? [
-            textCell(firstHeader, { bold: true, bottomBorder: 'thin' }),
+            textCell(firstHeader, { bold: true }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
             textCell(priorYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
         : [
-            textCell(firstHeader, { bold: true, bottomBorder: 'thin' }),
+            textCell(firstHeader, { bold: true }),
             textCell(selectedYear, { bold: true, align: 'center', bottomBorder: 'thin' }),
           ]
     );
   }
-  rowHeights[colHeadIdx] = 24;
+  rowHeights[colHeadIdx] = STD_ROW_PT;
+  pushSpacer();
 
   // 2. STATEMENT OF FINANCIAL POSITION
   if (selectedStatement === 'position') {
@@ -668,8 +661,9 @@ export const buildStatementSheetSpec = (
             if (!nextItem || !nextItem.isContra) {
               pushStdRow('Net Value', runningBaseCurr, runningBasePrior, {
                 indent: indentLevel,
-                topBorder: 'thin',
               });
+              // A blank line after each account / allowance / net value block.
+              if (idx < visibleItems.length - 1) pushSpacer();
               hasContra = false;
               if (isAggregateContraGroup) {
                 runningBaseCurr = 0;
@@ -691,16 +685,18 @@ export const buildStatementSheetSpec = (
             sumSubgroupsNet(subgroups, reportPrior),
             { indent: 1, bold: true }
           );
+          pushSpacer();
           Object.entries(subgroups).forEach(([subgroupName, items]) => {
             if (hideZeroRows && !isSubgroupVisible(items)) return;
             const showSubHeader = subgroupName !== 'General' && subgroupName !== groupName;
             if (showSubHeader) {
               pushStdRow(subgroupName, sumItemsNet(items, reportCurrent), sumItemsNet(items, reportPrior), {
                 indent: 2,
-                bold: false,
+                numBold: true,
               });
             }
             pushPositionItems(items, showSubHeader ? 3 : 2);
+            pushSpacer();
           });
           if (mode === 'divisional' && groupName === 'Property, Plant and Equipment' && hasAggregatedDep) {
             pushStdRow(
@@ -713,7 +709,8 @@ export const buildStatementSheetSpec = (
         });
       };
 
-      pushStdRow('Current Assets', null, null, { bold: true, minHeight: 22 });
+      pushStdRow('Current Assets', null, null, { bold: true });
+      pushSpacer();
       renderPosSubsection('Current Assets');
       pushStdRow('Total Current Assets', reportCurrent.totalCurrentAssets, reportPrior.totalCurrentAssets, {
         indent: 1,
@@ -722,7 +719,8 @@ export const buildStatementSheetSpec = (
       });
 
       pushSpacer();
-      pushStdRow('Non-Current Assets', null, null, { bold: true, minHeight: 22 });
+      pushStdRow('Non-Current Assets', null, null, { bold: true });
+      pushSpacer();
       renderPosSubsection('Non-Current Assets');
       pushStdRow(
         'Total Non-Current Assets',
@@ -739,6 +737,7 @@ export const buildStatementSheetSpec = (
       pushSpacer();
       pushStdRow('LIABILITIES', null, null, { bold: true, minHeight: 22 });
       pushStdRow('Current Liabilities', null, null, { bold: true });
+      pushSpacer();
       renderPosSubsection('Current Liabilities');
       pushStdRow(
         'Total Current Liabilities',
@@ -1524,7 +1523,8 @@ export const buildStatementSheetSpec = (
     merges,
     orientation: 'portrait',
     showGridLines: false,
-    freeze: { row: colHeadIdx + 1, col: 1 },
+    defaultRowHeight: STD_ROW_PT,
+    freeze: { row: colHeadIdx + 1, col: 0 },
   };
 };
 

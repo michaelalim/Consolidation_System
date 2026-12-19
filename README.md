@@ -83,6 +83,7 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 - **Change History:** **Settings → Change History** lists every change to saved amounts (who did what is not tracked, only what changed and when), with the old and new amount. It is kept on this computer and included in backups.
 - **Welcome tour:** a short tour shows the main parts the first time the app opens. Run it again from **About & User Guide → Show the welcome tour**.
 - **Feedback:** **About & User Guide → Send feedback** opens your email app with the message ready to send. No sign-in is needed.
+- **Downloads:** after an Excel export or a backup, a small notice at the bottom right says the file is saved and where. In the desktop app it shows the folder, with **Open** and **Show in folder** buttons. It closes by itself after a few seconds.
 - **Statement headings** are always made from the office and fiscal year you choose, so a wrong heading in an uploaded Excel file doesn't matter.
 - **Notes on condensed statements:** click a light-blue box (✎) in the **Note** column of the condensed Balance Sheet or Income & Expenses and type, for example `6a`. The boxes don't show when printed.
 - **Sub-accounts** (for example CNA, PEI and PBB under Other Bonuses and Allowances) are saved separately when your Excel file lists them. On the Detailed Income & Expenses statement, click **▾** next to the parent account to show them as one line, and **▸** to show them again.
