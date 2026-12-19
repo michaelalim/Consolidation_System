@@ -135,8 +135,10 @@ export const estimateRowHeightPt = (
       }
     }
 
-    const indentChars = (spec.indent ?? 0) * 2.5;
-    const usableChars = Math.max(8, Math.floor((effectiveWch - indentChars) * 0.9));
+    // Column widths are in "0"-digit units; Times New Roman text is narrower than that,
+    // so a column fits roughly 1.1 characters of an account name per unit.
+    const indentChars = (spec.indent ?? 0) * 1.8;
+    const usableChars = Math.max(8, Math.floor((effectiveWch - indentChars) * 1.1));
 
     const explicitLines = spec.value.split(/\r?\n/);
     let totalLinesForCell = 0;
@@ -155,7 +157,8 @@ export const estimateRowHeightPt = (
   });
 
   const lineLeading = maxFontSize >= 12 ? 16 : 15;
-  const computed = Math.ceil(maxLines * lineLeading + 5);
+  // One line = one ordinary row; extra padding only once a label wraps.
+  const computed = Math.ceil(maxLines * lineLeading + (maxLines > 1 ? 4 : 0));
   return Math.max(basePt, computed);
 };
 
@@ -427,10 +430,9 @@ export const exportA4ExcelMultiSheetWorkbook = ({
               explicit ?? 0,
               estimateRowHeightPt(row, columns, merges, rIdx, defaultRowHeight)
             );
-      return {
-        hpt,
-        hpx: Math.round((hpt * 96) / 72),
-      };
+      // Points only: given pixels too, the writer stores the pixel number as points
+      // and every row comes out a third taller than intended.
+      return { hpt };
     });
 
     // Merges + style propagation across merged regions
