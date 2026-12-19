@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
@@ -7,9 +8,11 @@ import { calculateReport, getExcludedAggregatedDepDivisionIds } from '../utils/c
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
 import { accountBlockHover } from '../utils/accountBlocks';
+import { useStatementTextSize } from './StatementTextSize';
 import { arrangeStatementRows, isOtherReceivablesGroup, nextAccountBlock } from '../utils/statementRows';
-import { useEmptyLineChoices, useShowUacs } from '../utils/displaySettings';
-import { UacsCode, UacsToggleButton } from './UacsCode';
+import { setShowUacs, useEmptyLineChoices, useShowUacs } from '../utils/displaySettings';
+import { UacsCode } from './UacsCode';
+import { DisplayMenu, PrintMenu } from './ToolbarMenus';
 import {
   calculateBudgetComparisonSummary,
   formatBudgetComparisonNumber,
@@ -35,7 +38,7 @@ import {
   CondensedCashFlowRowSpec,
   buildCondensedCashFlowsStructure,
 } from '../utils/condensedCashFlows';
-import { Printer, Building2, Eye, EyeOff, Search, X, AlertTriangle } from 'lucide-react';
+import { Printer, Building2, Search, X, AlertTriangle } from 'lucide-react';
 
 interface ConsolidatedFSViewProps {
   divisions: Division[];
@@ -64,6 +67,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   onPrintAll,
   onGoToEntry,
 }) => {
+  const [statementZoom] = useStatementTextSize('fs_view');
   // Default: Remove zero balance items as requested
   const [hideZeroRows, setHideZeroRows] = useState(true);
   const showEmpty = useEmptyLineChoices();
@@ -221,6 +225,11 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
     else window.print();
   };
 
+  const handlePrintReview = () => {
+    if (selectedStatement === 'position') balanceGuard.guard(printReviewCopy, 'printout');
+    else printReviewCopy();
+  };
+
   const formatFSNumber = (val: number, isContra?: boolean): string => {
     if (!val || Math.abs(val) < 0.005) return '-';
     if (isContra && val > 0) return `(${formatAccounting(val)})`;
@@ -296,7 +305,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
       rows.push(
         <tr key={item.id} data-block={block}>
           <td className={`py-0.5 ${indentClass}`}>
-            <UacsCode code={item.uacs} show={showUacs} />{item.name}
+            <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
           </td>
           <td className="py-0.5 px-4 text-right tabular-nums">
             {formatFSNumber(valCurr, item.isContra)}
@@ -380,10 +389,9 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
       <div className="@container w-full space-y-5">
       {/* Control Toolbar (No-Print) */}
       <div className="civic-card p-4 sm:p-5 space-y-3 no-print transition-colors">
-        {/* One row when everything fits; otherwise what is shown on top, export and print below */}
-        <div className="flex flex-col @min-[100rem]:flex-row @min-[100rem]:items-start gap-3">
-          <div data-toolbar="view" className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-            <div className="relative basis-full @min-[62rem]:basis-44 grow min-w-0 @min-[100rem]:max-w-xs">
+        {/* One calm row: find, detailed/condensed, display settings; export and print on the right */}
+        <div data-toolbar="main" className="flex flex-wrap items-center gap-2.5">
+            <div className="relative basis-full sm:basis-56 grow min-w-0 sm:max-w-sm">
               <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -417,7 +425,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                       : 'text-th-muted hover:text-th-text'
                   }`}
                 >
-                  Detailed Report
+                  Detailed
                 </button>
                 <button
                   type="button"
@@ -428,39 +436,30 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                       : 'text-th-muted hover:text-th-text'
                   }`}
                 >
-                  Condensed Summary
+                  Condensed
                 </button>
               </div>
             )}
 
-            {selectedStatement !== 'budget_comparison' && (
-              <button
-                type="button"
-                onClick={() => setHideZeroRows(!hideZeroRows)}
-                className={`min-h-[40px] px-3.5 py-1.5 text-sm font-bold rounded-lg border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
-                  hideZeroRows
-                    ? 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
-                    : 'bg-th-primary text-th-primary-fg border-th-primary'
-                }`}
-              >
-                {hideZeroRows ? <EyeOff className="w-4 h-4 text-th-muted shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
-                <span>{hideZeroRows ? 'Zero Rows Hidden' : 'Showing All Rows'}</span>
-              </button>
-            )}
-
-            {canShowUacs && <UacsToggleButton />}
+            <DisplayMenu
+              showZeroRows={
+                selectedStatement !== 'budget_comparison'
+                  ? { checked: !hideZeroRows, onChange: (show) => setHideZeroRows(!show) }
+                  : undefined
+              }
+              showUacs={canShowUacs ? { checked: isUacsOn, onChange: setShowUacs } : undefined}
+            />
 
             <TipsButton heading="Regional Consolidated Report">
               <p>
                 Adds together the amounts of every office (Regional Office VI and all Schools Division Offices) for FY {selectedYear}, with FY {priorYear} beside it for comparison.
               </p>
               <p>
-                Switch between <strong className="text-th-text">Detailed Report</strong> and <strong className="text-th-text">Condensed Summary</strong>, or print an official A4 copy anytime.
+                Switch between <strong className="text-th-text">Detailed</strong> and <strong className="text-th-text">Condensed</strong>, or print an official A4 copy anytime.
               </p>
             </TipsButton>
-          </div>
 
-          <div data-toolbar="actions" className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 ml-auto">
             <ExportExcelMenu
               selectedStatement={selectedStatement}
               isCondensed={isCondensed}
@@ -472,26 +471,13 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
               }
               onExportWhole={() => balanceGuard.guard(handleExportWholeConsolidatedExcel, 'Excel file')}
             />
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-lg shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Printer className="w-4 h-4 shrink-0" />
-              <span>Print Regional Copy</span>
-            </button>
-            {onPrintAll && (
-              <button
-                type="button"
-                onClick={() => balanceGuard.guard(() => onPrintAll(isCondensed), 'printout')}
-                title="Print or save all five statements, with the condensed versions, as one document (choose Save as PDF in the print window)"
-                className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Printer className="w-4 h-4 shrink-0" />
-                <span>Print all statements</span>
-              </button>
-            )}
-          </div>
+            <PrintMenu
+              officialLabel="Print regional copy"
+              onPrintOfficial={handlePrint}
+              onPrintReading={handlePrintReview}
+              onPrintAll={onPrintAll ? () => balanceGuard.guard(() => onPrintAll(isCondensed), 'printout') : undefined}
+            />
+            </div>
         </div>
 
         {/* Compact Status & Section Jumps */}
@@ -622,7 +608,8 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
           onAction={onGoToEntry}
         />
       )}
-      <div {...accountBlockHover} key={`${selectedStatement}-${isCondensed}`} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
+      <div {...accountBlockHover} key={`${selectedStatement}-${isCondensed}`} style={{ '--fs-view-zoom': statementZoom } as React.CSSProperties} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
+        <div className="fs-review-label">Review copy – not for submission</div>
         {/* Document Header */}
         <div className="text-center mb-8">
           <div className="text-base font-bold">Department of Education</div>
@@ -1149,7 +1136,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                                         </button>
                                       )}
                                       <div className="min-w-0">
-                                        <UacsCode code={item.uacs} show={showUacs} />{item.name}
+                                        <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
                                       </div>
                                     </div>
                                   </td>
@@ -1314,7 +1301,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                             {!isCondensed &&
                               trFromItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
-                                  <td className="py-0.5 pl-12 align-top"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                                  <td className="py-0.5 pl-12 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
                                     {formatFSNumber(reportCurrent.values[item.id] || 0)}
                                   </td>
@@ -1351,7 +1338,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                             {!isCondensed &&
                               trToItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
-                                  <td className="py-0.5 pl-12 align-top"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                                  <td className="py-0.5 pl-12 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
                                     {formatFSNumber(reportCurrent.values[item.id] || 0)}
                                   </td>
@@ -1420,7 +1407,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                                 </tr>
                                 {visSg.map((item) => (
                                   <tr key={item.id}>
-                                    <td className="py-0.5 pl-18 align-top"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                                    <td className="py-0.5 pl-18 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                                     <td className="py-0.5 px-4 text-right tabular-nums align-top">
                                       {formatFSNumber(reportCurrent.values[item.id] || 0)}
                                     </td>
@@ -1463,7 +1450,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                       <>
                         {lossItems.filter(isItemVisible).map((item) => (
                           <tr key={item.id}>
-                            <td className="pt-1.5 pb-0.5 pl-6 font-bold align-top"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                            <td className="pt-1.5 pb-0.5 pl-6 font-bold align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                             <td className="pt-1.5 pb-0.5 px-4 text-right font-bold tabular-nums align-top">
                               {reportCurrent.values[item.id]
                                 ? formatFSNumber(-Math.abs(reportCurrent.values[item.id]))
@@ -1662,7 +1649,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1681,7 +1668,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1704,7 +1691,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
                               {formatFSNumber(reportCurrent.values[item.id] || 0)}
                             </td>
@@ -1743,7 +1730,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1762,7 +1749,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1785,7 +1772,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
                               {formatFSNumber(reportCurrent.values[item.id] || 0)}
                             </td>
@@ -3049,7 +3036,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                           return (
                             <tr key={item.id}>
                               <td className="py-0.5 pl-20">
-                                <UacsCode code={item.uacs} show={showUacs} />{item.name}
+                                <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
                               </td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(valCurr)}

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { singleOfficeHeaderLines } from '../utils/statementHeader';
 import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
@@ -14,9 +15,15 @@ import { calculateReport } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
 import { accountBlockHover } from '../utils/accountBlocks';
+import { useStatementTextSize } from './StatementTextSize';
+import { EditNetAssetsBalanceModal } from './EditNetAssetsBalanceModal';
+import { CorrectionContext, CorrectableAmount, CorrectAmountDialog } from './CorrectAmounts';
+import { ConfirmModal } from './ConfirmModal';
+import { useLockedYears } from '../utils/lockedYears';
 import { arrangeStatementRows, isOtherReceivablesGroup, nextAccountBlock } from '../utils/statementRows';
-import { useEmptyLineChoices, useShowUacs } from '../utils/displaySettings';
-import { UacsCode, UacsToggleButton } from './UacsCode';
+import { setShowUacs, useEmptyLineChoices, useShowUacs } from '../utils/displaySettings';
+import { UacsCode } from './UacsCode';
+import { DisplayMenu, PrintMenu } from './ToolbarMenus';
 import {
   calculateBudgetComparisonSummary,
   formatBudgetComparisonNumber,
@@ -24,7 +31,7 @@ import {
   saveBudgetComparisonNotes,
 } from '../utils/budgetComparisonCalculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
-import { getComparativeYear } from '../utils/yearUtils';
+import { EARLIEST_YEAR, getComparativeYear } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { AccountingBalanceCheck } from './AccountingBalanceCheck';
 import { useBalanceGuard } from './BalanceGuard';
@@ -44,8 +51,6 @@ import {
 } from '../utils/condensedCashFlows';
 import {
   Printer,
-  Eye,
-  EyeOff,
   Search,
   X,
   ChevronDown,
@@ -66,6 +71,8 @@ interface DivisionalFSViewProps {
   dataStore: FinancialDataStore;
   aggregationStore?: AggregationMetadataStore;
   onSaveAmount?: (year: string, divisionId: string, lineItemId: string, amount: number) => void;
+  /** Saves several amounts at once (with Undo); enables "Edit balances" on Net Assets/Equity. */
+  onSaveBatchAmounts?: (year: string, divisionId: string, entries: { lineItemId: string; amount: number }[]) => void;
   selectedStatement?: FinancialStatementType;
   onSelectStatement?: (stmt: FinancialStatementType) => void;
   /** Start in Condensed instead of Detailed (used when printing all statements). */
@@ -84,12 +91,28 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   dataStore,
   aggregationStore,
   onSaveAmount,
+  onSaveBatchAmounts,
   selectedStatement: controlledStatement,
   onSelectStatement,
   initialCondensed,
   onPrintAll,
   onGoToEntry,
 }) => {
+  const [statementZoom] = useStatementTextSize('fs_view');
+  const [editingNaBalance, setEditingNaBalance] = useState(false);
+  const lockedYears = useLockedYears();
+  // Correcting amounts on the report: off by default, turned on only after a warning
+  const [correctionMode, setCorrectionMode] = useState(false);
+  const [askCorrectionMode, setAskCorrectionMode] = useState(false);
+  const [correctingItemId, setCorrectingItemId] = useState<string | null>(null);
+  // Correction mode never carries over to another office or year, and stops if the year is locked
+  useEffect(() => {
+    setCorrectionMode(false);
+    setCorrectingItemId(null);
+  }, [selectedDivisionId, selectedYear]);
+  useEffect(() => {
+    if (lockedYears.has(selectedYear)) setCorrectionMode(false);
+  }, [lockedYears, selectedYear]);
   // Default: Remove zero balance items as requested
   const [hideZeroRows, setHideZeroRows] = useState(true);
   const showEmpty = useEmptyLineChoices();
@@ -271,6 +294,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
     else window.print();
   };
 
+  const handlePrintReview = () => {
+    if (selectedStatement === 'position') balanceGuard.guard(printReviewCopy, 'printout');
+    else printReviewCopy();
+  };
+
   const formatFSNumber = (val: number, isContra?: boolean): string => {
     if (!val || Math.abs(val) < 0.005) return '-';
     if (isContra && val > 0) return `(${formatAccounting(val)})`;
@@ -336,13 +364,13 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         rows.push(
           <tr key={item.id} className="text-red-700 font-bold">
             <td className={`py-1 ${indentClass} text-red-700 font-bold`}>
-              <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
+              <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
               <div className="text-[10pt] italic font-bold text-red-700">
                 Notice: Temporary combined depreciation — breakdown per PPE pending (excluded from Consolidated FS)
               </div>
             </td>
             <td className="py-1 px-4 text-right tabular-nums text-red-700 font-bold align-top">
-              {formatFSNumber(valCurr, item.isContra)}
+              <CorrectableAmount itemId={item.id}>{formatFSNumber(valCurr, item.isContra)}</CorrectableAmount>
             </td>
             {showComparative && (
               <td className="py-1 px-4 text-right tabular-nums text-red-700 font-bold align-top">
@@ -372,10 +400,10 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       rows.push(
         <tr key={item.id} data-block={block}>
           <td className={`py-0.5 ${indentClass}`}>
-            <UacsCode code={item.uacs} show={showUacs} />{item.name}
+            <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
           </td>
           <td className="py-0.5 px-4 text-right tabular-nums">
-            {formatFSNumber(valCurr, item.isContra)}
+            <CorrectableAmount itemId={item.id}>{formatFSNumber(valCurr, item.isContra)}</CorrectableAmount>
           </td>
           {showComparative && (
             <td className="py-0.5 px-4 text-right tabular-nums">
@@ -538,16 +566,58 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
     exportWholeDivisionToA4Excel(getExcelExportBaseParams());
   };
 
+  const correctionContext = { active: correctionMode, pick: setCorrectingItemId };
+  const correctingItem = correctingItemId ? lineItems.find((i) => i.id === correctingItemId) ?? null : null;
+  const yearIsLocked = lockedYears.has(selectedYear);
+
   return (
+    <CorrectionContext.Provider value={correctionContext}>
     <div className="w-full space-y-5">
       {balanceGuard.modal}
+      <ConfirmModal
+        isOpen={askCorrectionMode}
+        variant="warning"
+        title="Correct amounts on the report?"
+        message={`Amounts are normally typed or uploaded on Encode & Upload Data. A correction made here replaces the saved amount for ${currentDivision?.name || 'this office'}, FY ${selectedYear}, and changes every total and statement that uses it. Each correction shows the old and new amounts and asks you to confirm before it is saved.`}
+        confirmLabel="Turn on correction mode"
+        cancelLabel="Go back"
+        onConfirm={() => {
+          setAskCorrectionMode(false);
+          setCorrectionMode(true);
+        }}
+        onCancel={() => setAskCorrectionMode(false)}
+      />
+      {onSaveBatchAmounts && (
+        <CorrectAmountDialog
+          item={correctingItem}
+          officeName={currentDivision?.name || 'This office'}
+          year={selectedYear}
+          savedAmount={dataStore[selectedYear]?.[selectedDivisionId]?.[correctingItemId ?? ''] ?? 0}
+          onClose={() => setCorrectingItemId(null)}
+          onSave={(itemId, amount) => onSaveBatchAmounts(selectedYear, selectedDivisionId, [{ lineItemId: itemId, amount }])}
+        />
+      )}
+      {onSaveBatchAmounts && (
+        <EditNetAssetsBalanceModal
+          isOpen={editingNaBalance}
+          onClose={() => setEditingNaBalance(false)}
+          officeName={currentDivision?.name || 'This office'}
+          year={selectedYear}
+          priorYear={priorYear}
+          summary={netAssetsSummaryCurrent}
+          equityThisYear={Math.abs(reportCurrent.totalEquity) >= 0.005 ? reportCurrent.totalEquity : null}
+          equityPriorYear={Math.abs(reportPrior.totalEquity) >= 0.005 ? reportPrior.totalEquity : null}
+          firstYearOpening={dataStore[String(EARLIEST_YEAR)]?.[selectedDivisionId]?.['na-beg-balance'] ?? 0}
+          lockedYears={lockedYears}
+          onSave={(c) => onSaveBatchAmounts(c.year, selectedDivisionId, [{ lineItemId: c.lineItemId, amount: c.amount }])}
+        />
+      )}
       <div className="@container w-full space-y-5">
       {/* Control Toolbar (No-Print) */}
       <div className="civic-card p-4 sm:p-5 space-y-3 no-print transition-colors">
-        {/* One row when everything fits; otherwise what is shown on top, export and print below */}
-        <div className="flex flex-col @min-[100rem]:flex-row @min-[100rem]:items-start gap-3">
-          <div data-toolbar="view" className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-            <div className="relative basis-full @min-[62rem]:basis-44 grow min-w-0 @min-[100rem]:max-w-xs">
+        {/* One calm row: find, detailed/condensed, display settings; export and print on the right */}
+        <div data-toolbar="main" className="flex flex-wrap items-center gap-2.5">
+            <div className="relative basis-full sm:basis-56 grow min-w-0 sm:max-w-sm">
               <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -581,7 +651,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                       : 'text-th-muted hover:text-th-text'
                   }`}
                 >
-                  Detailed Report
+                  Detailed
                 </button>
                 <button
                   type="button"
@@ -592,39 +662,30 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                       : 'text-th-muted hover:text-th-text'
                   }`}
                 >
-                  Condensed Summary
+                  Condensed
                 </button>
               </div>
             )}
 
-            {selectedStatement !== 'budget_comparison' && (
-              <button
-                type="button"
-                onClick={() => setHideZeroRows(!hideZeroRows)}
-                className={`min-h-[40px] px-3.5 py-1.5 text-sm font-bold rounded-lg border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
-                  hideZeroRows
-                    ? 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
-                    : 'bg-th-primary text-th-primary-fg border-th-primary'
-                }`}
-              >
-                {hideZeroRows ? <EyeOff className="w-4 h-4 text-th-muted shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
-                <span>{hideZeroRows ? 'Zero Rows Hidden' : 'Showing All Rows'}</span>
-              </button>
-            )}
-
-            {canShowUacs && <UacsToggleButton />}
+            <DisplayMenu
+              showZeroRows={
+                selectedStatement !== 'budget_comparison'
+                  ? { checked: !hideZeroRows, onChange: (show) => setHideZeroRows(!show) }
+                  : undefined
+              }
+              showUacs={canShowUacs ? { checked: isUacsOn, onChange: setShowUacs } : undefined}
+            />
 
             <TipsButton heading="Report Controls">
               <p>
-                Switch between <strong className="text-th-text">Detailed Report</strong> (every account) and <strong className="text-th-text">Condensed Summary</strong> (main group totals only).
+                Switch between <strong className="text-th-text">Detailed</strong> (every account) and <strong className="text-th-text">Condensed</strong> (main group totals only).
               </p>
               <p>
                 Click <strong className="text-th-text">Print Official Copy</strong> to print cleanly on A4 paper without on-screen menus.
               </p>
             </TipsButton>
-          </div>
 
-          <div data-toolbar="actions" className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 ml-auto">
             <ExportExcelMenu
               selectedStatement={selectedStatement}
               isCondensed={isCondensed}
@@ -637,30 +698,18 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               }
               onExportWhole={() => balanceGuard.guard(handleExportWholeDivisionExcel, 'Excel file')}
             />
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover rounded-lg shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Printer className="w-4 h-4 shrink-0" />
-              <span>Print Official Copy</span>
-            </button>
-            {onPrintAll && (
-              <button
-                type="button"
-                onClick={() => balanceGuard.guard(() => onPrintAll(isCondensed), 'printout')}
-                title="Print or save all five statements, with the condensed versions, as one document (choose Save as PDF in the print window)"
-                className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Printer className="w-4 h-4 shrink-0" />
-                <span>Print all statements</span>
-              </button>
-            )}
-          </div>
+            <PrintMenu
+              officialLabel="Print official copy"
+              onPrintOfficial={handlePrint}
+              onPrintReading={handlePrintReview}
+              onPrintAll={onPrintAll ? () => balanceGuard.guard(() => onPrintAll(isCondensed), 'printout') : undefined}
+            />
+            </div>
         </div>
 
         {/* Compact Section Jumps */}
-        <div className="hidden sm:flex flex-wrap items-center gap-2 pt-2.5 border-t border-th-border text-xs font-semibold text-th-muted">
+        <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-th-border text-xs font-semibold text-th-muted">
+          <div className="hidden sm:flex flex-wrap items-center gap-2">
           {selectedStatement === 'position' && (
             <>
               <a href="#assets-section" className="text-th-text hover:text-th-accent-text hover:underline px-1 whitespace-nowrap">Assets</a>
@@ -729,6 +778,41 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 </TipsButton>
               </span>
             </>
+          )}
+          </div>
+          {onSaveBatchAmounts && (
+            <div className="ml-auto">
+              {selectedStatement === 'net_assets' ? (
+                <button
+                  type="button"
+                  onClick={() => setEditingNaBalance(true)}
+                  className="inline-flex items-center gap-1.5 min-h-[32px] px-2 rounded-md text-sm font-semibold text-th-muted hover:text-th-text hover:bg-th-subtle underline underline-offset-4 decoration-th-border-strong cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5 shrink-0" />
+                  Edit balances…
+                </button>
+              ) : correctionMode ? (
+                <button
+                  type="button"
+                  onClick={() => setCorrectionMode(false)}
+                  className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5 shrink-0" />
+                  Stop correcting
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={yearIsLocked}
+                  onClick={() => setAskCorrectionMode(true)}
+                  title={yearIsLocked ? `FY ${selectedYear} is locked. Unlock it in Settings to correct amounts.` : 'Correct a saved amount on this report'}
+                  className="inline-flex items-center gap-1.5 min-h-[32px] px-2 rounded-md text-sm font-semibold text-th-muted hover:text-th-text hover:bg-th-subtle underline underline-offset-4 decoration-th-border-strong cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline"
+                >
+                  <Pencil className="w-3.5 h-3.5 shrink-0" />
+                  Correct an amount…
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -832,7 +916,23 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
           onAction={onGoToEntry}
         />
       )}
-      <div {...accountBlockHover} key={`${selectedStatement}-${isCondensed}`} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
+      {correctionMode && (
+        <div role="status" className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/40 px-4 py-3">
+          <span className="flex items-start gap-2 text-sm sm:text-base font-bold text-amber-900 dark:text-amber-100">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+            Correction mode is on for {currentDivision?.name}, FY {selectedYear}. Click an amount in the {selectedYear} column to correct it.
+          </span>
+          <button
+            type="button"
+            onClick={() => setCorrectionMode(false)}
+            className="min-h-[40px] px-4 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold cursor-pointer"
+          >
+            Turn off
+          </button>
+        </div>
+      )}
+      <div {...accountBlockHover} key={`${selectedStatement}-${isCondensed}`} style={{ '--fs-view-zoom': statementZoom } as React.CSSProperties} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
+        <div className="fs-review-label">Review copy – not for submission</div>
         {/* Document Header */}
         <div className="text-center mb-8">
           {singleOfficeHeaderLines({
@@ -1343,13 +1443,13 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                         </button>
                                       )}
                                       <div className="min-w-0">
-                                        <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
+                                        <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                       </div>
                                     </div>
                                   </td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
-                                    {formatFSNumber(amountOf(reportCurrent))}
+                                    {isCollapsed && kids.length > 0 ? formatFSNumber(amountOf(reportCurrent)) : <CorrectableAmount itemId={item.id}>{formatFSNumber(amountOf(reportCurrent))}</CorrectableAmount>}
                                   </td>
                                   {showComparative && (
                                     <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1510,11 +1610,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                               trFromItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
                                   <td className="py-0.5 pl-12 align-top">
-                                    <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
+                                    <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                   </td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
-                                    {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                                    <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                                   </td>
                                   {showComparative && (
                                     <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1550,11 +1650,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                               trToItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
                                   <td className="py-0.5 pl-12 align-top">
-                                    <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
+                                    <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                   </td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
-                                    {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                                    <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                                   </td>
                                   {showComparative && (
                                     <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1622,11 +1722,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 {visSg.map((item) => (
                                   <tr key={item.id}>
                                     <td className="py-0.5 pl-18 align-top">
-                                      <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
+                                      <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
                                       {renderNoPrintAggregationDetail(item.id)}
                                     </td>
                                     <td className="py-0.5 px-4 text-right tabular-nums align-top">
-                                      {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                                      <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                                     </td>
                                     {showComparative && (
                                       <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1668,13 +1768,13 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         {lossItems.filter(isItemVisible).map((item) => (
                           <tr key={item.id}>
                             <td className="pt-1.5 pb-0.5 pl-6 font-bold align-top">
-                              <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
+                              <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
                               {renderNoPrintAggregationDetail(item.id)}
                             </td>
                             <td className="pt-1.5 pb-0.5 px-4 text-right font-bold tabular-nums align-top">
-                              {reportCurrent.values[item.id]
+                              <CorrectableAmount itemId={item.id}>{reportCurrent.values[item.id]
                                 ? formatFSNumber(-Math.abs(reportCurrent.values[item.id]))
-                                : '-'}
+                                : '-'}</CorrectableAmount>
                             </td>
                             {showComparative && (
                               <td className="pt-1.5 pb-0.5 px-4 text-right font-bold tabular-nums align-top">
@@ -1869,9 +1969,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
-                                {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                                <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                               </td>
                               {showComparative && (
                                 <td className="py-0.5 px-4 text-right tabular-nums">
@@ -1888,9 +1988,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
-                                {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                                <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                               </td>
                               {showComparative && (
                                 <td className="py-0.5 px-4 text-right tabular-nums">
@@ -1911,9 +2011,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
-                              {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                              <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                             </td>
                             {showComparative && (
                               <td className="py-0.5 px-4 text-right tabular-nums">
@@ -1950,9 +2050,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
-                                {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                                <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                               </td>
                               {showComparative && (
                                 <td className="py-0.5 px-4 text-right tabular-nums">
@@ -1969,9 +2069,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
-                                {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                                <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                               </td>
                               {showComparative && (
                                 <td className="py-0.5 px-4 text-right tabular-nums">
@@ -1992,9 +2092,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
+                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
-                              {formatFSNumber(reportCurrent.values[item.id] || 0)}
+                              <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                             </td>
                             {showComparative && (
                               <td className="py-0.5 px-4 text-right tabular-nums">
@@ -2431,7 +2531,19 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               </thead>
               <tbody>
                 <tr id="div-na-beginning">
-                  <td className="pt-4 pb-1 font-bold">Balance at January 1</td>
+                  <td className="pt-4 pb-1 font-bold">
+                    Balance at January 1
+                    {onSaveBatchAmounts && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingNaBalance(true)}
+                        className="no-print print:hidden ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-sans text-xs font-bold text-blue-700 hover:bg-blue-50 align-middle cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        Edit
+                      </button>
+                    )}
+                  </td>
                   <td className="pt-4 pb-1 px-4 text-right font-bold tabular-nums">
                     {formatFSNumber(netAssetsSummaryCurrent.january1Balance)}
                   </td>
@@ -3369,10 +3481,10 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                           return (
                             <tr key={item.id}>
                               <td className="py-0.5 pl-20">
-                                <UacsCode code={item.uacs} show={showUacs} />{item.name}
+                                <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
                               </td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
-                                {formatFSNumber(valCurr)}
+                                <CorrectableAmount itemId={item.id}>{formatFSNumber(valCurr)}</CorrectableAmount>
                               </td>
                               {showComparative && (
                                 <td className="py-0.5 px-4 text-right tabular-nums">
@@ -3407,5 +3519,6 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         </div>
       </div>
     </div>
+    </CorrectionContext.Provider>
   );
 };

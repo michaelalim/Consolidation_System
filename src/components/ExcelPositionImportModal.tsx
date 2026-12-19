@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useDeferredValue, useRef } from 'react';
+import { setUnsavedWork } from '../utils/saveStatus';
 import * as XLSX from 'xlsx';
 import {
   LineItemDefinition,
@@ -1028,6 +1029,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   onSaveYearsDirectly,
   onSaveMultiStatementWorkbook,
 }) => {
+  // While a file is open here and not saved, the top bar says so
+  useEffect(() => {
+    setUnsavedWork('upload', isOpen && workbook ? 1 : 0);
+    return () => setUnsavedWork('upload', 0);
+  }, [isOpen, workbook]);
   const availableDivisions = useMemo(
     () => (divisions && divisions.length > 0 ? divisions : INITIAL_DIVISIONS),
     [divisions]

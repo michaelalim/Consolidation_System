@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { IS_DESKTOP_APP, useUpdateCheck } from '../hooks/useUpdateCheck';
 import { useLockedYears } from '../utils/lockedYears';
+import { SaveStatusNote } from './SaveStatusNote';
 import {
   Menu,
   ChevronLeft,
@@ -204,6 +205,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
         {/* Top-Right: Audit Checks & Settings */}
         <div className="flex flex-wrap items-end gap-2 shrink-0 max-w-full self-end">
+          <SaveStatusNote />
 
           <button
             type="button"

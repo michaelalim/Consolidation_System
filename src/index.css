@@ -666,6 +666,68 @@
     box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.06);
   }
 
+  /* Statement text size chosen in the statement views (screen only; print sets its own zoom).
+     The copy measured for printing carries .fs-print-measure and is left unzoomed. */
+  .fs-paper:not(.fs-print-measure) {
+    zoom: var(--fs-view-zoom, 1);
+  }
+
+  /* Dot leaders: a faint dotted line from each account name across to its amounts, so the eye
+     can follow a row on a wide screen. Screen only; printouts stay plain. The name and the
+     amounts sit on the row's own colour so the dots run between them, not behind them. */
+  .fs-paper tr:has(.fs-name) > td {
+    background-image: radial-gradient(circle, #a8a8a8 0.75px, transparent 1.05px);
+    background-size: 5px 4px;
+    background-repeat: repeat-x;
+    background-position: left bottom 0.3em;
+  }
+  /* Dots start where the name starts (not in the indent). The empty second layer keeps the
+     row colour (e.g. the hover highlight) filling the whole cell. */
+  .fs-paper tr:has(.fs-name) > td:first-child {
+    background-image: radial-gradient(circle, #a8a8a8 0.75px, transparent 1.05px), linear-gradient(transparent, transparent);
+    background-origin: content-box, border-box;
+    background-clip: content-box, border-box;
+  }
+  .fs-paper tr:has(.fs-name) > td:not(:first-child) {
+    background-position: left bottom calc(0.3em + 2px);
+  }
+  /* No dots after the last amount */
+  .fs-paper tr:has(.fs-name) > td:last-child:not(:first-child) {
+    background-image: linear-gradient(var(--leader-mask, #fff), var(--leader-mask, #fff)),
+      radial-gradient(circle, #a8a8a8 0.75px, transparent 1.05px);
+    background-size: 1rem 100%, 5px 4px;
+    background-repeat: no-repeat, repeat-x;
+    background-position: right top, left bottom calc(0.3em + 2px);
+  }
+  .fs-paper .fs-name,
+  .fs-paper .fs-num {
+    background-color: var(--leader-mask, #fff);
+    padding-right: 0.4em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .fs-paper tr:has(.fs-name) > td:not(:first-child)::first-line {
+    background-color: var(--leader-mask, #fff);
+  }
+  .fs-paper tr[data-block-hover] {
+    --leader-mask: #eef4fd;
+  }
+
+  /* Year headings stay in view under the top bar while a long statement is scrolled (wide
+     screens only; on narrow screens the table keeps its sideways scroll instead). The offset is
+     divided by the statement zoom because the zoom also scales it. */
+  @media (min-width: 1024px) {
+    .fs-paper .overflow-x-auto {
+      overflow: visible;
+    }
+    .fs-paper thead {
+      position: sticky;
+      top: calc(var(--topbar-h, 72px) / var(--fs-view-zoom, 1));
+      z-index: 5;
+      background: #fff;
+    }
+  }
+
   /* The statement "paper" lifts off the page */
   .fs-paper {
     box-shadow: 0 1px 1px rgb(15 23 42 / 0.06), 0 2px 6px rgb(15 23 42 / 0.06),
@@ -1286,5 +1348,72 @@ html.dark[data-theme][data-contrast-accent] {
     background: #fff !important;
     transition: none !important;
     color-scheme: light !important;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   Easy view (left menu → Easy view): stronger contrast, bigger buttons and boxes, thick
+   outlines round whatever is selected, no animations. Screen only; printouts are unchanged.
+   ------------------------------------------------------------------------------------------ */
+html[data-easy-view='on']:not(.dark) {
+  --t-text: #000000;
+  --t-muted: #1f2a3c;
+  --t-border: #8b9bb3;
+  --t-border-strong: #3f526e;
+  --t-accent-text: #1638a6;
+}
+html.dark[data-easy-view='on'] {
+  --t-text: #ffffff;
+  --t-muted: #e8eef7;
+  --t-border: #5a7299;
+  --t-border-strong: #9fb3d6;
+  --t-accent-text: #bcd7ff;
+}
+@media screen {
+  html[data-easy-view='on'] *,
+  html[data-easy-view='on'] *::before,
+  html[data-easy-view='on'] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  html[data-easy-view='on'] :is(button, select, [role='button']):not(.fs-paper *) {
+    min-height: 44px;
+  }
+  html[data-easy-view='on'] :is(input:not([type]), input[type='text'], input[type='search'], input[type='number'], input[type='password'], textarea, select) {
+    min-height: 44px;
+    font-size: max(1rem, 16px);
+  }
+  html[data-easy-view='on'] :is(input[type='checkbox'], input[type='radio']) {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  html[data-easy-view='on'] :focus-visible {
+    outline: 3px solid var(--t-accent) !important;
+    outline-offset: 2px !important;
+  }
+  html[data-easy-view='on'] a:not(.fs-paper *) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* "Review copy – not for submission" on the large-print copy only (Print for reading) */
+.fs-review-label {
+  display: none;
+}
+@media print {
+  html[data-print-mode='review'] .fs-review-label {
+    display: block;
+    margin: 0 0 10pt;
+    padding: 4pt 0;
+    border-top: 1.5pt solid #000;
+    border-bottom: 1.5pt solid #000;
+    text-align: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 }

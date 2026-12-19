@@ -156,6 +156,7 @@ const MENU_ITEMS: { name: string; what: string }[] = [
   { name: 'Region VI Consolidated', what: 'All offices added together.' },
   { name: 'Compare Offices Table', what: 'Every office side by side.' },
   { name: 'Status Board', what: 'Which offices have saved each statement, and which need checking.' },
+  { name: 'Year-to-Year Check', what: 'Accounts that changed a lot from last year, to catch typing mistakes.' },
   { name: 'How to Install', what: 'Put the app on a Windows or Mac computer.' },
   { name: 'Appearance and Text Size', what: 'Light or dark screen, bigger or smaller text.' },
 ];

@@ -7,6 +7,8 @@ import { createPortal } from 'react-dom';
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { diffStores, recordHistory } from './utils/changeHistory';
 import { StatusBoardView } from './components/StatusBoardView';
+import { YearChangesView } from './components/YearChangesView';
+import { markSaved, markSaveFailed } from './utils/saveStatus';
 import { WelcomeTour } from './components/WelcomeTour';
 import { DownloadNotice } from './components/DownloadNotice';
 import { BackupReminder } from './components/BackupReminder';
@@ -2123,11 +2125,16 @@ export default function App() {
     }
   }, [hierarchyMeta]);
 
+  // The first run only stores what was just loaded; after that each run is a real save.
+  const dataSavedOnceRef = useRef(false);
   useEffect(() => {
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY_DATA, JSON.stringify(dataStore));
+      if (dataSavedOnceRef.current) markSaved();
+      dataSavedOnceRef.current = true;
     } catch (e) {
       console.error(e);
+      markSaveFailed();
     }
   }, [dataStore]);
 
@@ -2702,7 +2709,7 @@ export default function App() {
               <div key={`title-${activeTab}`} className="anim-page">
                 <RidgeHero
                   kicker={
-                    activeTab === 'entry' || activeTab === 'divisional'
+                    activeTab === 'entry' || activeTab === 'divisional' || activeTab === 'changes'
                       ? `${currentEntityName} · FY ${selectedYear}`
                       : activeTab === 'install'
                       ? 'DepEd Region VI Financial Statements'
@@ -2761,6 +2768,7 @@ export default function App() {
                 dataStore={dataStore}
                 aggregationStore={aggregationStore}
                 onSaveAmount={handleSaveAmount}
+                onSaveBatchAmounts={(y, d, entries) => handleSaveBatchAmounts(y, d, entries)}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}
                 onPrintAll={(condensed) => setPrintAll({ mode: 'divisional', condensed })}
@@ -2800,6 +2808,20 @@ export default function App() {
                 selectedYear={selectedYear}
                 onOpen={(officeId, statement) => {
                   setSelectedDivisionId(officeId);
+                  setSelectedStatement(statement);
+                  setActiveTab('divisional');
+                }}
+              />
+            )}
+
+            {activeTab === 'changes' && (
+              <YearChangesView
+                divisions={divisions}
+                lineItems={lineItems}
+                dataStore={dataStore}
+                selectedDivisionId={selectedDivisionId}
+                selectedYear={selectedYear}
+                onOpen={(statement) => {
                   setSelectedStatement(statement);
                   setActiveTab('divisional');
                 }}

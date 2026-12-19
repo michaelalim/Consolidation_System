@@ -12,6 +12,7 @@ import { calculateReport, CalculatedReport } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary, NetAssetsSummary } from '../utils/netAssetsCalculations';
 import { accountBlockHover } from '../utils/accountBlocks';
+import { StatementTextSizeControl, useStatementTextSize } from './StatementTextSize';
 import { arrangeStatementRows, isOtherReceivablesGroup, nextAccountBlock } from '../utils/statementRows';
 import { setShowUacs, useEmptyLineChoices, useShowUacs } from '../utils/displaySettings';
 import { UacsCode } from './UacsCode';
@@ -150,6 +151,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   onTransferMiscIncome,
   onBackToAccounts,
 }) => {
+  const [statementZoom] = useStatementTextSize('upload_review');
   // Amounts on the statement can be clicked and typed over (Enter saves, Esc cancels)
   const [editingCell, setEditingCell] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -254,7 +256,6 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   // An account name on the statement, with a visible flag while it still needs fixing
   const nameWithIssue = (item: { id: string; name: string; uacs?: string }): React.ReactNode => (
     <>
-      <UacsCode code={item.uacs} show={showUacs} />
       {onChangeAccount && fileRowsByItemId.has(item.id) ? (
         <button
           type="button"
@@ -276,6 +277,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
       ) : (
         item.name
       )}
+      <UacsCode code={item.uacs} show={showUacs} />
       {movedRowsUnder(item.id).map((r) => {
         const sameName = r.aliasKey
           ? rows.filter((o) => o.included && o.aliasKey === r.aliasKey).length
@@ -1291,7 +1293,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
           Tip: click any amount on the statement to change it. Changed amounts turn yellow.
         </p>
       )}
-      <div {...accountBlockHover} className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
+      <div className="print:hidden flex justify-end">
+        <StatementTextSizeControl view="upload_review" />
+      </div>
+      <div {...accountBlockHover} style={{ zoom: statementZoom }} className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
         {/* Document Header */}
         {/* Heading is always built from the office and year being imported, never copied from the file */}
         <div className="text-center mb-8">

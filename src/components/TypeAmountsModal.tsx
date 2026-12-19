@@ -4,6 +4,7 @@ import { Lock, Save, Search, X } from 'lucide-react';
 import type { FinancialDataStore, LineItemDefinition } from '../types/fs';
 import { calculateReport } from '../utils/calculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
+import { setUnsavedWork } from '../utils/saveStatus';
 
 interface TypeAmountsModalProps {
   statementName: string;
@@ -55,6 +56,11 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
     return before === null ? after !== null : after === null || Math.abs(after - before) >= 0.005;
   };
   const changedIds = Object.keys(text).filter(isChanged);
+  // Tell the top bar's "Saved" note about typed changes not saved yet
+  useEffect(() => {
+    setUnsavedWork('type-amounts', changedIds.length);
+  }, [changedIds.length]);
+  useEffect(() => () => setUnsavedWork('type-amounts', 0), []);
 
   const q = query.trim().toLowerCase();
   const groups = useMemo(() => {

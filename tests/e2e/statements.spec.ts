@@ -66,7 +66,8 @@ test('Print all statements lays out 8 pages, condensed after detailed', async ({
       );
     };
   });
-  await page.getByRole('button', { name: /Print all statements/ }).first().click();
+  await page.getByRole('button', { name: 'Print', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: /Print all statements/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __pages?: string[] }).__pages?.length ?? 0)).toBe(8);
   const pages = await page.evaluate(() => (window as unknown as { __pages: string[] }).__pages);
   expect(pages.slice(0, 6)).toEqual([

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { BALANCED, openWithAmounts } from './helpers';
+import { BALANCED, openSingleOfficeReport, openWithAmounts } from './helpers';
 
 test('Reminds to back up, and Back up now saves a file', async ({ page }) => {
   await openWithAmounts(page, BALANCED);
@@ -29,4 +29,30 @@ test('Saving typed amounts can be undone', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(saved).toBeUndefined();
   await expect(page.getByText(/^Undone:/)).toBeVisible();
+});
+
+test('Correcting an amount on the report needs a warning and a confirmation', async ({ page }) => {
+  await openWithAmounts(page, BALANCED);
+  await openSingleOfficeReport(page);
+  const paper = page.locator('.fs-paper');
+  // Amounts are not clickable until correction mode is turned on
+  await expect(paper.getByRole('button', { name: '1,000,000.00' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Correct an amount/ }).click();
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(paper.getByRole('button', { name: '1,000,000.00' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Correct an amount/ }).click();
+  await page.getByRole('button', { name: 'Turn on correction mode' }).click();
+  await expect(page.getByText(/Correction mode is on/)).toBeVisible();
+  await paper.getByRole('button', { name: '1,000,000.00' }).first().click();
+  await page.getByLabel('Correct amount').fill('1,000,500');
+  await page.getByRole('button', { name: 'Review' }).click();
+  const saved = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('deped_ro6_fs_data_v1') || '{}')['2026']?.['iloilo-city-div']?.cash_bank_current_acct);
+  expect(await saved()).toBe(1_000_000); // nothing saved before the confirmation
+  await page.getByRole('button', { name: 'Save correction' }).click();
+  await expect.poll(saved).toBe(1_000_500);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(saved).toBe(1_000_000);
 });
