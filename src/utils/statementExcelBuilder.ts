@@ -240,23 +240,23 @@ export const buildStatementSheetSpec = (
     // 2-row table header (merges do NOT cross Col A->B so freeze xSplit="1" stays clean)
     const h1 = rows.length;
     rows.push([
-      textCell('Particulars', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('Notes', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('Budgeted Amount', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('Actual Amounts on Comparable Basis', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('Difference Final Budget and Actual', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
+      textCell('Particulars', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('Notes', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('Budgeted Amount', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('Actual Amounts on Comparable Basis', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('Difference Final Budget and Actual', { bold: true, align: 'center', allThinBorders: true }),
     ]);
     rowHeights[h1] = STD_ROW_PT;
 
     const h2 = rows.length;
     rows.push([
-      textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('Original', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('Final', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
-      textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
+      textCell('', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('Original', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('Final', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('', { bold: true, align: 'center', allThinBorders: true }),
+      textCell('', { bold: true, align: 'center', allThinBorders: true }),
     ]);
     rowHeights[h2] = STD_ROW_PT;
 
