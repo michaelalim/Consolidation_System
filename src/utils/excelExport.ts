@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { announceDownload } from '../components/DownloadNotice';
 
 export type ExcelHorizontalAlign = 'left' | 'center' | 'right' | 'centerContinuous';
 export type ExcelOrientation = 'portrait' | 'landscape';
@@ -568,6 +569,7 @@ export const exportA4ExcelMultiSheetWorkbook = ({
   link.download = fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`;
   document.body.appendChild(link);
   link.click();
+  announceDownload(link.download);
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
