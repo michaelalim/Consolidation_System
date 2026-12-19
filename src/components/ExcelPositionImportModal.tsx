@@ -6934,6 +6934,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     repeatedItemIds={duplicateLineItemIds}
                     getAmountSource={getStatementAmountSource}
                     onEditAmount={handleEditStatementAmount}
+                    onChangeAccount={handleSelectRowLineItem}
                     onReviewRepeated={() => {
                       setStep3ViewMode('accounts');
                       setFilterMode('duplicates');

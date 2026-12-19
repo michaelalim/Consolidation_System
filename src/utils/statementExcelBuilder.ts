@@ -11,6 +11,8 @@ import {
   buildCondensedCashFlowsStructure,
 } from './condensedCashFlows';
 import { NetAssetsSummary } from './netAssetsCalculations';
+import { arrangeStatementRows, isOtherReceivablesGroup } from './statementRows';
+import { getShowInventoryAllowances } from './displaySettings';
 import {
   ExcelCellSpec,
   ExcelColumnSpec,
@@ -603,12 +605,12 @@ export const buildStatementSheetSpec = (
     } else {
       // Detailed Statement of Financial Position
       const pushPositionItems = (items: LineItemDefinition[], indentLevel: number) => {
-        const isAggregateContraGroup = items.some(
-          (i) => i.subgroup === 'Other Receivables' || i.id === 'allowance_impairment_other_receivables'
-        );
+        const isAggregateContraGroup = isOtherReceivablesGroup(items);
         const visibleItems: LineItemDefinition[] = [];
         let baseVisible = false;
-        items.forEach((item) => {
+        arrangeStatementRows(items, hideZeroRows, getShowInventoryAllowances(), (i) =>
+          (reportCurrent.values[i.id] || 0) !== 0 || (showComparative && (reportPrior.values[i.id] || 0) !== 0)
+        ).forEach((item) => {
           if (mode === 'consolidated' && item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID) return;
           const valCurr = reportCurrent.values[item.id] || 0;
           const valPrior = reportPrior.values[item.id] || 0;

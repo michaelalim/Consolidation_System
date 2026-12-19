@@ -1798,6 +1798,7 @@ const ABBREVIATION_MAP: Record<string, string> = {
   gen: 'general',
   goccs: 'government owned and controlled corporations',
   govt: 'government',
+  ict: 'information and communications technology',
   imp: 'impairment',
   impair: 'impairment',
   impr: 'improvements',
@@ -1875,6 +1876,7 @@ function tokenizeAndExpand(text: string): string[] {
   const rawTokens = text
     .toLowerCase()
     .replace(/semi[-\s]?exp(?:endable)?/g, 'semi expendable')
+    .replace(/\bi\.\s?c\.\s?t\b\.?/g, 'ict ')
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter(Boolean);
@@ -2113,6 +2115,8 @@ function classifySemiMachChildKind(rawText: string): string | null {
   if (hasSemiKeywords(tokens) && tokens.includes('other')) {
     return null;
   }
+  // "ICT Machinery and Equipment" is an account of its own (leased assets, rents), not ICT Equipment
+  if (tokens.includes('information') && tokens.includes('machinery')) return null;
   // Never consume the parent itself
   if (isSemiMachUmbrellaLabel(cleaned)) return null;
 
@@ -2514,7 +2518,7 @@ function classifyDeprTransChildKind(
       (t) =>
         t === 'machinery' ||
         t === 'office' ||
-        t === 'ict' ||
+        t === 'information' || // ICT, spelled out by tokenizeAndExpand
         t === 'furniture' ||
         t === 'fixtures' ||
         singularizeToken(t) === 'book' ||

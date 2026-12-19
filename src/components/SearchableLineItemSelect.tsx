@@ -52,6 +52,20 @@ export function matchLineItemForgiving(
   item: LineItemDefinition,
   query: string
 ): { matched: boolean; score: number } {
+  const direct = matchLineItemText(item, query);
+  // "ICT" also finds accounts that spell it out, and the other way around
+  const swapped = /\bict\b/i.test(query)
+    ? query.replace(/\bict\b/gi, 'information and communications technology')
+    : query.replace(/\binformation and communications? technology\b/gi, 'ICT');
+  if (swapped === query) return direct;
+  const other = matchLineItemText(item, swapped);
+  return other.score > direct.score ? other : direct;
+}
+
+function matchLineItemText(
+  item: LineItemDefinition,
+  query: string
+): { matched: boolean; score: number } {
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) return { matched: true, score: 0 };
 

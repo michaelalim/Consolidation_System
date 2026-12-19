@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { getComparativeYear } from '../utils/yearUtils';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
 import { singleOfficeHeaderLines } from '../utils/statementHeader';
+import { StatementAccountPicker } from './StatementAccountPicker';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { FinancialDataStore, LineItemDefinition, StatementType } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
@@ -9,6 +10,8 @@ import { YearImportColumnTarget, ExtractedPositionRow } from '../utils/excelImpo
 import { calculateReport, CalculatedReport } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary, NetAssetsSummary } from '../utils/netAssetsCalculations';
+import { arrangeStatementRows, isOtherReceivablesGroup } from '../utils/statementRows';
+import { useShowInventoryAllowances } from '../utils/displaySettings';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import {
   buildCondensedPerformanceStructure,
@@ -69,6 +72,8 @@ interface DraftStatementPreviewProps {
   ) => { editable: boolean; value: number | null; changed: boolean; reason?: string };
   /** Saves an amount typed on the statement (into the matching row of the file, or a new line). */
   onEditAmount?: (lineItemId: string, targetId: string, rawInput: string, accountName: string) => void;
+  /** Moves a line of the file to another account, picked from the account's name on the statement. */
+  onChangeAccount?: (rowId: string, lineItemId: string) => void;
   auditMarkersByColKey?: Record<string, DraftAuditColumnMarker>;
   activeAuditScrollTarget?: { anchorId: string; nonce: number } | null;
   onInspectDiscrepancy?: (flagKey: DraftAuditFlagKey, colKey: string) => void;
@@ -122,6 +127,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   onReviewRepeated,
   getAmountSource,
   onEditAmount,
+  onChangeAccount,
   auditMarkersByColKey,
   activeAuditScrollTarget = null,
   onInspectDiscrepancy,
@@ -184,10 +190,65 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     );
   };
 
+  // Account names can be clicked to browse the accounts and move that line of the file to another one
+  const [browsing, setBrowsing] = useState<{ itemId: string; anchor: HTMLElement } | null>(null);
+  const [lastMove, setLastMove] = useState<{ rowId: string; fromId: string; toId: string } | null>(null);
+  const fileRowsByItemId = useMemo(() => {
+    const map = new Map<string, ExtractedPositionRow[]>();
+    rows.forEach((r) => {
+      if (!r.included || !r.selectedLineItemId) return;
+      map.set(r.selectedLineItemId, [...(map.get(r.selectedLineItemId) || []), r]);
+    });
+    return map;
+  }, [rows]);
+  const usedItemIds = useMemo(() => new Set(fileRowsByItemId.keys()), [fileRowsByItemId]);
+
+  const moveRow = (rowId: string, fromId: string, toId: string, isUndo = false) => {
+    onChangeAccount?.(rowId, toId);
+    setBrowsing(null);
+    setLastMove(isUndo ? null : { rowId, fromId, toId });
+    // Follow the line to its new place on the statement
+    window.setTimeout(() => {
+      document.querySelector(`[data-statement-account="${toId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  };
+
   // An account name on the statement, with a visible flag while it still needs fixing
   const nameWithIssue = (item: { id: string; name: string }): React.ReactNode => (
     <>
-      {item.name}
+      {onChangeAccount && fileRowsByItemId.has(item.id) ? (
+        <button
+          type="button"
+          data-statement-account={item.id}
+          aria-haspopup="dialog"
+          aria-expanded={browsing?.itemId === item.id}
+          onClick={(e) => {
+            const anchor = e.currentTarget;
+            setBrowsing((prev) => (prev?.itemId === item.id ? null : { itemId: item.id, anchor }));
+          }}
+          title="Click to choose a different account for this line"
+          className={`group inline text-left px-1 -mx-1 rounded cursor-pointer hover:outline hover:outline-1 hover:outline-blue-500 hover:bg-blue-50 print:bg-transparent print:outline-none ${
+            browsing?.itemId === item.id ? 'outline outline-1 outline-blue-500 bg-blue-50' : ''
+          }`}
+        >
+          {item.name}
+          <ChevronDown className="print:hidden inline w-3.5 h-3.5 ml-1 align-middle text-blue-700 opacity-40 group-hover:opacity-100" aria-hidden="true" />
+        </button>
+      ) : (
+        item.name
+      )}
+      {lastMove?.toId === item.id && fileRowsByItemId.get(item.id)?.some((r) => r.rowId === lastMove.rowId) && (
+        <span className="print:hidden ml-2 inline-flex items-center gap-1.5 align-middle px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-sans text-[11px] font-bold">
+          Moved here
+          <button
+            type="button"
+            onClick={() => moveRow(lastMove.rowId, lastMove.toId, lastMove.fromId, true)}
+            className="underline cursor-pointer"
+          >
+            Undo
+          </button>
+        </span>
+      )}
       {repeatedItemIds?.has(item.id) && (
         <button
           type="button"
@@ -204,6 +265,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
 
   const [isCondensed, setIsCondensed] = useState(false);
   const [hideZeroRows, setHideZeroRows] = useState(true);
+  const showInventoryAllowances = useShowInventoryAllowances();
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedDraftAggIds, setExpandedDraftAggIds] = useState<Record<string, boolean>>({});
   const [isEditingJan1_2024, setIsEditingJan1_2024] = useState(false);
@@ -636,14 +698,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     indentClass: string,
     includeNetValue: boolean
   ) => {
-    const isAggregateContraGroup = items.some(
-      (i) => i.subgroup === 'Other Receivables' || i.id === 'allowance_impairment_other_receivables'
-    );
+    const isAggregateContraGroup = isOtherReceivablesGroup(items);
 
     const visibleItems: LineItemDefinition[] = [];
     let baseVisible = false;
 
-    items.forEach((item) => {
+    arrangeStatementRows(items, hideZeroRows, showInventoryAllowances, (i) =>
+      orderedColumns.some(({ colKey }) => Math.abs(reportsByColKey[colKey]?.values[i.id] || 0) >= 0.005)
+    ).forEach((item) => {
       if (searchQuery.trim()) {
         if (isItemVisible(item)) visibleItems.push(item);
         return;
@@ -819,6 +881,18 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
 
   return (
     <div className="space-y-3.5">
+      {browsing && fileRowsByItemId.has(browsing.itemId) && (
+        <StatementAccountPicker
+          key={browsing.itemId}
+          anchor={browsing.anchor}
+          currentItemId={browsing.itemId}
+          lineItems={encodableItems}
+          rows={fileRowsByItemId.get(browsing.itemId)!}
+          usedItemIds={usedItemIds}
+          onPick={(rowId, toId) => moveRow(rowId, browsing.itemId, toId)}
+          onClose={() => setBrowsing(null)}
+        />
+      )}
       {/* Draft Preview Controls Banner */}
       <div className="bg-th-subtle border border-th-border rounded-xl p-3 sm:px-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -6,6 +6,8 @@ import { Division, LineItemDefinition, FinancialDataStore } from '../types/fs';
 import { calculateReport, getExcludedAggregatedDepDivisionIds } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
+import { arrangeStatementRows, isOtherReceivablesGroup } from '../utils/statementRows';
+import { useShowInventoryAllowances } from '../utils/displaySettings';
 import {
   calculateBudgetComparisonSummary,
   formatBudgetComparisonNumber,
@@ -61,6 +63,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 }) => {
   // Default: Remove zero balance items as requested
   const [hideZeroRows, setHideZeroRows] = useState(true);
+  const showInventoryAllowances = useShowInventoryAllowances();
   const [showComparative, setShowComparative] = useState(true);
   const [isCondensed, setIsCondensed] = useState(initialCondensed ?? false);
   const [internalStatement, setInternalStatement] = useState<FinancialStatementType>('position');
@@ -230,14 +233,14 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 
 
   const renderItemsWithNetValue = (items: LineItemDefinition[], indentClass: string, includeNetValue: boolean) => {
-    const isAggregateContraGroup = items.some(
-      (i) => i.subgroup === 'Other Receivables' || i.id === 'allowance_impairment_other_receivables'
-    );
+    const isAggregateContraGroup = isOtherReceivablesGroup(items);
 
     // Include non-zero items, plus any contra items whose preceding base asset(s) are visible
     const visibleItems: LineItemDefinition[] = [];
     let baseVisible = false;
-    items.forEach((item) => {
+    arrangeStatementRows(items, hideZeroRows, showInventoryAllowances, (i) =>
+      (reportCurrent.values[i.id] || 0) !== 0 || (showComparative && (reportPrior.values[i.id] || 0) !== 0)
+    ).forEach((item) => {
       if (item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID) return;
       const valCurr = reportCurrent.values[item.id] || 0;
       const valPrior = reportPrior.values[item.id] || 0;

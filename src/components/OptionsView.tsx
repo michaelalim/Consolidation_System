@@ -5,6 +5,7 @@ import { DataBankView } from './DataBankView';
 import { UpdateCheckCard } from './UpdateCheckCard';
 import { DataBackupCard } from './DataBackupCard';
 import { FinishedYearsCard } from './FinishedYearsCard';
+import { DisplayOptionsCard } from './DisplayOptionsCard';
 import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
@@ -118,6 +119,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           <UpdateCheckCard />
           <DataBackupCard />
           <FinishedYearsCard />
+          <DisplayOptionsCard />
         </div>
 
         {/* Options Sub-Tabs */}
