@@ -3001,6 +3001,87 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     });
   }, []);
 
+  /* ---- Typing amounts straight on the statement preview ---- */
+  const includedRowsByItemId = useMemo(() => {
+    const map = new Map<string, ExtractedPositionRow[]>();
+    rows.forEach((r) => {
+      if (!r.included || !r.selectedLineItemId) return;
+      const list = map.get(r.selectedLineItemId) || [];
+      list.push(r);
+      map.set(r.selectedLineItemId, list);
+    });
+    return map;
+  }, [rows]);
+
+  const getStatementAmountSource = useCallback(
+    (lineItemId: string, targetId: string, shownValue: number) => {
+      const matches = includedRowsByItemId.get(lineItemId) || [];
+      if (matches.length > 1) {
+        return {
+          editable: false,
+          value: null,
+          changed: false,
+          reason: 'This amount comes from more than one row of your file. Change it in Edit accounts & amounts.',
+        };
+      }
+      if (matches.length === 1) {
+        const r = matches[0];
+        return {
+          editable: true,
+          value: r.amountsByTargetId[targetId] ?? null,
+          changed: Boolean(r.originalAmountsByTargetId && targetId in r.originalAmountsByTargetId),
+        };
+      }
+      if (Math.abs(shownValue) >= 0.005) {
+        return {
+          editable: false,
+          value: null,
+          changed: false,
+          reason: 'This amount is added up from other accounts. Change those accounts instead.',
+        };
+      }
+      return { editable: true, value: null, changed: false };
+    },
+    [includedRowsByItemId]
+  );
+
+  const handleEditStatementAmount = useCallback(
+    (lineItemId: string, targetId: string, rawInput: string, accountName: string) => {
+      const matches = includedRowsByItemId.get(lineItemId) || [];
+      const parsed = rawInput.trim() === '' ? null : parseNumberInput(rawInput);
+      if (matches.length === 1) {
+        const r = matches[0];
+        if ((r.amountsByTargetId[targetId] ?? null) === parsed) return;
+        handleUpdateManualRowAmount(r.rowId, targetId, parsed == null ? '' : formatAccounting(parsed));
+        return;
+      }
+      if (matches.length > 1 || parsed == null || Math.abs(parsed) < 0.005) return;
+      // An account that isn't in the file yet: add it as a new line with this amount
+      const amounts: Record<string, number | null> = {};
+      yearTargets.forEach((t) => {
+        amounts[t.id] = t.id === targetId ? parsed : null;
+      });
+      setRows((prev) => [
+        ...prev,
+        {
+          rowId: `manual-row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          excelRowNumber: 0,
+          rawName: accountName,
+          cleanedName: accountName,
+          sourceColIndex: -1,
+          sourceColLetter: '',
+          amountsByTargetId: amounts,
+          isSummaryRow: false,
+          included: true,
+          selectedLineItemId: lineItemId,
+          recommendation: { bestItem: null, confidence: 0, matchType: 'none', alternatives: [] },
+          userModified: true,
+        },
+      ]);
+    },
+    [includedRowsByItemId, yearTargets, handleUpdateManualRowAmount]
+  );
+
   /** Put an uploaded amount back to the value read from Excel. */
   const handleResetRowAmount = useCallback((rowId: string, targetId: string) => {
     const cellKey = `${rowId}::${targetId}`;
@@ -6827,6 +6908,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     unmatchedCount={stats.unmatched}
                     duplicateCount={duplicateLineItemIds.size}
                     repeatedItemIds={duplicateLineItemIds}
+                    getAmountSource={getStatementAmountSource}
+                    onEditAmount={handleEditStatementAmount}
                     onReviewRepeated={() => {
                       setStep3ViewMode('accounts');
                       setFilterMode('duplicates');
