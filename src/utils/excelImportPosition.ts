@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { IS_FUNDS_APP } from '../appVariant';
 import {
   LineItemDefinition,
   StatementType,
@@ -1278,6 +1279,35 @@ export function detectDivisionFromSheet(
         pushCand(cell);
       }
     }
+  }
+
+  // Funds app: the sheet belongs to one of the Regional Office's funds. Look for the fund's
+  // name (without the word "Fund") in the heading, then the sheet tab and the file name.
+  if (IS_FUNDS_APP) {
+    const funds = effectiveDivisions
+      .map((d) => ({ d, key: d.name.replace(/\bfunds?\b/gi, '').replace(/\s+/g, ' ').trim().toLowerCase() }))
+      .filter((f) => f.key.length > 0)
+      .sort((x, y) => y.key.length - x.key.length);
+    const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const [source, confidence] of [
+      ...candidates.map((c) => [c, 'high'] as const),
+      [sheetName, 'medium'] as const,
+      [fileName, 'medium'] as const,
+    ]) {
+      if (!source) continue;
+      const text = source.toLowerCase().replace(/[_\-]+/g, ' ');
+      const hit = funds.find((f) => new RegExp(`\\b${escape(f.key)}\\b`).test(text));
+      if (hit) {
+        return {
+          divisionId: hit.d.id,
+          divisionName: hit.d.name,
+          matchedLine: source,
+          confidence,
+          reason: `Classified as ${hit.d.name} from "${source}".`,
+        };
+      }
+    }
+    return { divisionId: null, divisionName: null, matchedLine: '', confidence: 'none', reason: 'No fund named in the file.' };
   }
 
   // Tier 1: Explicit Division Header lines (e.g., "SCHOOLS DIVISION OF ILOILO", "DIVISION OF ILOILO CITY", "Iloilo Division")

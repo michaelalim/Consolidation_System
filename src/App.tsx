@@ -4,6 +4,7 @@
  */
 
 import { createPortal } from 'react-dom';
+import { IS_FUNDS_APP, W } from './appVariant';
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { diffStores, recordHistory } from './utils/changeHistory';
 import { StatusBoardView } from './components/StatusBoardView';
@@ -193,7 +194,7 @@ export default function App() {
       // fallback
     }
     const hasIloiloCity = divisions.some((d) => d.id === 'iloilo-city-div');
-    return hasIloiloCity ? 'iloilo-city-div' : (divisions[0]?.id || 'ro-vi');
+    return hasIloiloCity ? 'iloilo-city-div' : (divisions[0]?.id || INITIAL_DIVISIONS[0].id);
   });
 
   // Selected Fiscal Year: Restore last cached Fiscal Year across refreshes and browser restarts
@@ -2203,7 +2204,7 @@ export default function App() {
     if (blockIfLocked(year)) return;
     changeSourceRef.current = 'Saved from Encode & Upload';
     rememberForUndo(
-      `Saved for ${divisions.find((d) => d.id === divisionId)?.name || 'the office'}, FY ${year}`
+      `Saved for ${divisions.find((d) => d.id === divisionId)?.name || `the ${W.unit}`}, FY ${year}`
     );
     const batchTotals = new Map<string, number>();
     entries.forEach(({ lineItemId, amount }) => {
@@ -2290,8 +2291,8 @@ export default function App() {
 
   const handleDeleteAllDivisionAmounts = (year: string, divisionId: string) => {
     if (blockIfLocked(year)) return;
-    changeSourceRef.current = "Cleared an office's year";
-    rememberForUndo(`Cleared ${divisions.find((d) => d.id === divisionId)?.name || 'the office'}, FY ${year}`);
+    changeSourceRef.current = `Cleared a ${W.unit}'s year`;
+    rememberForUndo(`Cleared ${divisions.find((d) => d.id === divisionId)?.name || `the ${W.unit}`}, FY ${year}`);
     setDataStore((prev) => {
       if (!prev[year] || !prev[year][divisionId]) return prev;
       const yearCopy = { ...prev[year] };
@@ -2499,7 +2500,7 @@ export default function App() {
     mode: 'move' | 'copy'
   ) => {
     if (blockIfLocked(toYear, ...(mode === 'move' ? [fromYear] : []))) return;
-    changeSourceRef.current = mode === 'move' ? 'Moved data between offices/years' : 'Copied data between offices/years';
+    changeSourceRef.current = mode === 'move' ? `Moved data between ${W.units}/years` : `Copied data between ${W.units}/years`;
     rememberForUndo(mode === 'move' ? 'Moved data' : 'Copied data');
     setDataStore((prev) => {
       const fromEntries = (prev[fromYear] && prev[fromYear][fromDivId]) || {};
@@ -2583,7 +2584,7 @@ export default function App() {
   // Live accounting report calculation for the side checks panel
   const activeDivForChecks = activeTab === 'consolidated' ? undefined : selectedDivisionId;
   const currentEntityName = activeTab === 'consolidated'
-    ? 'Consolidated Region VI (All Funds)'
+    ? IS_FUNDS_APP ? 'Regional Office VI (All Funds)' : 'Consolidated Region VI (All Funds)'
     : divisions.find((d) => d.id === selectedDivisionId)?.name || 'Regional Office VI';
 
   const auditReport = useMemo(() => {
@@ -2712,8 +2713,8 @@ export default function App() {
                     activeTab === 'entry' || activeTab === 'divisional' || activeTab === 'changes'
                       ? `${currentEntityName} · FY ${selectedYear}`
                       : activeTab === 'install'
-                      ? 'DepEd Region VI Financial Statements'
-                      : `Region VI · FY ${selectedYear}`
+                      ? W.appName
+                      : `${W.groupName} · FY ${selectedYear}`
                   }
                   title={PAGE_INFO[activeTab].label}
                   description={PAGE_INFO[activeTab].description}
@@ -2885,7 +2886,7 @@ export default function App() {
         <footer className="bg-th-surface border-t border-th-border py-5 text-sm text-th-muted no-print mt-auto transition-colors">
           <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="font-medium">
-              Commission on Audit (COA) · Region VI Western Visayas · Financial Statement System
+              Commission on Audit (COA) · Region VI Western Visayas · {IS_FUNDS_APP ? 'Regional Office Fund Statements' : 'Financial Statement System'}
             </div>
             <div className="flex items-center gap-3 font-medium">
               <span>All Funds</span>
@@ -2900,7 +2901,7 @@ export default function App() {
       <ConfirmModal
         isOpen={isResetBenchmarkModalOpen}
         title="Clear All Financial Data?"
-        message="Are you sure you want to remove all saved financial balances across all divisions and fiscal years? Every division will start at zero."
+        message={`Are you sure you want to remove all saved financial balances across all ${W.units} and fiscal years? Every ${W.unit} will start at zero.`}
         confirmLabel="Yes, Clear All Data"
         cancelLabel="Cancel"
         variant="danger"

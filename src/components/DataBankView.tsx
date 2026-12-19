@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { tw } from '../appVariant';
 import { Division, LineItemDefinition, FinancialDataStore } from '../types/fs';
 import { calculateReport } from '../utils/calculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
@@ -94,7 +95,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
   const handleExportBankCSV = () => {
     const scopeLabel =
       selectedDivisionFilter === 'all'
-        ? 'Consolidated Region VI'
+        ? tw('Consolidated Region VI')
         : divisions.find((d) => d.id === selectedDivisionFilter)?.name || '';
 
     const rows = [
@@ -155,7 +156,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
                 <span>Financial Statement Data Bank</span>
                 <TipsButton>
                   <p>
-                    Every amount saved in this app, by office and fiscal year. Search for an account, change an amount, or click Export Data Bank to keep a copy in Excel.
+                    {tw('Every amount saved in this app, by office and fiscal year.')} Search for an account, change an amount, or click Export Data Bank to keep a copy in Excel.
                   </p>
                 </TipsButton>
               </h2>
@@ -171,7 +172,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
                 onChange={(e) => setSelectedDivisionFilter(e.target.value)}
                 className="min-w-0 w-full sm:w-auto max-w-full px-3.5 py-2 text-sm font-semibold text-th-text bg-th-input border border-th-border-strong rounded-lg focus:outline-hidden focus:ring-2 focus:ring-th-accent"
               >
-                <option value="all">Consolidated Region VI (All Divisions)</option>
+                <option value="all">{tw('Consolidated Region VI (All Divisions)')}</option>
                 {divisions.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -270,7 +271,7 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
               onClick={() => setConfirmClearOffice(true)}
               className="inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg cursor-pointer whitespace-nowrap"
             >
-              Clear this office's FY {selectedYear}
+              {tw("Clear this office's")} FY {selectedYear}
             </button>
           )}
           <button
@@ -284,8 +285,8 @@ export const DataBankView: React.FC<DataBankViewProps> = ({
           </div>
           <ConfirmModal
             isOpen={confirmClearOffice}
-            title={`Clear ${divisions.find((d) => d.id === selectedDivisionFilter)?.name || 'this office'}'s FY ${selectedYear}?`}
-            message={`This removes every saved amount for this office in FY ${selectedYear}. Other offices and years are not touched.`}
+            title={`Clear ${divisions.find((d) => d.id === selectedDivisionFilter)?.name || tw('this office')}'s FY ${selectedYear}?`}
+            message={tw(`This removes every saved amount for this office in FY ${selectedYear}. Other offices and years are not touched.`)}
             confirmLabel="Yes, clear it"
             cancelLabel="Cancel"
             variant="danger"

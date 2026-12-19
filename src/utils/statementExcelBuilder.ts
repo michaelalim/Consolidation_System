@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
-import { singleOfficeHeaderLines } from './statementHeader';
+import { singleOfficeHeaderLines, consolidatedHeaderLines } from './statementHeader';
+import { IS_FUNDS_APP } from '../appVariant';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { Division, LineItemDefinition } from '../types/fs';
 import { BudgetComparisonSummary } from './budgetComparisonCalculations';
@@ -219,6 +220,8 @@ export const buildStatementSheetSpec = (
             priorYear,
             showComparative: false,
           })
+        : IS_FUNDS_APP
+        ? consolidatedHeaderLines('budget_comparison', false, selectedYear)
         : [
             'Department of Education',
             'Regional Office No. VI',
@@ -420,6 +423,8 @@ export const buildStatementSheetSpec = (
           priorYear,
           showComparative,
         })
+      : IS_FUNDS_APP
+      ? consolidatedHeaderLines(selectedStatement, isCondensed, selectedYear)
       : [
           'Department of Education',
           'Regional Office No. VI',
@@ -1756,6 +1761,12 @@ export const getDivisionExportInitial = (
 ): string => {
   const id = (divisionId || '').trim().toLowerCase();
   const name = divisionName.trim().toLowerCase();
+
+  // Funds app: "RO-" plus the fund's name without the word Fund (e.g. RO-Regular, RO-RELC)
+  if (IS_FUNDS_APP) {
+    const fund = divisionName.replace(/\bfunds?\b/gi, '').replace(/[^a-zA-Z0-9]+/g, '');
+    return fund ? `RO-${fund.slice(0, 12)}` : 'RO-Fund';
+  }
 
   // Exact default division ID matches first
   if (id === 'ro-vi') return 'RO';

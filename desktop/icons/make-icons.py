@@ -11,9 +11,13 @@ Writes:
   desktop/icons/icon.ico             16-256 px  Windows app, installer and shortcut icon
   public/pwa-192x192.png, public/pwa-512x512.png, public/pwa-maskable-512x512.png,
   public/apple-touch-icon.png                   icon when installed from the browser
+
+Fund Statements app (same logo on a teal-framed tile with a "FUNDS" band):
+  desktop/icons-funds/icon.png, desktop/icons-funds/icon.ico
+  public/funds/pwa-192x192.png, pwa-512x512.png, pwa-maskable-512x512.png, apple-touch-icon.png
 """
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
 PUBLIC = HERE.parent.parent / "public"
@@ -81,4 +85,71 @@ icon_for(512).save(PUBLIC / "pwa-512x512.png")
 # Maskable: full-bleed white, logo inside the central safe zone
 tile(512, full_logo, content_ratio=0.62, full_bleed=True).save(PUBLIC / "pwa-maskable-512x512.png")
 tile(180, full_logo, content_ratio=0.80, full_bleed=True).convert("RGB").save(PUBLIC / "apple-touch-icon.png")
+
+# ---------------------------------------------------------------------------
+# Fund Statements app: the same white tile and logo inside a teal frame, with a teal
+# "FUNDS" band along the bottom on the larger sizes, so the two apps are easy to tell apart.
+TEAL = (15, 118, 110, 255)
+FUNDS_DIR = HERE.parent / "icons-funds"
+FUNDS_PUBLIC = PUBLIC / "funds"
+FUNDS_DIR.mkdir(exist_ok=True)
+FUNDS_PUBLIC.mkdir(exist_ok=True)
+
+def _font(px):
+    for name in ("DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "Arial Bold.ttf", "arialbd.ttf"):
+        try:
+            return ImageFont.truetype(name, px)
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+def funds_tile(size, logo, full_bleed=False, content_ratio=0.80, band=True):
+    scale = 4
+    S = size * scale
+    canvas = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    inset = 0 if full_bleed else int(S * 0.04)
+    radius = 0 if full_bleed else int(S * 0.18)
+    frame = max(scale * 2, int(S * 0.075))
+    # teal tile, then the white inner tile
+    d.rounded_rectangle((inset, inset, S - inset, S - inset), radius=radius, fill=TEAL)
+    inner = (inset + frame, inset + frame, S - inset - frame, S - inset - frame)
+    d.rounded_rectangle(inner, radius=max(0, radius - frame), fill=(255, 255, 255, 255))
+    band_h = 0
+    if band:
+        band_h = int(S * 0.2)
+        top = S - inset - frame - band_h
+        d.rectangle((inner[0], top, inner[2], S - inset - frame), fill=TEAL)
+        # keep the inner tile's rounded bottom corners teal-filled
+        d.rounded_rectangle((inner[0], top, inner[2], inner[3]), radius=max(0, radius - frame), fill=TEAL)
+        d.rectangle((inner[0], top, inner[2], top + band_h // 2), fill=TEAL)
+        font = _font(int(band_h * 0.62))
+        text = "FUNDS"
+        tb = d.textbbox((0, 0), text, font=font)
+        tw_, th_ = tb[2] - tb[0], tb[3] - tb[1]
+        d.text(((S - tw_) // 2 - tb[0], top + (band_h - th_) // 2 - tb[1]), text, font=font, fill=(255, 255, 255, 255))
+    # logo in the white area above the band
+    area_w = inner[2] - inner[0]
+    area_h = (inner[3] - inner[1]) - band_h
+    box_w, box_h = int(area_w * content_ratio), int(area_h * content_ratio)
+    lw, lh = logo.size
+    k = min(box_w / lw, box_h / lh)
+    lg = logo.resize((max(1, int(lw * k)), max(1, int(lh * k))), Image.LANCZOS)
+    canvas.alpha_composite(lg, (inner[0] + (area_w - lg.width) // 2, inner[1] + (area_h - lg.height) // 2))
+    return canvas.resize((size, size), Image.LANCZOS)
+
+def funds_icon_for(size):
+    # Below 64 px the band text can't be read: just the teal frame round the logo.
+    if size <= 48:
+        return funds_tile(size, letters, content_ratio=0.9, band=False)
+    return funds_tile(size, full_logo)
+
+funds_icon_for(1024).save(FUNDS_DIR / "icon.png")
+f_frames = [funds_icon_for(s) for s in ico_sizes]
+f_frames[-1].save(FUNDS_DIR / "icon.ico", format="ICO", sizes=[(s, s) for s in ico_sizes], append_images=f_frames[:-1])
+funds_icon_for(192).save(FUNDS_PUBLIC / "pwa-192x192.png")
+funds_icon_for(512).save(FUNDS_PUBLIC / "pwa-512x512.png")
+funds_tile(512, full_logo, full_bleed=True, content_ratio=0.62).save(FUNDS_PUBLIC / "pwa-maskable-512x512.png")
+funds_tile(180, full_logo, full_bleed=True).convert("RGB").save(FUNDS_PUBLIC / "apple-touch-icon.png")
+
 print("icons written")

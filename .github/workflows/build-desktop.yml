@@ -40,7 +40,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Type check and build
-        run: npm run lint && npm run build
+        run: npm run lint && npm run build && npm run build:funds
 
       # A failed test stops here, so no installers are made from broken code.
       - name: Run the tests
@@ -62,13 +62,18 @@ jobs:
           <!-- build-id: $RUN_ID (the app reads this to tell whether an update is available) -->
           ## Download the app
 
+          There are two apps. Download the one for your work:
+
+          - **Financial Statements** (\`DepEd-RO6-Financial-Statements-…\`): Region VI, made of the Regional Office and the Schools Division Offices.
+          - **Fund Statements** (\`DepEd-RO6-Fund-Statements-…\`): the Regional Office's own funds (Regular, Provident, RELC, Trust).
+
           **Which file should I download?**
 
-          | Your computer | Download this file |
-          | --- | --- |
-          | **Windows PC** (most users) | \`DepEd-RO6-Financial-Statements-Windows-Setup-….exe\` |
-          | Windows PC where you can't install programs | \`DepEd-RO6-Financial-Statements-Windows-Portable-….exe\` |
-          | **Mac** (any Mac) | \`DepEd-RO6-Financial-Statements-Mac-….dmg\` |
+          | Your computer | Financial Statements app | Fund Statements app |
+          | --- | --- | --- |
+          | **Windows PC** (most users) | \`DepEd-RO6-Financial-Statements-Windows-Setup-….exe\` | \`DepEd-RO6-Fund-Statements-Windows-Setup-….exe\` |
+          | Windows PC where you can't install programs | \`DepEd-RO6-Financial-Statements-Windows-Portable-….exe\` | \`DepEd-RO6-Fund-Statements-Windows-Portable-….exe\` |
+          | **Mac** (any Mac) | \`DepEd-RO6-Financial-Statements-Mac-….dmg\` | \`DepEd-RO6-Fund-Statements-Mac-….dmg\` |
 
           You can ignore the **Source code** files at the bottom. They are for developers.
 
@@ -92,9 +97,17 @@ jobs:
           gh release create "$DRAFT_TAG" --draft --target "$GITHUB_SHA" --title "DepEd RO6 Financial Statements (building)" --notes-file notes.md
 
   build-windows:
-    name: Build Windows Installer (.exe)
+    name: Build Windows Installer (.exe, ${{ matrix.app }})
     needs: prepare-release
     runs-on: windows-latest
+    strategy:
+      matrix:
+        # "build:win" makes the Region VI app; "build:win:funds" the Regional Office funds app.
+        include:
+          - app: region
+            script: build:win
+          - app: funds
+            script: build:win:funds
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -111,7 +124,7 @@ jobs:
         run: npm --prefix desktop install
 
       - name: Build Windows Setup & Portable .exe
-        run: npm --prefix desktop run build:win
+        run: npm --prefix desktop run ${{ matrix.script }}
 
       - name: Upload Windows installers to the draft release
         env:
@@ -120,9 +133,16 @@ jobs:
         run: gh release upload "$DRAFT_TAG" desktop/release/*.exe --clobber
 
   build-macos:
-    name: Build macOS Installer (.dmg)
+    name: Build macOS Installer (.dmg, ${{ matrix.app }})
     needs: prepare-release
     runs-on: macos-latest
+    strategy:
+      matrix:
+        include:
+          - app: region
+            script: build:mac
+          - app: funds
+            script: build:mac:funds
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -139,7 +159,7 @@ jobs:
         run: npm --prefix desktop install
 
       - name: Build macOS .dmg (Apple chip and Intel)
-        run: npm --prefix desktop run build:mac
+        run: npm --prefix desktop run ${{ matrix.script }}
 
       - name: Upload macOS installers to the draft release
         env:

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { tw } from '../appVariant';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -158,7 +159,7 @@ export const WelcomeTour: React.FC = () => {
             <div className="text-xs font-bold text-th-accent-text">
               {index + 1} of {steps.length}
             </div>
-            <h3 className="text-lg font-bold text-th-text">{step.title}</h3>
+            <h3 className="text-lg font-bold text-th-text">{tw(step.title)}</h3>
           </div>
           <button
             type="button"
@@ -169,7 +170,7 @@ export const WelcomeTour: React.FC = () => {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-base text-th-text leading-relaxed">{step.body}</p>
+        <p className="text-base text-th-text leading-relaxed">{tw(step.body)}</p>
         <div className="flex items-center justify-between gap-2 pt-1">
           <button type="button" onClick={finish} className="text-sm font-bold text-th-muted hover:text-th-text cursor-pointer">
             Skip tour

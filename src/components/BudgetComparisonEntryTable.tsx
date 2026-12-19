@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { budgetDraftHeaderLines } from '../utils/statementHeader';
 import { BudgetComparisonDraft, FinancialDataStore } from '../types/fs';
 import {
   BUDGET_COMPARISON_ROWS,
@@ -481,12 +482,7 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
 
   const handleExportDraftCSV = () => {
     const bcRows: string[][] = [
-      ['Department of Education'],
-      ['Regional Office No. VI'],
-      [divisionName],
-      ['Statement of Comparison of Budget and Actual Amounts (Draft)'],
-      ['All Funds'],
-      [`For the Year Ended December 31, ${selectedYear}`],
+      ...budgetDraftHeaderLines(divisionName, selectedYear, true).map((l) => [l]),
       [],
       [
         'Particulars',
@@ -1045,16 +1041,11 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
           {/* Official Financial Statement Draft Paper Sheet */}
           <div className="bg-white text-black p-4 sm:p-8 lg:p-12 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug rounded-2xl border-2 border-th-border shadow-xs print:border-0 print:shadow-none print:rounded-none print:p-0">
             <div className="text-center mb-8">
-              <div className="text-base font-bold">Department of Education</div>
-              <div className="text-base font-bold">Regional Office No. VI</div>
-              <div className="text-base font-bold">{divisionName}</div>
-              <div className="text-base font-bold">
-                Statement of Comparison of Budget and Actual Amounts
-              </div>
-              <div className="text-base font-bold">All Funds</div>
-              <div className="text-base font-bold">
-                For the Year Ended December 31, {selectedYear}
-              </div>
+              {budgetDraftHeaderLines(divisionName, selectedYear).map((line) => (
+                <div key={line} className="text-base font-bold">
+                  {line}
+                </div>
+              ))}
             </div>
 
             <div className="overflow-x-auto">

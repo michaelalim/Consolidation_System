@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useDeferredValue, useRef } from 'react';
+import { IS_FUNDS_APP, tw } from '../appVariant';
+import { budgetDraftHeaderLines } from '../utils/statementHeader';
 import { setUnsavedWork } from '../utils/saveStatus';
 import * as XLSX from 'xlsx';
 import {
@@ -4268,7 +4270,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     : 'text-th-muted'
                 }`}
               >
-                Office:
+                {tw('Office')}:
               </span>
               <select
                 value={effectiveDivisionId}
@@ -4277,11 +4279,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   setIsDivisionConfirmed(true);
                   setPendingSaveConfirmAction(null);
                 }}
-                aria-label="Target Office or Division"
+                aria-label={IS_FUNDS_APP ? 'Target fund' : 'Target Office or Division'}
                 title={
                   detectedWorkbookDivision?.matchedLine
                     ? `Detected from Excel: "${detectedWorkbookDivision.matchedLine}"`
-                    : 'Choose which office or division this Excel file belongs to'
+                    : IS_FUNDS_APP ? 'Choose which fund this Excel file belongs to' : 'Choose which office or division this Excel file belongs to'
                 }
                 className="bg-transparent text-xs sm:text-sm font-bold text-th-text focus:outline-hidden cursor-pointer pr-1"
               >
@@ -4672,16 +4674,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                   {/* Official Read-Only Draft Financial Statement Document for SCBAA */}
                   <div className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
                     <div className="text-center mb-8">
-                      <div className="text-base font-bold">Department of Education</div>
-                      <div className="text-base font-bold">Regional Office No. VI</div>
-                      <div className="text-base font-bold">{effectiveDivisionName}</div>
-                      <div className="text-base font-bold">
-                        Statement of Comparison of Budget and Actual Amounts
-                      </div>
-                      <div className="text-base font-bold">All Funds</div>
-                      <div className="text-base font-bold">
-                        For the Year Ended December 31, {budgetYear}
-                      </div>
+                      {budgetDraftHeaderLines(effectiveDivisionName, budgetYear).map((line) => (
+                        <div key={line} className="text-base font-bold">
+                          {line}
+                        </div>
+                      ))}
                     </div>
 
                     <div className="overflow-x-auto">
@@ -5627,7 +5624,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     This file looks like it is for <strong>{detectedWorkbookDivision.divisionName}</strong>.
                   </>
                 ),
-                detail: <>You are on {divisionName}. Which office should it be saved to?</>,
+                detail: <>You are on {divisionName}. {tw('Which office should it be saved to?')}</>,
                 actions: (
                   <>
                     <button
@@ -5751,7 +5748,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 key: 'lumped',
                 tone: 'warn',
                 title: <>Depreciation is one total in this file.</>,
-                detail: <>This office is left out of Region VI Consolidated until it is listed per PPE account.</>,
+                detail: <>{tw('This office is left out of Region VI Consolidated until it is listed per PPE account.')}</>,
                 actions: (
                   <button type="button" className={plainBtn} onClick={() => setIsLumpedDepPromptOpen(true)}>
                     Read more
@@ -7165,7 +7162,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               <div className="flex items-center gap-2 text-sm sm:text-base font-semibold text-amber-950 dark:text-amber-100">
                 <Building2 className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
                 <span>
-                  Confirm office before saving:{' '}
+                  {tw('Confirm office before saving:')}{' '}
                   <strong>{effectiveDivisionName}</strong>{' '}
                   <span className="text-xs sm:text-sm font-normal text-amber-900 dark:text-amber-200">
                     (current page is {divisionName})
@@ -7582,7 +7579,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             <ul className="text-base text-th-text leading-relaxed space-y-1.5 list-disc pl-5">
               <li>It will be saved as one line in red: <strong>Aggregated Accumulated Depreciation</strong>.</li>
               <li>
-                This office is <strong>left out of Region VI Consolidated</strong> and Compare Offices until
+                {tw('This office is')} <strong>{tw('left out of Region VI Consolidated')}</strong> {tw('and Compare Offices until')}
                 depreciation is listed per PPE account.
               </li>
             </ul>

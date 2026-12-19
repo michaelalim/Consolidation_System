@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "dev:funds": "vite --mode funds --port=3001 --host=0.0.0.0",
+    "build:funds": "vite build --mode funds",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
@@ -14,6 +16,9 @@
     "desktop:start": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop start",
     "desktop:win": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop run build:win",
     "desktop:mac": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop run build:mac",
+    "desktop:start:funds": "npm --prefix desktop install && npm --prefix desktop run start:funds",
+    "desktop:win:funds": "npm --prefix desktop install && npm --prefix desktop run build:win:funds",
+    "desktop:mac:funds": "npm --prefix desktop install && npm --prefix desktop run build:mac:funds",
     "test": "playwright test"
   },
   "dependencies": {

@@ -8,7 +8,10 @@
     "start": "npm --prefix .. run build && electron .",
     "build:win": "npm --prefix .. run build && electron-builder --win nsis portable --publish never",
     "build:mac": "npm --prefix .. run build && electron-builder --mac dmg --universal --publish never",
-    "build:linux": "npm --prefix .. run build && electron-builder --linux AppImage --publish never"
+    "build:linux": "npm --prefix .. run build && electron-builder --linux AppImage --publish never",
+    "start:funds": "npm --prefix .. run build:funds && DEPED_APP_VARIANT=funds electron .",
+    "build:win:funds": "npm --prefix .. run build:funds && electron-builder --config electron-builder.funds.cjs --win nsis portable --publish never",
+    "build:mac:funds": "npm --prefix .. run build:funds && electron-builder --config electron-builder.funds.cjs --mac dmg --universal --publish never"
   },
   "devDependencies": {
     "electron": "^45.5.0",

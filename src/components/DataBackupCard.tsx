@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { tw } from '../appVariant';
 import { createPortal } from 'react-dom';
 import { Check, DatabaseBackup, Download, FolderOpen, Landmark, Upload, X } from 'lucide-react';
 import { desktopBridge } from '../utils/desktopBridge';
@@ -71,7 +72,7 @@ export const DataBackupCard: React.FC = () => {
             Your data
           </div>
           <div className="text-sm text-th-muted mt-0.5">
-            Save everything (amounts, notes, offices, accounts and remembered Excel matches) to one file, or bring a
+            Save everything (amounts, notes, {tw('offices')}, accounts and remembered Excel matches) to one file, or bring a
             file back in.
           </div>
         </div>
@@ -208,7 +209,7 @@ const RestoreDialog: React.FC<{ backup: AppBackup; title: string; onClose: () =>
           <p className="text-base text-th-text">This backup has no amounts, only settings and remembered matches.</p>
         ) : (
           <div>
-            <div className="text-sm font-bold text-th-text mb-1.5">Offices in this backup (tick the ones to bring in):</div>
+            <div className="text-sm font-bold text-th-text mb-1.5">{tw('Offices in this backup (tick the ones to bring in):')}</div>
             <ul className="rounded-xl border border-th-border divide-y divide-th-border">
               {offices.map((o) => (
                 <li key={o.id}>
@@ -245,11 +246,11 @@ const RestoreDialog: React.FC<{ backup: AppBackup; title: string; onClose: () =>
             className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-th-accent text-th-accent-fg text-base font-bold hover:bg-th-accent-hover disabled:opacity-50 cursor-pointer"
           >
             <Upload className="w-4 h-4" />
-            {offices.length === 0 ? 'Add the remembered matches' : `Add the ${chosen.size} ticked office${chosen.size === 1 ? '' : 's'}`}
+            {offices.length === 0 ? 'Add the remembered matches' : tw(`Add the ${chosen.size} ticked office${chosen.size === 1 ? '' : 's'}`)}
           </button>
           <p className="text-sm text-th-muted">
-            Replaces only the ticked offices' amounts with the ones in this backup. Every other office stays as it is.
-            Remembered Excel matches, offices and accounts you don't have yet are added.
+            {tw("Replaces only the ticked offices' amounts with the ones in this backup. Every other office stays as it is.")}
+            {tw("Remembered Excel matches, offices and accounts you don't have yet are added.")}
           </p>
         </div>
 
@@ -265,7 +266,7 @@ const RestoreDialog: React.FC<{ backup: AppBackup; title: string; onClose: () =>
           ) : (
             <>
               <p className="text-sm text-th-text">
-                <strong>All data on this computer</strong> (every office, year, account, note and remembered match) will
+                <strong>All data on this computer</strong> ({tw('every office')}, year, account, note and remembered match) will
                 become exactly what is in this backup. Text size and light/dark mode stay as they are.
               </p>
               <div className="flex flex-wrap gap-2">

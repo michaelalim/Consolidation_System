@@ -1,6 +1,40 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Printer, SlidersHorizontal, FileText, BookOpen, Layers } from 'lucide-react';
 import { StatementTextSizeControl } from './StatementTextSize';
+import { RowGuides, setRowGuides, useRowGuides } from '../utils/rowGuides';
+
+const ROW_GUIDE_CHOICES: { value: RowGuides; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'lines', label: 'Light lines' },
+  { value: 'dots', label: 'Dotted lines' },
+];
+
+/** Row guides: none, light lines or dotted lines (screen only). */
+const RowGuidesControl: React.FC = () => {
+  const value = useRowGuides();
+  return (
+    <div className="px-3 py-2.5 border-t border-th-border">
+      <div className="text-sm font-bold text-th-text">Row guides</div>
+      <div role="radiogroup" aria-label="Row guides" className="mt-1.5 inline-flex rounded-lg border border-th-border-strong overflow-hidden">
+        {ROW_GUIDE_CHOICES.map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            role="radio"
+            aria-checked={value === c.value}
+            onClick={() => setRowGuides(c.value)}
+            className={`px-3 py-1.5 text-sm font-bold whitespace-nowrap cursor-pointer ${
+              value === c.value ? 'bg-th-accent text-th-accent-fg' : 'text-th-muted hover:bg-th-subtle-hover hover:text-th-text'
+            }`}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-th-muted mt-1.5">Helps follow a row across. Not printed.</p>
+    </div>
+  );
+};
 
 /** Opens and closes a drop-down; closes on a click elsewhere or Escape. */
 function useDropdown() {
@@ -85,6 +119,7 @@ export const DisplayMenu: React.FC<{
               hint="Small code after each account name"
             />
           )}
+          <RowGuidesControl />
           <div className="px-3 py-2.5 border-t border-th-border">
             <StatementTextSizeControl view="fs_view" />
             <p className="text-xs text-th-muted mt-1.5">Size of the statement on screen only.</p>

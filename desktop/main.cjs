@@ -15,16 +15,43 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+// Which app this is: the Region VI app (default) or the Regional Office funds app. The funds
+// installer sets "appVariant": "funds" in its package.json; locally, DEPED_APP_VARIANT=funds.
+let packageVariant = '';
+try {
+  packageVariant = require('./package.json').appVariant || '';
+} catch {
+  // no package.json next to this file
+}
+const IS_FUNDS = (process.env.DEPED_APP_VARIANT || packageVariant) === 'funds';
+const APP = IS_FUNDS
+  ? {
+      name: 'DepEd Regional Office VI Fund Statements',
+      title: 'DepEd Regional Office VI Fund Statements',
+      host: 'deped-ro6-funds.local',
+      backupFolder: 'DepEd Fund Statements Backups',
+      backupPrefix: 'DepEd-Funds-backup-',
+      localDist: 'dist-funds',
+    }
+  : {
+      name: 'DepEd Region VI Financial Statements',
+      title: APP.title,
+      host: 'deped-ro6.local',
+      backupFolder: 'DepEd FS Backups',
+      backupPrefix: 'DepEd-FS-backup-',
+      localDist: 'dist',
+    };
+
 function resolveDistDir() {
   const packagedDist = path.join(__dirname, 'dist');
-  const localDist = path.join(__dirname, '..', 'dist');
+  const localDist = path.join(__dirname, '..', APP.localDist);
   return fs.existsSync(path.join(packagedDist, 'index.html')) ? packagedDist : localDist;
 }
 
 function resolveIconPath() {
   // DepEd logo app icon (desktop/icons, built by make-icons.py). Windows shows the .ico best.
   const name = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
-  return path.join(__dirname, 'icons', name);
+  return path.join(__dirname, IS_FUNDS ? 'icons-funds' : 'icons', name);
 }
 
 function createMainWindow() {
@@ -33,7 +60,7 @@ function createMainWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 700,
-    title: 'DepEd Region VI Financial Statement System',
+    title: APP.title,
     icon: resolveIconPath(),
     autoHideMenuBar: true,
     webPreferences: {
@@ -67,7 +94,7 @@ function createMainWindow() {
   });
 
   win.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('app://deped-ro6.local')) {
+    if (!url.startsWith(`app://${APP.host}`)) {
       event.preventDefault();
       if (url.startsWith('http:') || url.startsWith('https:') || url.startsWith('mailto:')) {
         shell.openExternal(url);
@@ -96,7 +123,7 @@ function createMainWindow() {
     setTimeout(() => writeAutoBackup(win).catch(() => {}), 60 * 1000);
   });
 
-  win.loadURL('app://deped-ro6.local/');
+  win.loadURL(`app://${APP.host}/`);
 }
 
 // ---------------------------------------------------------------------------
@@ -105,11 +132,11 @@ function createMainWindow() {
 // files can be brought back with Restore from a file.
 const AUTO_BACKUP_EVERY_MS = 30 * 60 * 1000;
 const AUTO_BACKUP_KEEP = 10;
-const AUTO_BACKUP_PATTERN = /^DepEd-FS-backup-\d{4}-\d{2}-\d{2}\.json$/;
+const AUTO_BACKUP_PATTERN = new RegExp(`^${APP.backupPrefix}\\d{4}-\\d{2}-\\d{2}\\.json$`);
 let lastBackupData = null;
 
 function backupFolder() {
-  return path.join(app.getPath('documents'), 'DepEd FS Backups');
+  return path.join(app.getPath('documents'), APP.backupFolder);
 }
 
 function localDateStamp(d = new Date()) {
@@ -138,7 +165,7 @@ async function writeAutoBackup(win) {
 
   const folder = backupFolder();
   await fs.promises.mkdir(folder, { recursive: true });
-  const filePath = path.join(folder, `DepEd-FS-backup-${localDateStamp()}.json`);
+  const filePath = path.join(folder, `${APP.backupPrefix}${localDateStamp()}.json`);
   await fs.promises.writeFile(filePath, JSON.stringify(parsed), 'utf8');
   lastBackupData = dataText;
 
@@ -151,7 +178,9 @@ async function writeAutoBackup(win) {
   }
 }
 
-app.setName('DepEd Region VI Financial Statements');
+app.setName(APP.name);
+// Each app keeps its own saved data (separate profile folder).
+if (IS_FUNDS) app.setPath('userData', path.join(app.getPath('appData'), APP.name));
 
 // Only files this app just saved can be shown or opened from the page.
 const downloadedFiles = new Set();

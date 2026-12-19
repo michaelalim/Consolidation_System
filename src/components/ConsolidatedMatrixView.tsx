@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { tw } from '../appVariant';
 import { Division, LineItemDefinition, FinancialDataStore } from '../types/fs';
 import { buildDivisionalMatrix, getExcludedAggregatedDepDivisionIds } from '../utils/calculations';
 import { formatAccounting } from '../utils/formatters';
@@ -102,19 +103,19 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
             <h2 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-2">
                 <Table className="w-5 h-5 text-th-accent-text shrink-0" />
-                <span>Compare Offices</span>
+                <span>{tw('Compare Offices')}</span>
               </span>
-              <TipsButton heading="Compare Offices Table">
+              <TipsButton heading={tw('Compare Offices Table')}>
                 <p>
-                  Shows each office's Balance Sheet amounts side by side (Regional Office VI and every Schools Division Office) for FY {selectedYear}, with the Region VI total.
+                  {tw("Shows each office's Balance Sheet amounts side by side (Regional Office VI and every Schools Division Office) for FY")} {selectedYear}, {tw('with the Region VI total.')}
                 </p>
                 <p>
-                  Scroll sideways to see every division column, filter by Balance Sheet section, or click Export Matrix CSV to open in Excel.
+                  {tw('Scroll sideways to see every division column,')} filter by Balance Sheet section, or click Export Matrix CSV to open in Excel.
                 </p>
               </TipsButton>
             </h2>
             <span className="text-xs font-medium text-th-muted whitespace-nowrap tabular-nums">
-              {includedDivisions.length} offices · {filteredRows.length} accounts
+              {includedDivisions.length} {tw('offices')} · {filteredRows.length} accounts
             </span>
           </div>
 

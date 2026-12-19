@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
+import { IS_FUNDS_APP } from '../appVariant';
 import { Check, Copy, ExternalLink, Info, Lightbulb } from 'lucide-react';
 import { RELEASES_REPO } from '../hooks/useUpdateCheck';
 
 const DOWNLOAD_PAGE_URL = `https://github.com/${RELEASES_REPO}/releases/latest`;
 const ADDRESS_TO_TYPE = `github.com/${RELEASES_REPO}/releases`;
-const WINDOWS_FILE = 'DepEd-RO6-Financial-Statements-Windows-Setup-1.0.0.exe';
-const PORTABLE_FILE = 'DepEd-RO6-Financial-Statements-Windows-Portable-1.0.0.exe';
-const MAC_FILE = 'DepEd-RO6-Financial-Statements-Mac-1.0.0.dmg';
+// Installer file names on the download page (the funds app has its own).
+const FILE_STEM = IS_FUNDS_APP ? 'DepEd-RO6-Fund-Statements' : 'DepEd-RO6-Financial-Statements';
+const WINDOWS_FILE = `${FILE_STEM}-Windows-Setup-1.0.0.exe`;
+const PORTABLE_FILE = `${FILE_STEM}-Windows-Portable-1.0.0.exe`;
+const MAC_FILE = `${FILE_STEM}-Mac-1.0.0.dmg`;
 
 interface Step {
   title: string;
