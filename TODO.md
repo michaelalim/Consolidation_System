@@ -12,6 +12,9 @@ Last updated: 2026-12-19.
 
 ## Ready to do
 
+- [ ] **Update notice for the desktop app:** to switch it on, create the public updates project and the `UPDATES_REPO` variable + `UPDATES_TOKEN` secret (steps in README → Who can download). Until then the app can't see new versions because this project is private.
+- [ ] **Account list in its own file (not done):** the 400 KB account list is needed the moment the app starts, so splitting it out would not make the app open faster. Revisit only if start-up feels slow.
+
 - [ ] **Official data:** once the backup feature is in the installers, the user sends a backup; commit it as `data/starting-data.json` and rebuild.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
@@ -22,8 +25,6 @@ Last updated: 2026-12-19.
 
 - **Assistance/Subsidy to (5021400000)** stays in the Transfers section, not under MOOE (decided 2026-11-30: keep for now).
 - **Condensed statement notes** are one shared set for all offices and years. A note typed on the Single Office Report, Region VI Consolidated or the upload preview shows in all of them.
-- The `firebase` package is still in package.json but no longer used (Gmail sign-in feedback was removed). Drop it next time the lockfile is refreshed.
-- The old Live Preview code in `DataEntryForm.tsx` and `src/live_edit/` is now unreachable; remove it in a clean-up pass.
 - Reference PDFs from AI Studio are in `docs/reference/`; they are not shipped with the app.
 - In the Excel upload review, **Change Columns** re-reads the sheet and clears typed amounts and account picks. Set columns first, then fix amounts.
 - **Capital Outlays (Budgetary Accounts) 5060000000–5060699000** were deliberately not added (not expenses; Budget vs. Actual keeps one "Capital Outlays" line).
@@ -31,6 +32,8 @@ Last updated: 2026-12-19.
 
 ## Done recently (for context)
 
+- 2026-12-19 (branch, not yet merged): backup reminder + desktop automatic backups (Documents/DepEd FS Backups), balance warning before print/export, linked condensed Cash Flows sheet, tighter Excel row heights (word-wrap estimate), Undo bar, desktop update notice (needs the public updates project), firebase and old Live Preview code removed, browser tests (`npm test`) run before every installer build and on pull requests.
+- 2026-12-19 (branch, not yet merged): Excel export includes the linked condensed sheet (formulas); Print all statements adds the condensed versions (8 pages); blank rows between blocks on the Excel Income & Expenses and Cash Flows; compact SCBAA sheet. The SCBAA on-screen heading already matched the others, so only the Excel sheet changed.
 - 2026-12-10: blue formal design with layered depth (formal page heading, letter-spaced labels, raised buttons) went to production with on-demand installer builds; the colour palette now applies to every theme choice in Settings.
 - About & User Guide moved to the bottom of the left menu (Install Desktop App button removed) and rebuilt as picture steps with real screenshots in `public/user-guide/`. Retake them if those screens change a lot.
 - Statement headings follow the DepEd pattern everywhere (Single Office Report, Consolidated, Excel export, upload preview, Live Preview); the upload preview ignores the file's own heading.

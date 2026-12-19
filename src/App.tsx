@@ -9,6 +9,9 @@ import { diffStores, recordHistory } from './utils/changeHistory';
 import { StatusBoardView } from './components/StatusBoardView';
 import { WelcomeTour } from './components/WelcomeTour';
 import { DownloadNotice } from './components/DownloadNotice';
+import { BackupReminder } from './components/BackupReminder';
+import { UndoBar } from './components/UndoBar';
+import { UpdateNotice } from './components/UpdateNotice';
 import { readLockedYears } from './utils/lockedYears';
 import { RidgeHero } from './components/RidgeHero';
 import {
@@ -54,7 +57,7 @@ import { OfflineIndicator } from './components/PWAInstallButton';
 import { X, CheckCircle2 } from 'lucide-react';
 
 // Workspace views are code-split so each tab's code (and heavy deps such as
-// xlsx and firebase) is only downloaded when that tab is first opened.
+// xlsx) is only downloaded when that tab is first opened.
 const DataEntryForm = lazy(() =>
   import('./components/DataEntryForm').then((m) => ({ default: m.DataEntryForm }))
 );
@@ -154,7 +157,6 @@ export default function App() {
   const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isAuditPinned, setIsAuditPinned] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isLiveEditExpandedLayout, setIsLiveEditExpandedLayout] = useState(false);
   const [optionsSubTab, setOptionsSubTab] = useState<OptionsSubTab>('databank');
 
   const handleNavigateToOptions = (subTab: OptionsSubTab = 'lineItems') => {
@@ -1932,7 +1934,7 @@ export default function App() {
   // Transfer notification toast state
   const [transferToastMessage, setTransferToastMessage] = useState<string | null>(null);
 
-  // "Print all 5 statements": lay them out off-screen, open the print window, then tidy up
+  // "Print all statements" (detailed and condensed versions): lay them out off-screen, open the print window, then tidy up
   const [printAll, setPrintAll] = useState<{ mode: 'divisional' | 'consolidated'; condensed: boolean } | null>(null);
   useEffect(() => {
     if (!printAll) return;
@@ -1948,13 +1950,58 @@ export default function App() {
   // Change history: whenever saved amounts change, log what changed and what did it
   const changeSourceRef = useRef('');
   const prevDataStoreRef = useRef(dataStore);
+  // Undo for big changes: the data as it was just before, offered for a few seconds after
+  const undoSnapshotRef = useRef<{
+    label: string;
+    data: FinancialDataStore;
+    agg: AggregationMetadataStore;
+    at: number;
+  } | null>(null);
+  const [undoOffer, setUndoOffer] = useState<{
+    id: number;
+    text: string;
+    data: FinancialDataStore;
+    agg: AggregationMetadataStore;
+    label: string;
+  } | null>(null);
+  const rememberForUndo = (label: string) => {
+    // One action can call several handlers at once (save, then remove): keep the first.
+    const existing = undoSnapshotRef.current;
+    if (existing && Date.now() - existing.at < 1500) return;
+    undoSnapshotRef.current = { label, data: dataStore, agg: aggregationStore, at: Date.now() };
+  };
   useEffect(() => {
     const prev = prevDataStoreRef.current;
     prevDataStoreRef.current = dataStore;
     if (prev === dataStore) return;
-    recordHistory(changeSourceRef.current || 'Changed an amount', diffStores(prev, dataStore));
+    const changes = diffStores(prev, dataStore);
+    recordHistory(changeSourceRef.current || 'Changed an amount', changes);
     changeSourceRef.current = '';
+    const pendingSnap = undoSnapshotRef.current;
+    undoSnapshotRef.current = null;
+    // A snapshot left from an action that changed nothing is stale.
+    const snap = pendingSnap && Date.now() - pendingSnap.at < 1500 ? pendingSnap : null;
+    // Any other change makes an earlier Undo out of date.
+    if (!snap && changes.length > 0) setUndoOffer(null);
+    if (snap && changes.length > 0) {
+      setUndoOffer({
+        id: Date.now(),
+        text: `${snap.label}: ${changes.length.toLocaleString()} amount${changes.length === 1 ? '' : 's'} changed.`,
+        data: snap.data,
+        agg: snap.agg,
+        label: snap.label,
+      });
+    }
   }, [dataStore]);
+  const closeUndo = useCallback(() => setUndoOffer(null), []);
+  const handleUndo = () => {
+    if (!undoOffer) return;
+    changeSourceRef.current = `Undid: ${undoOffer.label}`;
+    setDataStore(undoOffer.data);
+    setAggregationStore(undoOffer.agg);
+    setUndoOffer(null);
+    setTransferToastMessage(`Undone: ${undoOffer.label}. The amounts are back as they were.`);
+  };
 
   // Locked (finished) years can't be changed; returns true and shows a notice when blocked
   const blockIfLocked = (...years: string[]) => {
@@ -2148,6 +2195,9 @@ export default function App() {
   ) => {
     if (blockIfLocked(year)) return;
     changeSourceRef.current = 'Saved from Encode & Upload';
+    rememberForUndo(
+      `Saved for ${divisions.find((d) => d.id === divisionId)?.name || 'the office'}, FY ${year}`
+    );
     const batchTotals = new Map<string, number>();
     entries.forEach(({ lineItemId, amount }) => {
       batchTotals.set(
@@ -2205,6 +2255,7 @@ export default function App() {
   const handleDeleteAmount = (year: string, divisionId: string, lineItemId: string) => {
     if (blockIfLocked(year)) return;
     changeSourceRef.current = 'Removed an amount';
+    rememberForUndo('Removed an amount');
     setDataStore((prev) => {
       if (!prev[year] || !prev[year][divisionId]) return prev;
       const yearCopy = { ...prev[year] };
@@ -2233,6 +2284,7 @@ export default function App() {
   const handleDeleteAllDivisionAmounts = (year: string, divisionId: string) => {
     if (blockIfLocked(year)) return;
     changeSourceRef.current = "Cleared an office's year";
+    rememberForUndo(`Cleared ${divisions.find((d) => d.id === divisionId)?.name || 'the office'}, FY ${year}`);
     setDataStore((prev) => {
       if (!prev[year] || !prev[year][divisionId]) return prev;
       const yearCopy = { ...prev[year] };
@@ -2441,6 +2493,7 @@ export default function App() {
   ) => {
     if (blockIfLocked(toYear, ...(mode === 'move' ? [fromYear] : []))) return;
     changeSourceRef.current = mode === 'move' ? 'Moved data between offices/years' : 'Copied data between offices/years';
+    rememberForUndo(mode === 'move' ? 'Moved data' : 'Copied data');
     setDataStore((prev) => {
       const fromEntries = (prev[fromYear] && prev[fromYear][fromDivId]) || {};
       const toYearCopy = { ...(prev[toYear] || {}) };
@@ -2509,6 +2562,7 @@ export default function App() {
     // Locked (finished) years are kept
     const locked = readLockedYears();
     changeSourceRef.current = 'Deleted all data';
+    rememberForUndo('Deleted all data');
     setDataStore((prev) =>
       Object.fromEntries(Object.entries(prev).filter(([year]) => locked.has(year)))
     );
@@ -2562,16 +2616,26 @@ export default function App() {
           isBalanced={isBalanced}
           failedChecksCount={auditReport.failedChecksCount}
           totalChecksCount={auditReport.checks.length}
-          isFullWidth={activeTab === 'entry' && isLiveEditExpandedLayout}
         />
 
         {printAll &&
           createPortal(
             <div className="print-all-sheet" aria-hidden="true">
               <Suspense fallback={null}>
-                {(['position', 'performance', 'cash_flows', 'net_assets', 'budget_comparison'] as FinancialStatementType[]).map(
-                  (stmt) => (
-                    <div key={stmt} className="print-all-page">
+                {(
+                  [
+                    ['position', false],
+                    ['position', true],
+                    ['performance', false],
+                    ['performance', true],
+                    ['cash_flows', false],
+                    ['cash_flows', true],
+                    ['net_assets', false],
+                    ['budget_comparison', false],
+                  ] as [FinancialStatementType, boolean][]
+                ).map(
+                  ([stmt, condensed]) => (
+                    <div key={`${stmt}-${condensed}`} className="print-all-page">
                       {printAll.mode === 'divisional' ? (
                         <DivisionalFSView
                           divisions={divisions}
@@ -2581,7 +2645,7 @@ export default function App() {
                           dataStore={dataStore}
                           aggregationStore={aggregationStore}
                           selectedStatement={stmt}
-                          initialCondensed={printAll.condensed}
+                          initialCondensed={condensed}
                         />
                       ) : (
                         <ConsolidatedFSView
@@ -2590,7 +2654,7 @@ export default function App() {
                           selectedYear={selectedYear}
                           dataStore={dataStore}
                           selectedStatement={stmt}
-                          initialCondensed={printAll.condensed}
+                          initialCondensed={condensed}
                         />
                       )}
                     </div>
@@ -2603,8 +2667,11 @@ export default function App() {
 
         <WelcomeTour />
         <DownloadNotice />
+        <BackupReminder />
+        <UndoBar offer={undoOffer} onUndo={handleUndo} onClose={closeUndo} />
 
         {/* Transfer Notification Banner */}
+        <UpdateNotice />
         {transferToastMessage && (
           <div className="bg-th-subtle border-b border-th-border-strong px-4 sm:px-6 lg:px-8 py-3 transition-colors no-print">
             <div className="max-w-[1680px] mx-auto flex items-center justify-between gap-3 text-sm font-bold text-th-text">
@@ -2626,11 +2693,7 @@ export default function App() {
 
         {/* Main Workspace Container */}
         <div
-          className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 print:max-w-none print:p-0 print:m-0 ${
-            activeTab === 'entry' && isLiveEditExpandedLayout
-              ? 'max-w-none'
-              : 'max-w-[1680px]'
-          }`}
+          className="flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 print:max-w-none print:p-0 print:m-0 max-w-[1680px]"
         >
           <div className="flex gap-6 items-start print:block">
             <main className="flex-1 min-w-0 w-full space-y-5 print:space-y-0">
@@ -2683,7 +2746,6 @@ export default function App() {
                 onTopDraftsChange={setTopDraftsByKey}
                 budgetDraftsByKey={budgetDraftsByKey}
                 onBudgetDraftChange={handleBudgetDraftChange}
-                onLiveEditLayoutChange={setIsLiveEditExpandedLayout}
                 onOpenDataBank={() => handleNavigateToOptions('databank')}
               />
             )}

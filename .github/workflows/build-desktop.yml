@@ -14,10 +14,41 @@ env:
   GH_REPO: ${{ github.repository }}
   # Installers collect in a hidden draft release, so no Actions artifact storage is used.
   DRAFT_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_id) }}
+  # Optional: a public project that only carries "which build is newest", so the app can
+  # tell people an update is out while this project (and its installers) stay private.
+  # Set it in Settings → Secrets and variables → Actions → Variables (e.g. owner/deped-fs-updates).
+  UPDATES_REPO: ${{ vars.UPDATES_REPO }}
 
 jobs:
+  test:
+    name: Test the app
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Type check and build
+        run: npm run lint && npm run build
+
+      # A failed test stops here, so no installers are made from broken code.
+      - name: Run the tests
+        run: npm test
+
   prepare-release:
     name: Prepare draft release
+    needs: test
     runs-on: ubuntu-latest
     # Only main and version tags build and publish.
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
@@ -134,3 +165,18 @@ jobs:
           FINAL_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
           TITLE: ${{ startsWith(github.ref, 'refs/tags/v') && format('DepEd RO6 Financial Statements {0}', github.ref_name) || 'DepEd RO6 Financial Statements — Latest Desktop Installer' }}
         run: gh release edit "$DRAFT_TAG" --tag "$FINAL_TAG" --title "$TITLE" --draft=false --latest
+
+      # Optional (needs the UPDATES_REPO variable and an UPDATES_TOKEN secret that can write
+      # to that public project): posts only the build number there, never the installers.
+      - name: Post the update notice to the public updates project
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ -z "$UPDATES_REPO" ] || [ -z "$GH_TOKEN" ]; then
+            echo "No public updates project set up; skipping."
+            exit 0
+          fi
+          gh release delete latest --repo "$UPDATES_REPO" --yes --cleanup-tag || true
+          gh release create latest --repo "$UPDATES_REPO" --title "Latest version" \
+            --notes "build-id: $RUN_ID" --latest

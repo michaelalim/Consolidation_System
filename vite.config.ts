@@ -12,6 +12,7 @@ export default defineConfig(() => {
       __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
       // Where the installers are published (the public download project once it is set up)
       __APP_RELEASES_REPO__: JSON.stringify(process.env.RELEASES_REPO || 'michaelalim/Revamped-version'),
+      __APP_UPDATES_REPO__: JSON.stringify(process.env.UPDATES_REPO || ''),
     },
     plugins: [
       react(),

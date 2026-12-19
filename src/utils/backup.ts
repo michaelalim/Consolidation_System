@@ -32,7 +32,59 @@ const PERSONAL_KEYS = new Set([
   'deped_ro6_collapsed_subaccounts_v1',
   'deped_ro6_starting_data_applied_v1',
   'deped_ro6_tour_done_v1',
+  'deped_ro6_last_backup_v1',
+  'deped_ro6_backup_reminder_snooze_v1',
+  'deped_ro6_update_notice_dismissed_v1',
 ]);
+
+/** When this computer last saved a backup (a file, or the desktop app's automatic one). */
+const KEY_LAST_BACKUP = 'deped_ro6_last_backup_v1';
+export const BACKUP_CHANGED_EVENT = 'deped-ro6:backup-changed';
+
+export interface LastBackupInfo {
+  at: string;
+  kind: 'file' | 'auto';
+  path?: string;
+}
+
+export function getLastBackup(): LastBackupInfo | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY_LAST_BACKUP) || 'null');
+    return v && typeof v.at === 'string' ? (v as LastBackupInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function recordBackupMade(info: LastBackupInfo) {
+  try {
+    localStorage.setItem(KEY_LAST_BACKUP, JSON.stringify(info));
+  } catch {
+    /* storage full or blocked: the reminder simply shows again */
+  }
+  window.dispatchEvent(new Event(BACKUP_CHANGED_EVENT));
+}
+
+/** True once any amount has been saved on this computer. */
+export function hasSavedAmounts(): boolean {
+  try {
+    const store = JSON.parse(localStorage.getItem('deped_ro6_fs_data_v1') || '{}') as Record<
+      string,
+      Record<string, Record<string, unknown>>
+    >;
+    return Object.values(store || {}).some((offices) =>
+      Object.values(offices || {}).some((vals) => vals && Object.keys(vals).length > 0)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Lets the desktop app build the same backup file for its automatic backups. */
+export function installDesktopBackupHook() {
+  (window as unknown as { __depedCreateBackup?: () => string }).__depedCreateBackup = () =>
+    JSON.stringify({ ...createBackup(), hasAmounts: hasSavedAmounts() });
+}
 
 const KEY_DATA = 'deped_ro6_fs_data_v1';
 const KEY_AGGREGATION = 'deped_ro6_aggregation_metadata_v1';
@@ -108,6 +160,7 @@ export function downloadBackup(): string {
   a.click();
   a.remove();
   announceDownload(name);
+  recordBackupMade({ at: backup.createdAt, kind: 'file' });
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   return name;
 }

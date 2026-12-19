@@ -1,8 +1,12 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, DatabaseBackup, Download, FolderOpen, Landmark, Upload, X } from 'lucide-react';
+import { desktopBridge } from '../utils/desktopBridge';
+import { describeAge } from './BackupReminder';
 import {
   AppBackup,
+  BACKUP_CHANGED_EVENT,
+  getLastBackup,
   OFFICIAL_DATA,
   countRememberedMatches,
   downloadBackup,
@@ -27,6 +31,16 @@ export const DataBackupCard: React.FC = () => {
   const [pending, setPending] = useState<{ backup: AppBackup; source: 'file' | 'official'; fileName?: string } | null>(
     null
   );
+
+  const [lastBackup, setLastBackup] = useState(getLastBackup);
+  const [autoFolder, setAutoFolder] = useState<string | null>(null);
+  const bridge = desktopBridge();
+  useEffect(() => {
+    const onChange = () => setLastBackup(getLastBackup());
+    window.addEventListener(BACKUP_CHANGED_EVENT, onChange);
+    bridge?.backupFolderPath?.().then(setAutoFolder).catch(() => {});
+    return () => window.removeEventListener(BACKUP_CHANGED_EVENT, onChange);
+  }, [bridge]);
 
   const handleBackup = () => {
     const name = downloadBackup();
@@ -102,6 +116,31 @@ export const DataBackupCard: React.FC = () => {
           />
         </div>
       </div>
+      <div className="text-sm text-th-muted">
+        Last backup:{' '}
+        <span className="font-semibold text-th-text">
+          {lastBackup
+            ? `${formatDate(lastBackup.at)} (${describeAge(lastBackup.at)}${lastBackup.kind === 'auto' ? ', automatic' : ''})`
+            : 'never'}
+        </span>
+      </div>
+      {autoFolder && bridge?.openBackupFolder && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-th-muted">
+          <span>
+            <strong className="text-th-text">Automatic backups:</strong> this app saves one when it closes and every 30
+            minutes, in <span className="font-semibold text-th-text break-all">{autoFolder}</span> (one file per day, the
+            last 10 days kept). Use <strong>Restore from a file</strong> to bring one back.
+          </span>
+          <button
+            type="button"
+            onClick={() => bridge.openBackupFolder?.()}
+            className={`${btn} border border-th-border-strong bg-th-surface text-th-text hover:bg-th-subtle-hover`}
+          >
+            <FolderOpen className="w-4 h-4" />
+            Open backup folder
+          </button>
+        </div>
+      )}
       {(message || error) && (
         <p className={`text-sm font-semibold ${error ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
           {error || message}

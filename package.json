@@ -13,12 +13,12 @@
     "desktop:app": "npm run desktop:ensure-root && node desktop/create-shortcut.cjs",
     "desktop:start": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop start",
     "desktop:win": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop run build:win",
-    "desktop:mac": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop run build:mac"
+    "desktop:mac": "npm run desktop:ensure-root && npm --prefix desktop install && npm --prefix desktop run build:mac",
+    "test": "playwright test"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
-    "firebase": "^13.4.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",
@@ -27,6 +27,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

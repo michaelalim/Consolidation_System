@@ -6,6 +6,8 @@ export type ExcelOrientation = 'portrait' | 'landscape';
 
 export interface ExcelCellSpec {
   value: string | number;
+  /** Excel formula without the leading "="; value is kept as the shown (cached) result. */
+  formula?: string;
   isNumber?: boolean;
   numFmt?: string;
   bold?: boolean;
@@ -84,6 +86,57 @@ const escapeXml = (str: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
+/** Times New Roman advance widths (thousandths of an em) for common characters. */
+const TIMES_WIDTHS: Record<string, number> = (() => {
+  const w: Record<string, number> = { ' ': 250 };
+  const set = (chars: string, width: number) => chars.split('').forEach((c) => (w[c] = width));
+  set('abdghknopquvxy0123456789', 500);
+  set('cez', 444);
+  set('fr-()', 333);
+  set('ijlt/;:', 278);
+  set('s', 389);
+  set('m&', 778);
+  set('w', 722);
+  set(',.', 250);
+  set('ACDGHKNOQUVXY', 722);
+  set('BR', 667);
+  set('EL TZ'.replace(' ', ''), 611);
+  set('FPS', 556);
+  set('IJ', 333);
+  set('M', 889);
+  set('W', 944);
+  return w;
+})();
+
+/** Width of a piece of text in "0"-digit units (a digit is 500/1000 em). */
+const textUnits = (text: string): number => {
+  let total = 0;
+  for (const ch of text) total += TIMES_WIDTHS[ch] ?? 500;
+  return total / 500;
+};
+
+/** How many lines a label takes when wrapped word by word into the given width. */
+const countWrappedLines = (text: string, widthUnits: number): number => {
+  if (!text) return 1;
+  const space = textUnits(' ');
+  let lines = 1;
+  let lineWidth = 0;
+  text.split(/\s+/).forEach((word) => {
+    const w = textUnits(word);
+    if (lineWidth === 0) {
+      // A word longer than the whole line breaks across lines.
+      lines += Math.max(0, Math.ceil(w / widthUnits) - 1);
+      lineWidth = w > widthUnits ? w % widthUnits : w;
+    } else if (lineWidth + space + w <= widthUnits) {
+      lineWidth += space + w;
+    } else {
+      lines += 1;
+      lineWidth = w;
+    }
+  });
+  return lines;
+};
+
 /**
  * Estimates the rendered row height in points (hpt) so wrapped multi-line labels
  * never get clipped inside fixed-width A4 Excel columns.
@@ -135,21 +188,23 @@ export const estimateRowHeightPt = (
       }
     }
 
-    // Column widths are in "0"-digit units; Times New Roman text is narrower than that,
-    // so a column fits roughly 1.1 characters of an account name per unit.
-    const indentChars = (spec.indent ?? 0) * 1.8;
-    const usableChars = Math.max(8, Math.floor((effectiveWch - indentChars) * 1.1));
+    // Wrap the text word by word, the way Excel does, using Times New Roman letter widths.
+    // Column widths are in "0"-digit units (half an em); an indent step is about 1.5 of them,
+    // and Excel keeps roughly one unit of padding inside the cell.
+    const indentUnits = (spec.indent ?? 0) * 1.5;
+    // SheetJS writes a "wch" column about 1.25 times as wide in Excel's own width units.
+    const usableUnits = Math.max(6, effectiveWch * 1.25 - indentUnits - 1);
+    const boldFactor = spec.bold ? 1.07 : 1;
 
-    const explicitLines = spec.value.split(/\r?\n/);
     let totalLinesForCell = 0;
-    explicitLines.forEach((segment) => {
-      const len = segment.trim().length;
-      if (len === 0) {
-        totalLinesForCell += 1;
-      } else {
-        totalLinesForCell += Math.max(1, Math.ceil(len / usableChars));
-      }
+    spec.value.split(/\r?\n/).forEach((segment) => {
+      totalLinesForCell += countWrappedLines(segment.trim(), usableUnits / boldFactor);
     });
+    // A cell merged down over several rows shares its lines among them.
+    const tall = merges.find(
+      (m) => m.startRow === rowIndex && m.startCol === colIdx && m.endRow > m.startRow
+    );
+    if (tall) totalLinesForCell = Math.ceil(totalLinesForCell / (tall.endRow - tall.startRow + 1));
 
     if (totalLinesForCell > maxLines) {
       maxLines = totalLinesForCell;
@@ -413,6 +468,15 @@ export const exportA4ExcelMultiSheetWorkbook = ({
     });
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+    // Formulas (totals and links between sheets); the computed amount stays as the cached value.
+    rows.forEach((row, rIdx) => {
+      row.forEach((rawCell, cIdx) => {
+        if (!rawCell || typeof rawCell !== 'object' || !rawCell.formula) return;
+        const addr = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
+        if (ws[addr]) ws[addr].f = rawCell.formula;
+      });
+    });
 
     // Explicit column widths (wch + wpx)
     ws['!cols'] = columns.map((col) => ({

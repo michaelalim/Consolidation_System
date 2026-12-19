@@ -9,7 +9,10 @@ export const RELEASES_REPO =
   typeof __APP_RELEASES_REPO__ === 'string' && __APP_RELEASES_REPO__ ? __APP_RELEASES_REPO__ : 'michaelalim/Revamped-version';
 const REPO = RELEASES_REPO;
 export const DOWNLOAD_PAGE_URL = `https://github.com/${REPO}/releases/latest`;
-const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+/** A public project that only carries the newest build number (optional; see build-desktop.yml). */
+export const UPDATES_REPO =
+  typeof __APP_UPDATES_REPO__ === 'string' && __APP_UPDATES_REPO__ ? __APP_UPDATES_REPO__ : '';
+const API_URL = `https://api.github.com/repos/${UPDATES_REPO || REPO}/releases/latest`;
 const STORAGE_KEY = 'deped_ro6_update_check_v1';
 const CHANGE_EVENT = 'deped-ro6:update-check';
 const RECHECK_AFTER_MS = 6 * 60 * 60 * 1000;

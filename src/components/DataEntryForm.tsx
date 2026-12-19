@@ -36,7 +36,6 @@ import {
   Keyboard,
   Info,
   X,
-  PanelRight, // [live_edit]
 } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
 import { FinancialStatementType } from './FinancialStatementSidebar';
@@ -60,11 +59,6 @@ import {
   saveBudgetComparisonNotes,
 } from '../utils/budgetComparisonCalculations';
 import { STATEMENT_DISPLAY_NAMES } from '../utils/excelImportPosition';
-import {
-  buildLiveEditOverlay,
-  LiveEditStatementPanel,
-  LiveEditWindowMode,
-} from '../live_edit'; // [live_edit]
 
 export type { FinancialStatementType };
 
@@ -135,7 +129,6 @@ interface DataEntryFormProps {
   onTopDraftsChange?: React.Dispatch<React.SetStateAction<Record<string, TopEntryDraft>>>;
   budgetDraftsByKey?: Record<string, BudgetComparisonDraft>;
   onBudgetDraftChange?: (draftKey: string, draft: BudgetComparisonDraft | null) => void;
-  onLiveEditLayoutChange?: (isExpandedDocked: boolean) => void;
   /** Opens Settings → Data Bank (the full list of saved amounts). */
   onOpenDataBank?: () => void;
 }
@@ -168,7 +161,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   onTopDraftsChange,
   budgetDraftsByKey,
   onBudgetDraftChange,
-  onLiveEditLayoutChange,
   onOpenDataBank,
 }) => {
   // Financial Statement selection (synced across views when controlled)
@@ -929,61 +921,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
     return encodableStatementLineItems.find((i) => i.id === topSelectedItemId);
   }, [encodableStatementLineItems, topSelectedItemId]);
 
-  // [live_edit] Side-by-side / floating Live FS preview state & virtual store overlay (closed by default)
-  const [isLiveEditOpen, setIsLiveEditOpen] = useState<boolean>(false);
-
-  const [liveEditWindowMode, setLiveEditWindowMode] = useState<LiveEditWindowMode>(() => {
-    try {
-      const saved = localStorage.getItem('deped_ro6_live_edit_window_mode_v1');
-      return saved === 'floating' ? 'floating' : 'docked';
-    } catch {
-      return 'docked';
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('deped_ro6_live_edit_window_mode_v1', liveEditWindowMode);
-    } catch {
-      // ignore storage errors
-    }
-  }, [liveEditWindowMode]);
-
-  useEffect(() => {
-    const isExpandedDocked =
-      selectedStatement !== 'budget_comparison' &&
-      isLiveEditOpen &&
-      liveEditWindowMode === 'docked';
-    onLiveEditLayoutChange?.(isExpandedDocked);
-    return () => onLiveEditLayoutChange?.(false);
-  }, [selectedStatement, isLiveEditOpen, liveEditWindowMode, onLiveEditLayoutChange]);
-
-  const liveEditOverlay = useMemo(
-    () =>
-      buildLiveEditOverlay(
-        dataStore,
-        selectedYear,
-        selectedDivisionId,
-        encodableStatementLineItems,
-        stagedEntries,
-        {
-          itemId: topSelectedItemId,
-          rawText: topRawText,
-          amount: topAmountInput,
-        }
-      ),
-    [
-      dataStore,
-      selectedYear,
-      selectedDivisionId,
-      encodableStatementLineItems,
-      stagedEntries,
-      topSelectedItemId,
-      topRawText,
-      topAmountInput,
-    ]
-  );
-
   const handleClearEmptyStagedRows = () => {
     setStagedEntries((prev) => prev.filter((r) => (r.lineItemId || r.rawText?.trim()) && r.amount?.trim()));
   };
@@ -1037,7 +974,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           />
         </div>
       ) : (
-      /* [live_edit] Side-by-side wrapper around Data Entry column + LiveEditStatementPanel */
       <div className="flex flex-col xl:flex-row gap-5 items-start">
       <div className="@container flex-1 min-w-0 w-full space-y-6">
       {/* Add amounts: upload an Excel file (main way) or type them in */}
@@ -1442,22 +1378,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
       </div>
       </div>
-      {isLiveEditOpen && (
-        /* [live_edit] Resizeable docked side panel or movable floating Live FS window */
-        <LiveEditStatementPanel
-          divisionId={selectedDivisionId}
-          divisionName={currentDivision?.name || ''}
-          selectedYear={selectedYear}
-          selectedStatement={selectedStatement}
-          lineItems={lineItems}
-          liveDataStore={liveEditOverlay.liveDataStore}
-          modifiedItemIds={liveEditOverlay.modifiedItemIds}
-          pendingCount={liveEditOverlay.pendingCount}
-          windowMode={liveEditWindowMode}
-          onWindowModeChange={setLiveEditWindowMode}
-          onClose={() => setIsLiveEditOpen(false)}
-        />
-      )}
       </div>
       )}
 

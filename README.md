@@ -27,7 +27,7 @@ It works offline, and all data stays on your own computer.
 4. Net Assets / Equity (Statement of Changes in Net Assets/Equity)
 5. Budget vs. Actual (Statement of Comparison of Budget and Actual Amounts)
 
-Each statement can be shown as a **Detailed Report** or a **Condensed Summary**, printed, or exported to Excel. **Print all 5 statements** prints (or saves as one PDF) all five statements for the office or region, each on its own page, with page numbers.
+Each statement can be shown as a **Detailed Report** or a **Condensed Summary**, printed, or exported to Excel. **Print all statements** prints (or saves as one PDF) all five statements for the office or region, with the condensed versions of the Financial Position, Financial Performance and Cash Flows right after their detailed versions, each on its own page, with page numbers.
 
 **Automatic checks:** the app checks that the statements agree with each other. For example, it checks that cash on the Balance Sheet matches cash on the Cash Flows statement. The result is shown at the top right (for example, "All 12 checks passed").
 
@@ -70,7 +70,10 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 ## Good to know
 
 - **Your data is saved in this browser or app on this computer only.** It is not uploaded anywhere.
-- **Back up regularly:** **Settings → Your data → Back up data** saves everything (amounts, notes, offices, accounts and remembered Excel matches) in one file. **Restore from a file** brings it back on any computer: tick the offices to add (other offices stay as they are), or replace everything. **Export Data Bank** still makes a readable Excel copy of the amounts.
+- **Back up regularly:** **Settings → Your data → Back up data** saves everything (amounts, notes, offices, accounts and remembered Excel matches) in one file. **Restore from a file** brings it back on any computer: tick the offices to add (other offices stay as they are), or replace everything. **Export Data Bank** still makes a readable Excel copy of the amounts. **Settings → Your data** shows when the last backup was made. If there are saved amounts and no backup in the last 7 days, a small card at the bottom left offers **Back up now** (**Remind me later** hides it for 3 days).
+- **Automatic backups (desktop app):** the app saves a backup when it closes and every 30 minutes, in **Documents → DepEd FS Backups** (one file per day, the last 10 days kept). **Settings → Your data → Open backup folder** opens it, and **Restore from a file** brings one back.
+- **Undo:** right after saving amounts (Type amounts or Upload), clearing an office's year, moving or copying data, or deleting data, a bar at the bottom says what changed with an **Undo** button for 20 seconds.
+- **Balance warning:** printing or exporting a Balance Sheet that doesn't balance (or exporting/printing all statements) first says by how much it is off, with **Continue anyway** or **Go back**.
 - **Working as a team:** one person collects everyone's backups (**Restore → add their offices**), then saves one combined backup as the project's official data in `data/starting-data.json` (see `data/README.md`) and rebuilds the installers. New installs start with that data, every copy picks up its remembered Excel matches, and others can bring the amounts in with **Settings → Your data → Load official data**.
 - **Uploaded an Excel file with a mistake?** The **things to check** box at the top lists each problem with one button to fix it. You can also click any amount right on the **Preview statement** to change it (Enter saves), or click an **account name** to browse the accounts and move that line to another one. Keep **Remember this** ticked and, once you save the upload, later files put that Excel name there by themselves. If an account is marked **Twice in your file**, click that label to move either row or combine them. Before saving, you can open **Edit accounts & amounts** and click any account or amount to change it. Changed amounts turn yellow, and **Undo** puts back the Excel value. The balance check at the top updates as you type. If a total doesn't match, click **Show in Excel** to open your sheet beside the window (click **Hide** to fold it away).
 - **Encode & Upload Data** has two ways in: **Upload Excel** (recommended) and **Type amounts**, which lists the statement's accounts in statement order. Changed amounts turn yellow, Enter moves to the next box, and the Balance Sheet shows whether it balances as you type. Everything saved for an office is listed in **Settings → Data Bank**, which can also clear one office's year.
@@ -83,6 +86,7 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 - **Change History:** **Settings → Change History** lists every change to saved amounts (who did what is not tracked, only what changed and when), with the old and new amount. It is kept on this computer and included in backups.
 - **Welcome tour:** a short tour shows the main parts the first time the app opens. Run it again from **About & User Guide → Show the welcome tour**.
 - **Feedback:** **About & User Guide → Send feedback** opens your email app with the message ready to send. No sign-in is needed.
+- **Excel export:** exporting the Balance Sheet, Income & Expenses or Cash Flows gives one workbook with the **detailed** sheet and the **condensed** sheet. Totals are Excel formulas, and the condensed amounts point at the detailed sheet, so fixing an amount in Excel updates every total and the condensed sheet too. A formula is only used when it gives the same figure as the app; otherwise the plain amount stays. **Export whole financial statement** gives all 8 sheets.
 - **Downloads:** after an Excel export or a backup, a small notice at the bottom right says the file is saved and where. In the desktop app it shows the folder, with **Open** and **Show in folder** buttons. It closes by itself after a few seconds.
 - **Statement headings** are always made from the office and fiscal year you choose, so a wrong heading in an uploaded Excel file doesn't matter.
 - **Notes on condensed statements:** click a light-blue box (✎) in the **Note** column of the condensed Balance Sheet or Income & Expenses and type, for example `6a`. The boxes don't show when printed.
@@ -110,6 +114,7 @@ npm run dev          # opens on http://localhost:3000
 | `npm run dev` | Start the app for development |
 | `npm run lint` | Check for TypeScript errors |
 | `npm run build` | Build the web app into `dist/` |
+| `npm test` | Run the browser tests in `tests/e2e/` against the built app (run `npm run build` first; the first time, `npx playwright install chromium`) |
 | `npm run desktop:app` | Create a desktop shortcut that opens the app in its own window |
 | `npm run desktop:start` | Open the app in a desktop (Electron) window |
 | `npm run desktop:win` | Build the Windows installer into `desktop/release/` |
@@ -137,6 +142,12 @@ To give a new installer a new version number, change `"version"` in `desktop/pac
 ### Who can download
 
 This project is private, so the download page, and the app's **Check for updates**, only work for people signed in to GitHub with access to it. To let anyone download the installers, make the project public (**Settings → General → Danger Zone → Change visibility**), or publish the installers to a separate public project (this needs a change to the build workflow).
+
+**Update notice without making the project public:** create an empty **public** project (for example `deped-fs-updates`, with a README so it has one commit), add a repository **variable** `UPDATES_REPO` (for example `michaelalim/deped-fs-updates`) and a **secret** `UPDATES_TOKEN` (a fine-grained token with *Contents: read and write* on that public project only) in this project's **Settings → Secrets and variables → Actions**. Each build then posts only its build number there, never the installers. The desktop app reads it and shows a bar saying a new version is available, with a **Download update** button that opens this project's download page (people still need to be signed in to GitHub with access).
+
+### Tests
+
+The build workflow runs the tests first (`npm run lint`, `npm run build`, `npm test`) and makes no installers if any fails. The **Tests** workflow runs them on every pull request. They check that the Balance Sheet totals add up, that every Excel formula gives the app's own figure, that Print all has 8 pages, the balance warning, the backup reminder and Undo.
 
 ### App icon
 

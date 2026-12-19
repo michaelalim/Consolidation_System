@@ -20,6 +20,7 @@ import { formatAccounting } from '../utils/formatters';
 import { getComparativeYear } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { AccountingBalanceCheck } from './AccountingBalanceCheck';
+import { useBalanceGuard } from './BalanceGuard';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { ExportExcelMenu } from './ExportExcelMenu';
 import { TipsButton } from './TipsButton';
@@ -89,6 +90,9 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   const reportPrior = useMemo(() => {
     return calculateReport(lineItems, dataStore, priorYear);
   }, [lineItems, dataStore, priorYear]);
+
+  // Asks before printing or exporting when the Balance Sheet doesn't balance.
+  const balanceGuard = useBalanceGuard(reportCurrent, 'Region VI Consolidated');
 
   // Statement-scoped line items
   const statementLineItems = useMemo(() => {
@@ -213,7 +217,8 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   }, [lineItems]);
 
   const handlePrint = () => {
-    window.print();
+    if (selectedStatement === 'position') balanceGuard.guard(() => window.print(), 'printout');
+    else window.print();
   };
 
   const formatFSNumber = (val: number, isContra?: boolean): string => {
@@ -371,6 +376,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
 
   return (
     <div className="w-full space-y-5">
+      {balanceGuard.modal}
       <div className="@container w-full space-y-5">
       {/* Control Toolbar (No-Print) */}
       <div className="civic-card p-4 sm:p-5 space-y-3 no-print transition-colors">
@@ -459,8 +465,12 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
               selectedStatement={selectedStatement}
               isCondensed={isCondensed}
               mode="consolidated"
-              onExportCurrent={handleExportCurrentStatementExcel}
-              onExportWhole={handleExportWholeConsolidatedExcel}
+              onExportCurrent={() =>
+                selectedStatement === 'position'
+                  ? balanceGuard.guard(handleExportCurrentStatementExcel, 'Excel file')
+                  : handleExportCurrentStatementExcel()
+              }
+              onExportWhole={() => balanceGuard.guard(handleExportWholeConsolidatedExcel, 'Excel file')}
             />
             <button
               type="button"
@@ -473,12 +483,12 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
             {onPrintAll && (
               <button
                 type="button"
-                onClick={() => onPrintAll(isCondensed)}
-                title="Print or save all five statements as one document (choose Save as PDF in the print window)"
+                onClick={() => balanceGuard.guard(() => onPrintAll(isCondensed), 'printout')}
+                title="Print or save all five statements, with the condensed versions, as one document (choose Save as PDF in the print window)"
                 className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Printer className="w-4 h-4 shrink-0" />
-                <span>Print all 5 statements</span>
+                <span>Print all statements</span>
               </button>
             )}
           </div>
