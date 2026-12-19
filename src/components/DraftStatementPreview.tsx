@@ -61,6 +61,14 @@ interface DraftStatementPreviewProps {
   repeatedItemIds?: Set<string>;
   /** Opens the focused 'Fixing: repeated accounts' view. */
   onReviewRepeated?: () => void;
+  /** Whether an amount on the statement can be typed over, and the file's own value for it. */
+  getAmountSource?: (
+    lineItemId: string,
+    targetId: string,
+    shownValue: number
+  ) => { editable: boolean; value: number | null; changed: boolean; reason?: string };
+  /** Saves an amount typed on the statement (into the matching row of the file, or a new line). */
+  onEditAmount?: (lineItemId: string, targetId: string, rawInput: string, accountName: string) => void;
   auditMarkersByColKey?: Record<string, DraftAuditColumnMarker>;
   activeAuditScrollTarget?: { anchorId: string; nonce: number } | null;
   onInspectDiscrepancy?: (flagKey: DraftAuditFlagKey, colKey: string) => void;
@@ -112,6 +120,8 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   duplicateCount,
   repeatedItemIds,
   onReviewRepeated,
+  getAmountSource,
+  onEditAmount,
   auditMarkersByColKey,
   activeAuditScrollTarget = null,
   onInspectDiscrepancy,
@@ -122,6 +132,58 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   onTransferMiscIncome,
   onBackToAccounts,
 }) => {
+  // Amounts on the statement can be clicked and typed over (Enter saves, Esc cancels)
+  const [editingCell, setEditingCell] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const amountCell = (
+    item: { id: string; name: string },
+    colKey: string,
+    val: number,
+    contra?: boolean
+  ): React.ReactNode => {
+    const shown = formatFSNumber(val, contra);
+    if (!getAmountSource || !onEditAmount) return shown;
+    const key = `${item.id}::${colKey}`;
+    if (editingCell === key) {
+      const commit = () => {
+        onEditAmount(item.id, colKey, editText, item.name);
+        setEditingCell(null);
+      };
+      return (
+        <input
+          autoFocus
+          value={editText}
+          onChange={(e) => setEditText(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit();
+            if (e.key === 'Escape') setEditingCell(null);
+          }}
+          onBlur={commit}
+          aria-label={`New amount for ${item.name}`}
+          className="print:hidden w-36 text-right font-mono text-[11pt] px-1.5 py-0.5 rounded border-2 border-blue-600 bg-yellow-50 outline-none"
+        />
+      );
+    }
+    const src = getAmountSource(item.id, colKey, val);
+    if (!src.editable) return <span title={src.reason}>{shown}</span>;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setEditText(src.value == null ? '' : String(src.value));
+          setEditingCell(key);
+        }}
+        title={src.changed ? 'Changed from the Excel value. Click to change again.' : 'Click to change this amount'}
+        className={`px-1 -mx-1 rounded cursor-text tabular-nums hover:outline hover:outline-1 hover:outline-blue-500 hover:bg-blue-50 print:bg-transparent print:outline-none ${
+          src.changed ? 'bg-yellow-200' : ''
+        }`}
+      >
+        {shown}
+      </button>
+    );
+  };
+
   // An account name on the statement, with a visible flag while it still needs fixing
   const nameWithIssue = (item: { id: string; name: string }): React.ReactNode => (
     <>
@@ -656,7 +718,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
             const val = reportsByColKey[colKey]?.values[item.id] || 0;
             return (
               <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                {formatFSNumber(val, item.isContra)}
+                {amountCell(item, colKey, val, item.isContra)}
               </td>
             );
           })}
@@ -1027,6 +1089,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
           </button>
         </div>
       )}
+      {onEditAmount && (
+        <p className="print:hidden text-sm text-th-muted px-1">
+          Tip: click any amount on the statement to change it. Changed amounts turn yellow.
+        </p>
+      )}
       <div className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
         {/* Document Header */}
         {/* Heading is always built from the office and year being imported, never copied from the file */}
@@ -1273,7 +1340,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                 </td>
                                 {orderedColumns.map(({ colKey }) => (
                                   <td key={colKey} className="py-0.5 px-4 text-right tabular-nums align-top">
-                                    {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                    {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                                   </td>
                                 ))}
                               </tr>
@@ -1896,7 +1963,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                   <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                                   {orderedColumns.map(({ colKey }) => (
                                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                      {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                      {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                                     </td>
                                   ))}
                                 </tr>
@@ -1935,7 +2002,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                   <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                                   {orderedColumns.map(({ colKey }) => (
                                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                      {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                      {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                                     </td>
                                   ))}
                                 </tr>
@@ -2030,7 +2097,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                                       </td>
                                       {orderedColumns.map(({ colKey }) => (
                                         <td key={colKey} className="py-0.5 px-4 text-right tabular-nums align-top">
-                                          {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                          {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                                         </td>
                                       ))}
                                     </tr>
@@ -2254,7 +2321,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                               <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                  {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                  {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                                 </td>
                               ))}
                             </tr>
@@ -2270,7 +2337,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                               <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                  {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                  {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                                 </td>
                               ))}
                             </tr>
@@ -2296,7 +2363,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                             <td className="py-0.5 pl-20">{nameWithIssue(item)}</td>
                             {orderedColumns.map(({ colKey }) => (
                               <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                               </td>
                             ))}
                           </tr>
@@ -2333,7 +2400,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                               <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                  {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                  {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                                 </td>
                               ))}
                             </tr>
@@ -2349,7 +2416,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                               <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                  {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                  {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                                 </td>
                               ))}
                             </tr>
@@ -2375,7 +2442,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                             <td className="py-0.5 pl-20">{nameWithIssue(item)}</td>
                             {orderedColumns.map(({ colKey }) => (
                               <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                {formatFSNumber(reportsByColKey[colKey]?.values[item.id] || 0)}
+                                {amountCell(item, colKey, reportsByColKey[colKey]?.values[item.id] || 0)}
                               </td>
                             ))}
                           </tr>
@@ -3535,7 +3602,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                               <td className="py-0.5 pl-20">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                                  {formatFSNumber(reportsByColKey[colKey].values[item.id] || 0)}
+                                  {amountCell(item, colKey, reportsByColKey[colKey].values[item.id] || 0)}
                                 </td>
                               ))}
                             </tr>

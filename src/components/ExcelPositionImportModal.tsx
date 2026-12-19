@@ -3001,6 +3001,87 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     });
   }, []);
 
+  /* ---- Typing amounts straight on the statement preview ---- */
+  const includedRowsByItemId = useMemo(() => {
+    const map = new Map<string, ExtractedPositionRow[]>();
+    rows.forEach((r) => {
+      if (!r.included || !r.selectedLineItemId) return;
+      const list = map.get(r.selectedLineItemId) || [];
+      list.push(r);
+      map.set(r.selectedLineItemId, list);
+    });
+    return map;
+  }, [rows]);
+
+  const getStatementAmountSource = useCallback(
+    (lineItemId: string, targetId: string, shownValue: number) => {
+      const matches = includedRowsByItemId.get(lineItemId) || [];
+      if (matches.length > 1) {
+        return {
+          editable: false,
+          value: null,
+          changed: false,
+          reason: 'This amount comes from more than one row of your file. Change it in Edit accounts & amounts.',
+        };
+      }
+      if (matches.length === 1) {
+        const r = matches[0];
+        return {
+          editable: true,
+          value: r.amountsByTargetId[targetId] ?? null,
+          changed: Boolean(r.originalAmountsByTargetId && targetId in r.originalAmountsByTargetId),
+        };
+      }
+      if (Math.abs(shownValue) >= 0.005) {
+        return {
+          editable: false,
+          value: null,
+          changed: false,
+          reason: 'This amount is added up from other accounts. Change those accounts instead.',
+        };
+      }
+      return { editable: true, value: null, changed: false };
+    },
+    [includedRowsByItemId]
+  );
+
+  const handleEditStatementAmount = useCallback(
+    (lineItemId: string, targetId: string, rawInput: string, accountName: string) => {
+      const matches = includedRowsByItemId.get(lineItemId) || [];
+      const parsed = rawInput.trim() === '' ? null : parseNumberInput(rawInput);
+      if (matches.length === 1) {
+        const r = matches[0];
+        if ((r.amountsByTargetId[targetId] ?? null) === parsed) return;
+        handleUpdateManualRowAmount(r.rowId, targetId, parsed == null ? '' : formatAccounting(parsed));
+        return;
+      }
+      if (matches.length > 1 || parsed == null || Math.abs(parsed) < 0.005) return;
+      // An account that isn't in the file yet: add it as a new line with this amount
+      const amounts: Record<string, number | null> = {};
+      yearTargets.forEach((t) => {
+        amounts[t.id] = t.id === targetId ? parsed : null;
+      });
+      setRows((prev) => [
+        ...prev,
+        {
+          rowId: `manual-row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          excelRowNumber: 0,
+          rawName: accountName,
+          cleanedName: accountName,
+          sourceColIndex: -1,
+          sourceColLetter: '',
+          amountsByTargetId: amounts,
+          isSummaryRow: false,
+          included: true,
+          selectedLineItemId: lineItemId,
+          recommendation: { bestItem: null, confidence: 0, matchType: 'none', alternatives: [] },
+          userModified: true,
+        },
+      ]);
+    },
+    [includedRowsByItemId, yearTargets, handleUpdateManualRowAmount]
+  );
+
   /** Put an uploaded amount back to the value read from Excel. */
   const handleResetRowAmount = useCallback((rowId: string, targetId: string) => {
     const cellKey = `${rowId}::${targetId}`;
@@ -6827,6 +6908,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     unmatchedCount={stats.unmatched}
                     duplicateCount={duplicateLineItemIds.size}
                     repeatedItemIds={duplicateLineItemIds}
+                    getAmountSource={getStatementAmountSource}
+                    onEditAmount={handleEditStatementAmount}
                     onReviewRepeated={() => {
                       setStep3ViewMode('accounts');
                       setFilterMode('duplicates');
@@ -7238,7 +7321,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         return (
           <aside
             aria-label="Your Excel sheet"
-            className="anim-panel-right max-xl:fixed max-xl:top-2 max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] xl:relative xl:w-[min(38vw,640px)] xl:h-[94vh] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
+            className="anim-panel-right max-xl:fixed max-xl:bottom-2 max-xl:right-2 max-xl:z-[56] max-xl:w-[min(94vw,520px)] max-xl:h-[min(60vh,520px)] xl:relative xl:w-[min(36vw,600px)] xl:h-[min(60vh,580px)] shrink-0 rounded-2xl border-2 border-[#217346] bg-white text-slate-900 shadow-2xl overflow-hidden flex flex-col"
           >
             {/* Microsoft Excel-style Window Header */}
             <div className="px-3 py-2 bg-[#217346] text-white flex items-center justify-between gap-2">
@@ -7407,7 +7490,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         <button
           type="button"
           onClick={() => setIsSheetPanelCollapsed(false)}
-          className="anim-fade max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[94vh] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
+          className="anim-fade max-xl:fixed max-xl:right-2 max-xl:top-1/2 max-xl:-translate-y-1/2 max-xl:z-[56] xl:h-[min(60vh,580px)] shrink-0 w-12 rounded-2xl bg-[#217346] hover:bg-[#1a5c38] text-white shadow-2xl flex flex-col items-center justify-center gap-2 py-4 cursor-pointer"
           title="Show the Excel sheet again"
         >
           <ChevronLeft className="w-5 h-5" />
