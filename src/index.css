@@ -1116,3 +1116,129 @@ html.dark[data-theme][data-contrast-accent] {
     box-shadow: var(--lvl-pop) !important;
   }
 }
+
+/* "Print all 5 statements": the sheets are laid out off-screen and only appear on paper */
+.print-all-sheet {
+  position: fixed;
+  left: -300vw;
+  top: 0;
+  width: 1100px;
+  pointer-events: none;
+}
+@media print {
+  html.printing-all #root {
+    display: none !important;
+  }
+  html.printing-all .print-all-sheet {
+    position: static;
+    left: auto;
+    width: auto;
+  }
+  .print-all-page + .print-all-page {
+    break-before: page;
+  }
+  @page {
+    @bottom-center {
+      content: 'Page ' counter(page) ' of ' counter(pages);
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 9pt;
+      color: #444;
+    }
+  }
+}
+
+/* One look for every data table (Data Bank, Compare Offices, Change History, Accounts List header):
+ * the same letter-spaced header, comfortable rows, light zebra stripes and tidy number columns. */
+.app-table {
+  border-collapse: collapse;
+}
+.app-table thead th,
+.app-table-head {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.app-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--t-table-head);
+  color: var(--t-table-head-fg);
+  padding: 0.75rem 1rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.app-table tbody td {
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--t-border);
+  vertical-align: middle;
+}
+.app-table tbody tr:nth-child(even) > td {
+  background-color: color-mix(in oklab, var(--t-subtle) 55%, transparent);
+}
+.app-table tbody tr:hover > td {
+  background-color: var(--t-subtle-hover);
+}
+.app-table .num,
+.app-table th.text-right,
+.app-table td.text-right {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.app-table th.num,
+.app-table th.text-right {
+  font-family: var(--font-display);
+}
+
+/* Status Board printout: plain black-on-white checklist that fits the page. */
+@media print {
+  .status-board,
+  .status-board * {
+    background: transparent !important;
+    color: #000 !important;
+    border-color: #888 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .status-board .overflow-x-auto {
+    overflow: visible !important;
+  }
+  .status-board table {
+    min-width: 0 !important;
+    width: 100% !important;
+    table-layout: fixed;
+    font-size: 9pt;
+  }
+  .status-board th {
+    letter-spacing: 0 !important;
+    white-space: normal !important;
+  }
+  .status-board th,
+  .status-board td {
+    padding: 4px 6px !important;
+  }
+  .status-board table button {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 2px 6px !important;
+  }
+  .status-board tr {
+    break-inside: avoid;
+  }
+}
+@media print {
+  /* Never print the dark screen background behind any printout. */
+  .bg-th-canvas {
+    background: #fff !important;
+  }
+  html,
+  html.dark,
+  html body {
+    background: #fff !important;
+    transition: none !important;
+    color-scheme: light !important;
+  }
+}

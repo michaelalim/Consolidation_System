@@ -11,6 +11,7 @@ import {
   BookOpen,
   Settings,
   Download,
+  ClipboardCheck,
 } from 'lucide-react';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
@@ -90,6 +91,11 @@ export const PAGE_INFO: Record<
     description: 'See every office side by side',
     icon: Table2,
   },
+  status: {
+    label: 'Status Board',
+    description: 'Which offices are done',
+    icon: ClipboardCheck,
+  },
   options: {
     label: 'Settings',
     description: 'Offices, accounts and data',
@@ -109,7 +115,7 @@ export const PAGE_INFO: Record<
 
 const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
   { heading: 'Enter data', items: ['entry'] },
-  { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix'] },
+  { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix', 'status'] },
   { heading: 'Help', items: ['install'] },
 ];
 
@@ -168,7 +174,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
       {/* Scrollable Workspace Navigation, grouped by what the user wants to do */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
-        <nav className="space-y-5" aria-label="Main workspace tasks">
+        <nav className="space-y-5" aria-label="Main workspace tasks" data-tour="menu">
           {NAV_GROUPS.map((group) => (
             <div key={group.heading}>
               <div className="ridge-label px-3 mb-1.5 text-th-primary-fg/55">

@@ -1078,7 +1078,7 @@ export const LineItemManager: React.FC<LineItemManagerProps> = ({
 
       {/* Indented COA Hierarchy Catalog */}
       <div className="civic-card overflow-hidden">
-        <div className="px-4 sm:px-6 py-3.5 border-b border-th-border bg-th-table-head flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-th-table-head-fg uppercase tracking-wider">
+        <div className="app-table-head px-4 sm:px-6 py-3.5 border-b border-th-border bg-th-table-head flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-th-table-head-fg uppercase tracking-wider">
           <span>Account Hierarchy (Classification → Group → Sub-Group → Line Item) &amp; UACS</span>
           <div className="flex items-center gap-3">
             <button

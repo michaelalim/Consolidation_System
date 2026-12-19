@@ -3,7 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { diffStores, recordHistory } from './utils/changeHistory';
+import { StatusBoardView } from './components/StatusBoardView';
+import { WelcomeTour } from './components/WelcomeTour';
+import { readLockedYears } from './utils/lockedYears';
 import { RidgeHero } from './components/RidgeHero';
 import {
   BudgetComparisonDraft,
@@ -1926,6 +1931,39 @@ export default function App() {
   // Transfer notification toast state
   const [transferToastMessage, setTransferToastMessage] = useState<string | null>(null);
 
+  // "Print all 5 statements": lay them out off-screen, open the print window, then tidy up
+  const [printAll, setPrintAll] = useState<{ mode: 'divisional' | 'consolidated'; condensed: boolean } | null>(null);
+  useEffect(() => {
+    if (!printAll) return;
+    const t = window.setTimeout(() => {
+      document.documentElement.classList.add('printing-all');
+      window.print();
+      document.documentElement.classList.remove('printing-all');
+      setPrintAll(null);
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [printAll]);
+
+  // Change history: whenever saved amounts change, log what changed and what did it
+  const changeSourceRef = useRef('');
+  const prevDataStoreRef = useRef(dataStore);
+  useEffect(() => {
+    const prev = prevDataStoreRef.current;
+    prevDataStoreRef.current = dataStore;
+    if (prev === dataStore) return;
+    recordHistory(changeSourceRef.current || 'Changed an amount', diffStores(prev, dataStore));
+    changeSourceRef.current = '';
+  }, [dataStore]);
+
+  // Locked (finished) years can't be changed; returns true and shows a notice when blocked
+  const blockIfLocked = (...years: string[]) => {
+    const locked = readLockedYears();
+    const hit = years.find((y) => locked.has(String(y)));
+    if (!hit) return false;
+    setTransferToastMessage(`FY ${hit} is locked, so nothing was changed. Unlock it in Settings → Finished years.`);
+    return true;
+  };
+
   // In-memory unsaved batches & drafts per (year, division, statement) — intentionally NOT persisted to storage
   // so they survive switching statements/tabs in-session but clear when the window/webpage is closed.
   const [stagedBatchesByKey, setStagedBatchesByKey] = useState<Record<string, StagedEntry[]>>({});
@@ -2087,6 +2125,8 @@ export default function App() {
 
   // Handlers for Data Entry
   const handleSaveAmount = (year: string, divisionId: string, lineItemId: string, amount: number) => {
+    if (blockIfLocked(year)) return;
+    changeSourceRef.current = 'Typed an amount';
     setDataStore((prev) => {
       const yearCopy = { ...(prev[year] || {}) };
       const divCopy = { ...(yearCopy[divisionId] || {}) };
@@ -2105,6 +2145,8 @@ export default function App() {
     entries: { lineItemId: string; amount: number }[],
     aggregationRecords?: DivisionAggregationRecord[]
   ) => {
+    if (blockIfLocked(year)) return;
+    changeSourceRef.current = 'Saved from Encode & Upload';
     const batchTotals = new Map<string, number>();
     entries.forEach(({ lineItemId, amount }) => {
       batchTotals.set(
@@ -2160,6 +2202,8 @@ export default function App() {
   };
 
   const handleDeleteAmount = (year: string, divisionId: string, lineItemId: string) => {
+    if (blockIfLocked(year)) return;
+    changeSourceRef.current = 'Removed an amount';
     setDataStore((prev) => {
       if (!prev[year] || !prev[year][divisionId]) return prev;
       const yearCopy = { ...prev[year] };
@@ -2186,6 +2230,8 @@ export default function App() {
   };
 
   const handleDeleteAllDivisionAmounts = (year: string, divisionId: string) => {
+    if (blockIfLocked(year)) return;
+    changeSourceRef.current = "Cleared an office's year";
     setDataStore((prev) => {
       if (!prev[year] || !prev[year][divisionId]) return prev;
       const yearCopy = { ...prev[year] };
@@ -2392,6 +2438,8 @@ export default function App() {
     toDivId: string,
     mode: 'move' | 'copy'
   ) => {
+    if (blockIfLocked(toYear, ...(mode === 'move' ? [fromYear] : []))) return;
+    changeSourceRef.current = mode === 'move' ? 'Moved data between offices/years' : 'Copied data between offices/years';
     setDataStore((prev) => {
       const fromEntries = (prev[fromYear] && prev[fromYear][fromDivId]) || {};
       const toYearCopy = { ...(prev[toYear] || {}) };
@@ -2457,8 +2505,16 @@ export default function App() {
 
   // Clear all stored financial data
   const handleResetBenchmark = () => {
-    setDataStore({});
-    setAggregationStore({});
+    // Locked (finished) years are kept
+    const locked = readLockedYears();
+    changeSourceRef.current = 'Deleted all data';
+    setDataStore((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([year]) => locked.has(year)))
+    );
+    if (locked.size > 0) {
+      setTransferToastMessage(`All data was deleted except the locked years (FY ${Array.from(locked).sort().join(', FY ')}).`);
+    }
+    setAggregationStore((prev) => Object.fromEntries(Object.entries(prev).filter(([year]) => locked.has(year))));
     setIsResetBenchmarkModalOpen(false);
   };
 
@@ -2508,6 +2564,44 @@ export default function App() {
           totalChecksCount={auditReport.totalApplicableEvaluations}
           isFullWidth={activeTab === 'entry' && isLiveEditExpandedLayout}
         />
+
+        {printAll &&
+          createPortal(
+            <div className="print-all-sheet" aria-hidden="true">
+              <Suspense fallback={null}>
+                {(['position', 'performance', 'cash_flows', 'net_assets', 'budget_comparison'] as FinancialStatementType[]).map(
+                  (stmt) => (
+                    <div key={stmt} className="print-all-page">
+                      {printAll.mode === 'divisional' ? (
+                        <DivisionalFSView
+                          divisions={divisions}
+                          lineItems={lineItems}
+                          selectedDivisionId={selectedDivisionId}
+                          selectedYear={selectedYear}
+                          dataStore={dataStore}
+                          aggregationStore={aggregationStore}
+                          selectedStatement={stmt}
+                          initialCondensed={printAll.condensed}
+                        />
+                      ) : (
+                        <ConsolidatedFSView
+                          divisions={divisions}
+                          lineItems={lineItems}
+                          selectedYear={selectedYear}
+                          dataStore={dataStore}
+                          selectedStatement={stmt}
+                          initialCondensed={printAll.condensed}
+                        />
+                      )}
+                    </div>
+                  )
+                )}
+              </Suspense>
+            </div>,
+            document.body
+          )}
+
+        <WelcomeTour />
 
         {/* Transfer Notification Banner */}
         {transferToastMessage && (
@@ -2589,6 +2683,7 @@ export default function App() {
                 budgetDraftsByKey={budgetDraftsByKey}
                 onBudgetDraftChange={handleBudgetDraftChange}
                 onLiveEditLayoutChange={setIsLiveEditExpandedLayout}
+                onOpenDataBank={() => handleNavigateToOptions('databank')}
               />
             )}
 
@@ -2605,6 +2700,8 @@ export default function App() {
                 onSaveAmount={handleSaveAmount}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}
+                onPrintAll={(condensed) => setPrintAll({ mode: 'divisional', condensed })}
+                onGoToEntry={() => setActiveTab('entry')}
               />
             )}
 
@@ -2617,6 +2714,8 @@ export default function App() {
                 dataStore={dataStore}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}
+                onPrintAll={(condensed) => setPrintAll({ mode: 'consolidated', condensed })}
+                onGoToEntry={() => setActiveTab('entry')}
               />
             )}
 
@@ -2627,6 +2726,20 @@ export default function App() {
                 selectedYear={selectedYear}
                 onSelectYear={setSelectedYear}
                 dataStore={dataStore}
+              />
+            )}
+
+            {activeTab === 'status' && (
+              <StatusBoardView
+                divisions={divisions}
+                lineItems={lineItems}
+                dataStore={dataStore}
+                selectedYear={selectedYear}
+                onOpen={(officeId, statement) => {
+                  setSelectedDivisionId(officeId);
+                  setSelectedStatement(statement);
+                  setActiveTab('divisional');
+                }}
               />
             )}
 
@@ -2649,6 +2762,7 @@ export default function App() {
                 dataStore={dataStore}
                 onSaveAmount={handleSaveAmount}
                 onResetBenchmark={handleResetBenchmark}
+                onClearOfficeYear={handleDeleteAllDivisionAmounts}
                 onTransferDivisionData={handleTransferDivisionData}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}

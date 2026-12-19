@@ -4,17 +4,17 @@ import { FinancialStatementType } from './FinancialStatementSidebar';
 import { DataBankView } from './DataBankView';
 import { UpdateCheckCard } from './UpdateCheckCard';
 import { DataBackupCard } from './DataBackupCard';
+import { FinishedYearsCard } from './FinishedYearsCard';
 import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
-import { Database, Building2, Sliders, Settings, Sun, Moon, Check, Sparkles, ArrowLeftRight, Palette, Type, Download, ClipboardCopy, Terminal, FolderDown } from 'lucide-react';
+import { Database, Building2, Sliders, Settings, Check, ArrowLeftRight, History, Download, ClipboardCopy, Terminal, FolderDown } from 'lucide-react';
 import { ConfirmModal } from './ConfirmModal';
 import { TipsButton } from './TipsButton';
 import { WindowsInstallSteps } from './HowToInstallView';
-import { useTheme } from '../context/ThemeContext';
-import { COLOR_THEMES, TextScaleMode } from '../types/theme';
+import { ChangeHistoryView } from './ChangeHistoryView';
 
-export type OptionsSubTab = 'databank' | 'divisions' | 'lineItems' | 'transfer' | 'theme' | 'download';
+export type OptionsSubTab = 'databank' | 'divisions' | 'lineItems' | 'transfer' | 'history' | 'download';
 
 interface OptionsViewProps {
   initialSubTab?: OptionsSubTab;
@@ -34,6 +34,7 @@ interface OptionsViewProps {
   dataStore: FinancialDataStore;
   onSaveAmount: (year: string, divisionId: string, lineItemId: string, amount: number) => void;
   onResetBenchmark: () => void;
+  onClearOfficeYear?: (year: string, officeId: string) => void;
   onTransferDivisionData: (
     fromYear: string,
     fromDivId: string,
@@ -63,6 +64,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   dataStore,
   onSaveAmount,
   onResetBenchmark,
+  onClearOfficeYear,
   onTransferDivisionData,
   selectedStatement,
   onSelectStatement,
@@ -78,20 +80,6 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
 
   const [isResetBenchmarkModalOpen, setIsResetBenchmarkModalOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const {
-    mode,
-    isDark,
-    setMode,
-    themeId,
-    setThemeId,
-    useContrastAccent,
-    setUseContrastAccent,
-    textScale,
-    setTextScale,
-  } = useTheme();
-  const activeTheme = COLOR_THEMES.find((t) => t.id === themeId) ?? COLOR_THEMES[0];
-  const activeTonalHex = isDark ? activeTheme.tonalAccent.dark : activeTheme.tonalAccent.light;
-
   const handleCopySnippet = async (text: string, key: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -115,10 +103,10 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-xl sm:text-2xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-                <span>Data, Offices &amp; Display</span>
+                <span>Data &amp; Offices</span>
                 <TipsButton heading="Settings & Management">
                   <p>
-                    Choose a section below: look up or export saved amounts (Data Bank), add or rename offices, check accounts and UACS codes (Accounts List), copy data between years or offices, or change text size and light/dark mode.
+                    Choose a section below: look up or export saved amounts (Data Bank), add or rename offices, check accounts and UACS codes (Accounts List), copy data between years or offices, or see the history of changes. Light/dark mode and text size are at the bottom of the left menu.
                   </p>
                 </TipsButton>
               </h2>
@@ -129,6 +117,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
         <div className="mt-4 space-y-3">
           <UpdateCheckCard />
           <DataBackupCard />
+          <FinishedYearsCard />
         </div>
 
         {/* Options Sub-Tabs */}
@@ -187,15 +176,15 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setSubTab('theme')}
+            onClick={() => setSubTab('history')}
             className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
-              subTab === 'theme'
+              subTab === 'history'
                 ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
                 : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
             }`}
           >
-            <Palette className="w-4 h-4" />
-            <span>Display &amp; Theme</span>
+            <History className="w-4 h-4" />
+            <span>Change History</span>
           </button>
 
           <button
@@ -224,6 +213,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             dataStore={dataStore}
             onSaveAmount={onSaveAmount}
             onDeleteAll={() => setIsResetBenchmarkModalOpen(true)}
+            onClearOfficeYear={onClearOfficeYear}
           />
         )}
 
@@ -261,321 +251,8 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           />
         )}
 
-        {subTab === 'theme' && (
-          <div className="civic-card p-5 sm:p-7 space-y-6 transition-colors">
-            <div>
-              <h3 className="font-display text-lg sm:text-xl font-bold text-th-text flex items-center gap-2.5 flex-wrap">
-                <Palette className="w-5 h-5 text-th-accent-text shrink-0" />
-                <span>Display Mode, Text Size &amp; Color Theme</span>
-                <TipsButton heading="Display & Accessibility">
-                  <p>
-                    All display changes save automatically and apply right away across every screen.
-                  </p>
-                  <p>
-                    Use Dark Mode to reduce glare in dim rooms, or choose Large / Extra Large text size for effortless reading.
-                  </p>
-                </TipsButton>
-              </h3>
-            </div>
-
-            {/* Light / Dark / System Mode Selection */}
-            <div className="p-4 bg-th-subtle/50 border border-th-border rounded-xl space-y-3">
-              <div className="flex items-center gap-2">
-                <h4 className="text-sm font-bold uppercase tracking-wide text-th-text">
-                  Screen Brightness
-                </h4>
-                <TipsButton heading="Screen Brightness">
-                  <p>
-                    Dark Mode reduces screen glare in dim rooms; Light Mode matches printed paper sheets; Match Device follows your computer setting.
-                  </p>
-                </TipsButton>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <button
-                  type="button"
-                  onClick={() => setMode('light')}
-                  className={`p-4 min-h-[60px] rounded-xl border text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
-                    mode === 'light'
-                      ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
-                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Sun className={`w-5 h-5 ${mode === 'light' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
-                    <span>Light Mode</span>
-                  </div>
-                  {mode === 'light' && <Check className="w-5 h-5 text-th-primary-fg" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMode('dark')}
-                  className={`p-4 min-h-[60px] rounded-xl border text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
-                    mode === 'dark'
-                      ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
-                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Moon className={`w-5 h-5 ${mode === 'dark' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
-                    <span>Dark Mode</span>
-                  </div>
-                  {mode === 'dark' && <Check className="w-5 h-5 text-th-primary-fg" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMode('system')}
-                  className={`p-4 min-h-[60px] rounded-xl border text-base font-bold flex items-center justify-between transition-all cursor-pointer ${
-                    mode === 'system'
-                      ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
-                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Sparkles className={`w-5 h-5 ${mode === 'system' ? 'text-th-primary-fg' : 'text-th-muted'}`} />
-                    <span>Match Device</span>
-                  </div>
-                  {mode === 'system' && <Check className="w-5 h-5 text-th-primary-fg" />}
-                </button>
-              </div>
-            </div>
-
-            {/* Text Size & Readability Comfort */}
-            <div className="p-4 bg-th-subtle/50 border border-th-border rounded-xl space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h4 className="text-sm font-bold uppercase tracking-wide text-th-text flex items-center gap-2 flex-wrap">
-                    <Type className="w-4 h-4 text-th-accent-text shrink-0" />
-                    <span>Text Size</span>
-                    <TipsButton heading="Text Size">
-                      <p>
-                        Choose a larger size to make labels, amounts, and buttons easier to read on your monitor.
-                      </p>
-                    </TipsButton>
-                  </h4>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
-                {(
-                  [
-                    {
-                      id: 'xs',
-                      title: 'Extra Small',
-                      desc: 'Fits maximum rows on small monitors',
-                    },
-                    {
-                      id: 'small',
-                      title: 'Small',
-                      desc: 'Compact layout for wide tables',
-                    },
-                    {
-                      id: 'standard',
-                      title: 'Normal',
-                      desc: 'Standard balanced size',
-                    },
-                    {
-                      id: 'large',
-                      title: 'Large (Recommended)',
-                      desc: 'Comfortable everyday reading',
-                    },
-                    {
-                      id: 'xlarge',
-                      title: 'Extra Large',
-                      desc: 'Biggest print for effortless reading',
-                    },
-                  ] as { id: TextScaleMode; title: string; desc: string }[]
-                ).map((option) => {
-                  const selected = textScale === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setTextScale(option.id)}
-                      className={`p-4 min-h-[76px] rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
-                        selected
-                          ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs'
-                          : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-base font-bold">{option.title}</div>
-                        <div className={`text-sm mt-0.5 ${selected ? 'opacity-90' : 'text-th-muted'}`}>
-                          {option.desc}
-                        </div>
-                      </div>
-                      {selected && <Check className="w-5 h-5 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Color Theme Presets */}
-            {(() => {
-
-              const renderThemeCard = (preset: (typeof COLOR_THEMES)[number]) => {
-                const isSelected = themeId === preset.id;
-                const displayedThirdColor = useContrastAccent
-                  ? preset.colors.accent
-                  : isDark
-                  ? preset.tonalAccent.dark
-                  : preset.tonalAccent.light;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => setThemeId(preset.id)}
-                    className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                      isSelected
-                        ? 'bg-th-surface border-th-accent ring-2 ring-th-accent/35 shadow-sm'
-                        : 'bg-th-surface border-th-border hover:border-th-border-strong'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="text-base font-bold text-th-text flex items-center gap-2">
-                          <span>{preset.name}</span>
-                        </div>
-                        <p className="text-sm text-th-muted mt-1 leading-relaxed">
-                          {preset.description}
-                        </p>
-                      </div>
-                      {isSelected && (
-                        <span className="w-6 h-6 rounded-full bg-th-accent text-th-accent-fg flex items-center justify-center shrink-0">
-                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2.5 border-t border-th-border">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="w-6 h-6 rounded-md border border-black/15 dark:border-white/20 shadow-2xs"
-                          style={{ backgroundColor: preset.colors.primary }}
-                          title={`Primary: ${preset.colors.primary}`}
-                        />
-                        <span
-                          className="w-6 h-6 rounded-md border border-black/15 dark:border-white/20 shadow-2xs"
-                          style={{ backgroundColor: preset.colors.light }}
-                          title={`Surface / Light: ${preset.colors.light}`}
-                        />
-                        <span
-                          className="w-6 h-6 rounded-md border border-black/15 dark:border-white/20 shadow-2xs"
-                          style={{ backgroundColor: displayedThirdColor }}
-                          title={
-                            useContrastAccent
-                              ? `Contrasting Accent: ${displayedThirdColor}`
-                              : `Primary Shade Accent: ${displayedThirdColor}`
-                          }
-                        />
-                      </div>
-                      <span className="text-xs font-mono font-semibold text-th-muted">
-                        {preset.colors.primary} · {preset.colors.light} · {displayedThirdColor}
-                      </span>
-                    </div>
-                  </button>
-                );
-              };
-
-              return (
-                <div className="p-4 bg-th-subtle/50 border border-th-border rounded-xl space-y-3.5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <h4 className="text-base font-bold text-th-text">Color Theme</h4>
-                    <span className="text-sm text-th-muted">
-                      {COLOR_THEMES.length} themes · each works in Light and Dark
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {COLOR_THEMES.map(renderThemeCard)}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Accent Color Mode Selection */}
-            <div className="p-5 bg-th-subtle/60 border border-th-border rounded-2xl space-y-4">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <h4 className="text-base font-bold text-th-text flex items-center gap-2 flex-wrap">
-                    <span>Accent Color Style</span>
-                    <TipsButton heading="Accent Color Style">
-                      <p>
-                        Choose whether primary action buttons and focus indicators use the theme&apos;s contrasting 3rd color or a tonal shade of its 1st primary color.
-                      </p>
-                    </TipsButton>
-                  </h4>
-                </div>
-                <span className="text-xs sm:text-sm font-mono font-semibold text-th-muted">
-                  Active: {useContrastAccent ? activeTheme.colors.accent : activeTonalHex}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setUseContrastAccent(true)}
-                  className={`p-4 rounded-xl border text-left flex items-center justify-between gap-4 transition-all cursor-pointer ${
-                    useContrastAccent
-                      ? 'bg-th-surface text-th-text border-th-accent ring-2 ring-th-accent/35 shadow-sm'
-                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                  }`}
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <span
-                      className="w-9 h-9 rounded-lg border border-black/15 dark:border-white/20 shrink-0 shadow-2xs"
-                      style={{ backgroundColor: activeTheme.colors.accent }}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-base font-bold text-th-text">
-                        Use Contrasting Color (3rd Color)
-                      </div>
-                      <p className="text-sm text-th-muted mt-0.5 leading-relaxed">
-                        Applies {activeTheme.name}&apos;s distinct accent ({activeTheme.colors.accent}) for primary action buttons.
-                      </p>
-                    </div>
-                  </div>
-                  {useContrastAccent && (
-                    <span className="w-6 h-6 rounded-full bg-th-accent text-th-accent-fg flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setUseContrastAccent(false)}
-                  className={`p-4 rounded-xl border text-left flex items-center justify-between gap-4 transition-all cursor-pointer ${
-                    !useContrastAccent
-                      ? 'bg-th-surface text-th-text border-th-accent ring-2 ring-th-accent/35 shadow-sm'
-                      : 'bg-th-surface text-th-text border-th-border hover:border-th-border-strong'
-                  }`}
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <span
-                      className="w-9 h-9 rounded-lg border border-black/15 dark:border-white/20 shrink-0 shadow-2xs"
-                      style={{ backgroundColor: activeTonalHex }}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-base font-bold text-th-text">
-                        Use Shade of Primary Color (1st Color)
-                      </div>
-                      <p className="text-sm text-th-muted mt-0.5 leading-relaxed">
-                        Replaces the contrasting color with a tonal shade ({activeTonalHex}) derived from {activeTheme.colors.primary}.
-                      </p>
-                    </div>
-                  </div>
-                  {!useContrastAccent && (
-                    <span className="w-6 h-6 rounded-full bg-th-accent text-th-accent-fg flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                    </span>
-                  )}
-                </button>
-              </div>
-            </div>
-
-          </div>
+        {subTab === 'history' && (
+          <ChangeHistoryView divisions={divisions} lineItems={lineItems} />
         )}
 
         {subTab === 'download' && (

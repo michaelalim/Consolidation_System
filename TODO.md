@@ -1,9 +1,11 @@
 # To-do and open decisions
 
 Notes for picking up work in a later session. Newest first within each section.
-Last updated: 2026-12-05.
+Last updated: 2026-12-19.
 
 ## Waiting on you (decisions)
+
+- [ ] **Status Board defaults to confirm:** added beside Compare Offices (not replacing it); "Done" = saved and its cross-statement checks match; locked year shows a "Final" badge; printable. Change if the user prefers otherwise.
 
 - [ ] **Remove accounts that aren't in the UACS chart?** Review them first with **Settings → Accounts List → Without UACS**. Known ones: "Bank Transaction Fees", "Bank Charges" (Financial Expenses) and "Depreciation - Office Equipment" (the chart has Office Equipment as 5050105002). Kept for now so saved amounts stay visible.
 - [ ] **Lump-sum account 5010499014** (Settings → Accounts List → Income & Expenses, search 5010499014): "Filling" (like 007) or "Filing" (as in the chart image)? User can also fix it with Modify.
@@ -19,7 +21,9 @@ Last updated: 2026-12-05.
 ## Known behaviour (not bugs, but worth knowing)
 
 - **Assistance/Subsidy to (5021400000)** stays in the Transfers section, not under MOOE (decided 2026-11-30: keep for now).
-- **Condensed statement notes** are one shared set for all offices and years. A note typed on the Single Office Report, Region VI Consolidated, the Live Preview side panel or the upload preview shows in all of them.
+- **Condensed statement notes** are one shared set for all offices and years. A note typed on the Single Office Report, Region VI Consolidated or the upload preview shows in all of them.
+- The `firebase` package is still in package.json but no longer used (Gmail sign-in feedback was removed). Drop it next time the lockfile is refreshed.
+- The old Live Preview code in `DataEntryForm.tsx` and `src/live_edit/` is now unreachable; remove it in a clean-up pass.
 - Reference PDFs from AI Studio are in `docs/reference/`; they are not shipped with the app.
 - In the Excel upload review, **Change Columns** re-reads the sheet and clears typed amounts and account picks. Set columns first, then fix amounts.
 - **Capital Outlays (Budgetary Accounts) 5060000000–5060699000** were deliberately not added (not expenses; Budget vs. Actual keeps one "Capital Outlays" line).

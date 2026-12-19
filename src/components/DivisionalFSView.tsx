@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { EmptyState } from './EmptyState';
 import { singleOfficeHeaderLines } from '../utils/statementHeader';
 import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
@@ -62,6 +63,12 @@ interface DivisionalFSViewProps {
   onSaveAmount?: (year: string, divisionId: string, lineItemId: string, amount: number) => void;
   selectedStatement?: FinancialStatementType;
   onSelectStatement?: (stmt: FinancialStatementType) => void;
+  /** Start in Condensed instead of Detailed (used when printing all statements). */
+  initialCondensed?: boolean;
+  /** Prints all five statements as one document. */
+  onPrintAll?: (condensed: boolean) => void;
+  /** Opens Encode & Upload Data (shown when there is nothing to report yet). */
+  onGoToEntry?: () => void;
 }
 
 export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
@@ -74,11 +81,14 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   onSaveAmount,
   selectedStatement: controlledStatement,
   onSelectStatement,
+  initialCondensed,
+  onPrintAll,
+  onGoToEntry,
 }) => {
   // Default: Remove zero balance items as requested
   const [hideZeroRows, setHideZeroRows] = useState(true);
   const [showComparative, setShowComparative] = useState(true);
-  const [isCondensed, setIsCondensed] = useState(false);
+  const [isCondensed, setIsCondensed] = useState(initialCondensed ?? false);
   const [internalStatement, setInternalStatement] = useState<FinancialStatementType>('position');
   const selectedStatement = controlledStatement ?? internalStatement;
   const setSelectedStatement = onSelectStatement ?? setInternalStatement;
@@ -612,6 +622,17 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               <Printer className="w-4 h-4 shrink-0" />
               <span>Print Official Copy</span>
             </button>
+            {onPrintAll && (
+              <button
+                type="button"
+                onClick={() => onPrintAll(isCondensed)}
+                title="Print or save all five statements as one document (choose Save as PDF in the print window)"
+                className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Printer className="w-4 h-4 shrink-0" />
+                <span>Print all 5 statements</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -780,6 +801,14 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       )}
 
       {/* Official Financial Statement Document Container */}
+            {onGoToEntry && !Object.values(dataStore[selectedYear]?.[selectedDivisionId] || {}).some((v) => typeof v === 'number' && Math.abs(v) >= 0.005) && (
+        <EmptyState
+          title={`No amounts saved for ${currentDivision?.name || 'this office'}, FY ${selectedYear} yet`}
+          body="Upload the office's Excel statement or type the amounts, and the report fills in here."
+          actionLabel="Go to Encode & Upload Data"
+          onAction={onGoToEntry}
+        />
+      )}
       <div key={`${selectedStatement}-${isCondensed}`} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
         {/* Document Header */}
         <div className="text-center mb-8">

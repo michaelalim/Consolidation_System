@@ -192,7 +192,7 @@ export const ConsolidatedMatrixView: React.FC<ConsolidatedMatrixViewProps> = ({
       {/* Cross-Division Table */}
       <div className="civic-card overflow-hidden transition-colors">
         <div className="overflow-x-auto max-h-[720px] relative">
-          <table className="w-full text-left text-sm border-collapse">
+          <table className="app-table w-full text-left text-sm border-collapse">
             <thead className="bg-th-table-head text-th-table-head-fg font-semibold sticky top-0 z-20 border-b border-th-border">
               <tr>
                 <th className="py-3.5 px-4 min-w-[200px] sm:min-w-[280px] sticky left-0 z-30 bg-th-table-head border-r border-th-border text-th-table-head-fg text-sm">

@@ -7,6 +7,7 @@ export type ActiveTab =
   | 'divisional'
   | 'consolidated'
   | 'matrix'
+  | 'status'
   | 'options'
   | 'about'
   | 'install';
