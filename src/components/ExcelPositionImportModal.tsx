@@ -2818,14 +2818,17 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     const isManual = rowId.startsWith('manual-row-');
     const nextItemName = lineItemId ? itemByIdRef.current.get(lineItemId)?.name || '' : '';
     const currentRow = rowsRef.current.find((r) => r.rowId === rowId);
-    // Automatically default "Remember alias" to checked if user picked an item for a differently worded label
-    if (
-      currentRow &&
-      !isManual &&
-      lineItemId &&
-      normalizeAliasKey(currentRow.rawName) !== normalizeAliasKey(nextItemName)
-    ) {
-      setRememberAliasMap((m) => ({ ...m, [rowId]: m[rowId] ?? true }));
+    // Remember the choice by default, unless the same name is elsewhere in the file under another account
+    if (currentRow && !isManual && lineItemId) {
+      const sameNameElsewhere = rowsRef.current.some(
+        (r) =>
+          r.rowId !== rowId &&
+          r.included &&
+          Boolean(currentRow.aliasKey) &&
+          r.aliasKey === currentRow.aliasKey &&
+          r.selectedLineItemId !== lineItemId
+      );
+      setRememberAliasMap((m) => ({ ...m, [rowId]: m[rowId] ?? !sameNameElsewhere }));
     }
     if (lineItemId) {
       setAcceptedDuplicateItemIds((prev) => {
@@ -2855,11 +2858,10 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     );
   }, []);
 
-  const handleToggleRememberAlias = useCallback((rowId: string, checked: boolean) => {
-    setRememberAliasMap((m) => ({
-      ...m,
-      [rowId]: checked,
-    }));
+  const handleToggleRememberAlias = useCallback((rowId: string, checked?: boolean) => {
+    setRememberAliasMap(({ [rowId]: _old, ...others }) =>
+      checked === undefined ? others : { ...others, [rowId]: checked }
+    );
   }, []);
 
   const handleToggleExpandAgg = useCallback((rowId: string) => {
@@ -3198,7 +3200,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     let updatedAliases = savedAliases;
     rows.forEach((r) => {
       if (r.included && r.selectedLineItemId && rememberAliasMap[r.rowId]) {
-        updatedAliases = savePositionAlias(r.rawName, r.selectedLineItemId, activeSheetStatement);
+        updatedAliases = savePositionAlias(r.rawName, r.selectedLineItemId, activeSheetStatement, r.aliasKey);
       }
     });
     setSavedAliases(updatedAliases);
@@ -3944,7 +3946,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
         sheetBegNa2024 = cached.manualBegNetAssets2024;
         cached.rows.forEach((r) => {
           if (r.included && r.selectedLineItemId && cached.rememberAliasMap[r.rowId]) {
-            savePositionAlias(r.rawName, r.selectedLineItemId, targetStmt);
+            savePositionAlias(r.rawName, r.selectedLineItemId, targetStmt, r.aliasKey);
           }
         });
       } else {
@@ -5721,6 +5723,13 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     type="button"
                     className={primaryBtn}
                     onClick={() => {
+                      // On the statement, open the first repeated account right there
+                      const flag = document.querySelector<HTMLElement>('[data-repeated-account]:not([data-combined])');
+                      if (flag) {
+                        if (flag.getAttribute('aria-expanded') !== 'true') flag.click();
+                        flag.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        return;
+                      }
                       setStep3ViewMode('accounts');
                       setFilterMode('duplicates');
                     }}
@@ -6935,10 +6944,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     getAmountSource={getStatementAmountSource}
                     onEditAmount={handleEditStatementAmount}
                     onChangeAccount={handleSelectRowLineItem}
-                    onReviewRepeated={() => {
-                      setStep3ViewMode('accounts');
-                      setFilterMode('duplicates');
-                    }}
+                    rememberByRowId={rememberAliasMap}
+                    onRememberChange={handleToggleRememberAlias}
+                    combinedItemIds={acceptedDuplicateLineItemIds}
+                    onCombineRepeated={handleAcceptDuplicateGroup}
+                    onUncombineRepeated={handleUnacceptDuplicateGroup}
                     auditMarkersByColKey={draftAuditMarkersByColKey}
                     activeAuditScrollTarget={activeAuditScrollTarget}
                     onInspectDiscrepancy={handleInspectAuditFlag}

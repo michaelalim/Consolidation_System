@@ -728,33 +728,25 @@
   .print-page-break {
     page-break-before: always;
   }
-  .fs-a4-sheet {
-    width: 100% !important;
-    max-width: none !important;
-    margin: 0 !important;
+  /* Statements: one page wide, nothing cut, accounts kept whole (see utils/statementPrint.ts) */
+  .fs-paper {
     padding: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
+    animation: none !important;
+    zoom: var(--fs-print-scale, 1);
   }
-  .fs-a4-sheet .overflow-x-auto {
+  .fs-paper .overflow-x-auto {
     overflow: visible !important;
   }
-  .fs-a4-table {
-    width: 100% !important;
-    table-layout: fixed !important;
-  }
-  .fs-a4-table thead {
+  .fs-paper thead {
     display: table-header-group;
   }
-  .fs-a4-table tr {
+  .fs-paper tr {
     break-inside: avoid;
-    page-break-inside: avoid;
   }
-  .fs-a4-table th,
-  .fs-a4-table td {
-    overflow-wrap: break-word;
-    word-wrap: break-word;
+  .fs-paper tr[data-keep-with-next] {
+    break-after: avoid;
   }
 }
 
@@ -1114,6 +1106,29 @@ html.dark[data-theme][data-contrast-accent] {
   [role='menu'],
   .anim-pop {
     box-shadow: var(--lvl-pop) !important;
+  }
+}
+
+/* The unseen copy used to work out the page breaks before printing */
+.fs-print-measure {
+  position: absolute !important;
+  left: -300vw;
+  top: 0;
+  visibility: hidden;
+  padding: 0 !important;
+  animation: none !important;
+}
+.fs-print-measure .overflow-x-auto {
+  overflow: visible !important;
+}
+
+/* Pointing at an account lights it up with its depreciation and Net Value */
+@media screen {
+  tr[data-block-hover] > td {
+    background-color: #e6effc;
+  }
+  tr[data-block-hover] > td:first-child {
+    box-shadow: inset 3px 0 0 #2f6fd6;
   }
 }
 

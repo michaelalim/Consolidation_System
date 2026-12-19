@@ -3,6 +3,7 @@ import { CheckCircle2, AlertTriangle, Minus, Lock, Printer, ClipboardCheck } fro
 import type { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
 import { STATEMENT_CARDS } from './SidebarNav';
+import { BUDGET_COMPARISON_ALL_STORAGE_KEYS } from '../data/budgetComparisonLineItems';
 import { buildCrossStatementAuditReport, type AuditCheckItem } from '../utils/auditChecks';
 import { getComparativeYear } from '../utils/yearUtils';
 import { useLockedYears } from '../utils/lockedYears';
@@ -56,6 +57,8 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
       const st = (item.statementType || 'position') as FinancialStatementType;
       if (map[st]) map[st].push(item.id);
     }
+    // Each budget line is saved as three amounts (original, final, actual), not under its own id
+    map.budget_comparison = BUDGET_COMPARISON_ALL_STORAGE_KEYS;
     return map;
   }, [lineItems]);
 
@@ -69,8 +72,10 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
       const problems = {} as Record<FinancialStatementType, string[]>;
       for (const card of STATEMENT_CARDS) problems[card.id] = [];
       if (Object.values(saved).some(Boolean)) {
-        const priorSaved = Object.values(idsByStatement).some((ids) =>
-          hasAmounts(dataStore, priorYear, office.id, ids)
+        // No check compares last year's budget, so a budget alone doesn't count as last year being encoded
+        const priorSaved = STATEMENT_CARDS.some(
+          (card) =>
+            card.id !== 'budget_comparison' && hasAmounts(dataStore, priorYear, office.id, idsByStatement[card.id])
         );
         const report = buildCrossStatementAuditReport(lineItems, dataStore, selectedYear, office.id);
         for (const check of report.checks) {

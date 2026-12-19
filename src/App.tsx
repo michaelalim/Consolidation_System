@@ -2560,8 +2560,7 @@ export default function App() {
           onToggleAudit={() => setIsAuditOpen((prev) => !prev)}
           isBalanced={isBalanced}
           failedChecksCount={auditReport.failedChecksCount}
-          passedChecksCount={auditReport.passedEvaluations}
-          totalChecksCount={auditReport.totalApplicableEvaluations}
+          totalChecksCount={auditReport.checks.length}
           isFullWidth={activeTab === 'entry' && isLiveEditExpandedLayout}
         />
 
