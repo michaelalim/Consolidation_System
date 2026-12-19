@@ -737,6 +737,7 @@ export const buildStatementSheetSpec = (
         reportPrior.totalNonCurrentAssets,
         { indent: 1, bold: true, topBorder: 'thin' }
       );
+      pushSpacer();
       pushStdRow('TOTAL ASSETS', reportCurrent.totalAssets, reportPrior.totalAssets, {
         bold: true,
         topBorder: 'thin',
@@ -760,11 +761,13 @@ export const buildStatementSheetSpec = (
         reportPrior.totalNonCurrentLiabilities,
         { indent: 1, bold: true }
       );
+      pushSpacer();
       pushStdRow('Total Liabilities', reportCurrent.totalLiabilities, reportPrior.totalLiabilities, {
         indent: 1,
         bold: true,
         topBorder: 'thin',
       });
+      pushSpacer();
       pushStdRow(
         'Total Assets less Total Liabilities',
         reportCurrent.netAssetsEquity,
@@ -792,6 +795,7 @@ export const buildStatementSheetSpec = (
             });
         });
       }
+      pushSpacer();
       pushStdRow('Total Net Assets/Equity', reportCurrent.netAssetsEquity, reportPrior.netAssetsEquity, {
         bold: true,
         topBorder: 'thin',
