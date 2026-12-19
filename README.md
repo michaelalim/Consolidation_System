@@ -27,7 +27,7 @@ It works offline, and all data stays on your own computer.
 4. Net Assets / Equity (Statement of Changes in Net Assets/Equity)
 5. Budget vs. Actual (Statement of Comparison of Budget and Actual Amounts)
 
-Each statement can be shown as a **Detailed Report** or a **Condensed Summary**, printed, or exported to Excel. **Print all 5 statements** prints (or saves as one PDF) all five statements for the office or region, each on its own page, with page numbers.
+Each statement can be shown as a **Detailed Report** or a **Condensed Summary**, printed, or exported to Excel. **Print all statements** prints (or saves as one PDF) all five statements for the office or region, with the condensed versions of the Financial Position, Financial Performance and Cash Flows right after their detailed versions, each on its own page, with page numbers.
 
 **Automatic checks:** the app checks that the statements agree with each other. For example, it checks that cash on the Balance Sheet matches cash on the Cash Flows statement. The result is shown at the top right (for example, "All 12 checks passed").
 
@@ -83,6 +83,7 @@ While the app is open in Chrome or Edge, click the **install icon** at the right
 - **Change History:** **Settings → Change History** lists every change to saved amounts (who did what is not tracked, only what changed and when), with the old and new amount. It is kept on this computer and included in backups.
 - **Welcome tour:** a short tour shows the main parts the first time the app opens. Run it again from **About & User Guide → Show the welcome tour**.
 - **Feedback:** **About & User Guide → Send feedback** opens your email app with the message ready to send. No sign-in is needed.
+- **Excel export:** exporting the Balance Sheet, Income & Expenses or Cash Flows gives one workbook with the **detailed** sheet and the **condensed** sheet. Totals are Excel formulas, and the condensed amounts point at the detailed sheet, so fixing an amount in Excel updates every total and the condensed sheet too (Cash Flows' condensed sheet holds plain amounts). A formula is only used when it gives the same figure as the app; otherwise the plain amount stays. **Export whole financial statement** gives all 8 sheets.
 - **Downloads:** after an Excel export or a backup, a small notice at the bottom right says the file is saved and where. In the desktop app it shows the folder, with **Open** and **Show in folder** buttons. It closes by itself after a few seconds.
 - **Statement headings** are always made from the office and fiscal year you choose, so a wrong heading in an uploaded Excel file doesn't matter.
 - **Notes on condensed statements:** click a light-blue box (✎) in the **Note** column of the condensed Balance Sheet or Income & Expenses and type, for example `6a`. The boxes don't show when printed.

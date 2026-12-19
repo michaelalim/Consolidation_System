@@ -31,6 +31,7 @@ Last updated: 2026-12-19.
 
 ## Done recently (for context)
 
+- 2026-12-19 (branch, not yet merged): Excel export includes the linked condensed sheet (formulas); Print all statements adds the condensed versions (8 pages); blank rows between blocks on the Excel Income & Expenses and Cash Flows; compact SCBAA sheet. The SCBAA on-screen heading already matched the others, so only the Excel sheet changed.
 - 2026-12-10: blue formal design with layered depth (formal page heading, letter-spaced labels, raised buttons) went to production with on-demand installer builds; the colour palette now applies to every theme choice in Settings.
 - About & User Guide moved to the bottom of the left menu (Install Desktop App button removed) and rebuilt as picture steps with real screenshots in `public/user-guide/`. Retake them if those screens change a lot.
 - Statement headings follow the DepEd pattern everywhere (Single Office Report, Consolidated, Excel export, upload preview, Live Preview); the upload preview ignores the file's own heading.

@@ -639,11 +639,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               <button
                 type="button"
                 onClick={() => onPrintAll(isCondensed)}
-                title="Print or save all five statements as one document (choose Save as PDF in the print window)"
+                title="Print or save all five statements, with the condensed versions, as one document (choose Save as PDF in the print window)"
                 className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Printer className="w-4 h-4 shrink-0" />
-                <span>Print all 5 statements</span>
+                <span>Print all statements</span>
               </button>
             )}
           </div>

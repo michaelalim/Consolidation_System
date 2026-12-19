@@ -1932,7 +1932,7 @@ export default function App() {
   // Transfer notification toast state
   const [transferToastMessage, setTransferToastMessage] = useState<string | null>(null);
 
-  // "Print all 5 statements": lay them out off-screen, open the print window, then tidy up
+  // "Print all statements" (detailed and condensed versions): lay them out off-screen, open the print window, then tidy up
   const [printAll, setPrintAll] = useState<{ mode: 'divisional' | 'consolidated'; condensed: boolean } | null>(null);
   useEffect(() => {
     if (!printAll) return;
@@ -2569,9 +2569,20 @@ export default function App() {
           createPortal(
             <div className="print-all-sheet" aria-hidden="true">
               <Suspense fallback={null}>
-                {(['position', 'performance', 'cash_flows', 'net_assets', 'budget_comparison'] as FinancialStatementType[]).map(
-                  (stmt) => (
-                    <div key={stmt} className="print-all-page">
+                {(
+                  [
+                    ['position', false],
+                    ['position', true],
+                    ['performance', false],
+                    ['performance', true],
+                    ['cash_flows', false],
+                    ['cash_flows', true],
+                    ['net_assets', false],
+                    ['budget_comparison', false],
+                  ] as [FinancialStatementType, boolean][]
+                ).map(
+                  ([stmt, condensed]) => (
+                    <div key={`${stmt}-${condensed}`} className="print-all-page">
                       {printAll.mode === 'divisional' ? (
                         <DivisionalFSView
                           divisions={divisions}
@@ -2581,7 +2592,7 @@ export default function App() {
                           dataStore={dataStore}
                           aggregationStore={aggregationStore}
                           selectedStatement={stmt}
-                          initialCondensed={printAll.condensed}
+                          initialCondensed={condensed}
                         />
                       ) : (
                         <ConsolidatedFSView
@@ -2590,7 +2601,7 @@ export default function App() {
                           selectedYear={selectedYear}
                           dataStore={dataStore}
                           selectedStatement={stmt}
-                          initialCondensed={printAll.condensed}
+                          initialCondensed={condensed}
                         />
                       )}
                     </div>

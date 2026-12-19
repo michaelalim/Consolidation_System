@@ -6,6 +6,8 @@ export type ExcelOrientation = 'portrait' | 'landscape';
 
 export interface ExcelCellSpec {
   value: string | number;
+  /** Excel formula without the leading "="; value is kept as the shown (cached) result. */
+  formula?: string;
   isNumber?: boolean;
   numFmt?: string;
   bold?: boolean;
@@ -413,6 +415,15 @@ export const exportA4ExcelMultiSheetWorkbook = ({
     });
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+    // Formulas (totals and links between sheets); the computed amount stays as the cached value.
+    rows.forEach((row, rIdx) => {
+      row.forEach((rawCell, cIdx) => {
+        if (!rawCell || typeof rawCell !== 'object' || !rawCell.formula) return;
+        const addr = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
+        if (ws[addr]) ws[addr].f = rawCell.formula;
+      });
+    });
 
     // Explicit column widths (wch + wpx)
     ws['!cols'] = columns.map((col) => ({

@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
 import { singleOfficeHeaderLines } from './statementHeader';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
@@ -19,7 +20,6 @@ import {
   ExcelMergeSpec,
   ExportA4SheetSpec,
   exportA4ExcelMultiSheetWorkbook,
-  exportA4ExcelWorkbook,
 } from './excelExport';
 
 type FSReport = ReturnType<typeof calculateReport>;
@@ -95,10 +95,52 @@ const sumSubgroupsNet = (
 ): number =>
   Object.values(subgroups).reduce((sum, items) => sum + sumItemsNet(items, report), 0);
 
+/** Where each account's amount sits on a detailed sheet, so other cells can point at it. */
+export interface ItemCell {
+  r: number;
+  /** +1 when the shown amount adds to totals as is, -1 when it must be subtracted. */
+  fCur: number;
+  fPrior: number;
+}
+
+export interface StatementSheetSpec extends ExportA4SheetSpec {
+  itemCells?: Map<string, ItemCell>;
+  amountCols?: { cur: number; prior: number };
+}
+
+/** A detailed sheet that a condensed sheet's amounts are linked to (Excel formulas). */
+export interface SheetLink {
+  sheetName: string;
+  rows: ExportA4SheetSpec['rows'];
+  itemCells: Map<string, ItemCell>;
+  amountCols: { cur: number; prior: number };
+}
+
+interface PendingFormula {
+  r: number;
+  plus?: LineItemDefinition[];
+  minus?: LineItemDefinition[];
+  rowsPlus?: number[];
+  rowsMinus?: number[];
+}
+
+const cellNumber = (cell: unknown): number | null => {
+  if (cell && typeof cell === 'object' && 'value' in cell) {
+    const v = (cell as ExcelCellSpec).value;
+    return typeof v === 'number' ? v : null;
+  }
+  return typeof cell === 'number' ? cell : null;
+};
+
+const XLSX_encodeCol = (c: number) => XLSX.utils.encode_col(c);
+
+const quoteSheet = (name: string) => `'${name.replace(/'/g, "''")}'`;
+
 export const buildStatementSheetSpec = (
   params: StatementExcelExportParams,
-  explicitSheetName?: string
-): ExportA4SheetSpec => {
+  explicitSheetName?: string,
+  link?: SheetLink
+): StatementSheetSpec => {
   const {
     mode,
     selectedStatement,
@@ -155,7 +197,7 @@ export const buildStatementSheetSpec = (
   // 1. BUDGET COMPARISON SHEET (6-Column A4 Layout)
   if (selectedStatement === 'budget_comparison') {
     const columns: ExcelColumnSpec[] = [
-      { wch: 36 }, // Particulars
+      { wch: 44 }, // Particulars (wide enough for the longest heading on one line)
       { wch: 9 },  // Notes
       { wch: 18 }, // Original
       { wch: 18 }, // Final
@@ -205,7 +247,7 @@ export const buildStatementSheetSpec = (
       textCell('Actual Amounts on Comparable Basis', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
       textCell('Difference Final Budget and Actual', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
     ]);
-    rowHeights[h1] = 22;
+    rowHeights[h1] = STD_ROW_PT;
 
     const h2 = rows.length;
     rows.push([
@@ -216,7 +258,7 @@ export const buildStatementSheetSpec = (
       textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
       textCell('', { bold: true, align: 'center', allThinBorders: true, fillGray: true }),
     ]);
-    rowHeights[h2] = 22;
+    rowHeights[h2] = STD_ROW_PT;
 
     merges.push(
       { startRow: h1, startCol: 0, endRow: h2, endCol: 0 },
@@ -235,11 +277,11 @@ export const buildStatementSheetSpec = (
 
     const recHeadIdx = rows.length;
     rows.push([textCell('RECEIPTS', { bold: true })]);
-    rowHeights[recHeadIdx] = 21;
+    rowHeights[recHeadIdx] = STD_ROW_PT;
 
     receiptRows.forEach((r) => {
       rows.push([
-        textCell(r.name, { indent: 1 }),
+        textCell(r.name, { indent: 2 }),
         textCell(budgetComparisonNotes[r.id] || '', { align: 'center' }),
         numCell(r.original),
         numCell(r.final),
@@ -249,25 +291,25 @@ export const buildStatementSheetSpec = (
     });
     const totRecIdx = rows.length;
     rows.push([
-      textCell('Total Receipts', { bold: true, indent: 1 }),
+      textCell('Total Receipts', { bold: true, indent: 2 }),
       textCell(''),
       numCell(budgetComparisonSummary.totalReceipts.original, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
       numCell(budgetComparisonSummary.totalReceipts.final, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
       numCell(budgetComparisonSummary.totalReceipts.actual, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
       numCell(budgetComparisonSummary.totalReceipts.difference, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
     ]);
-    rowHeights[totRecIdx] = 21;
+    rowHeights[totRecIdx] = STD_ROW_PT;
 
     rows.push([]);
-    rowHeights[rows.length - 1] = 11;
+    rowHeights[rows.length - 1] = STD_ROW_PT;
 
     const payHeadIdx = rows.length;
     rows.push([textCell('PAYMENTS', { bold: true })]);
-    rowHeights[payHeadIdx] = 21;
+    rowHeights[payHeadIdx] = STD_ROW_PT;
 
     paymentRows.forEach((r) => {
       rows.push([
-        textCell(r.name, { indent: 1 }),
+        textCell(r.name, { indent: 2 }),
         textCell(budgetComparisonNotes[r.id] || '', { align: 'center' }),
         numCell(r.original),
         numCell(r.final),
@@ -277,17 +319,17 @@ export const buildStatementSheetSpec = (
     });
     const totPayIdx = rows.length;
     rows.push([
-      textCell('Total Payments', { bold: true, indent: 1 }),
+      textCell('Total Payments', { bold: true, indent: 2 }),
       textCell(''),
       numCell(budgetComparisonSummary.totalPayments.original, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
       numCell(budgetComparisonSummary.totalPayments.final, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
       numCell(budgetComparisonSummary.totalPayments.actual, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
       numCell(budgetComparisonSummary.totalPayments.difference, { bold: true, topBorder: 'thin', bottomBorder: 'thin' }),
     ]);
-    rowHeights[totPayIdx] = 21;
+    rowHeights[totPayIdx] = STD_ROW_PT;
 
     rows.push([]);
-    rowHeights[rows.length - 1] = 11;
+    rowHeights[rows.length - 1] = STD_ROW_PT;
 
     const netIdx = rows.length;
     rows.push([
@@ -298,7 +340,7 @@ export const buildStatementSheetSpec = (
       numCell(budgetComparisonSummary.netReceiptsPayments.actual, { bold: true, topBorder: 'thin', bottomBorder: 'double' }),
       numCell(budgetComparisonSummary.netReceiptsPayments.difference, { bold: true, topBorder: 'thin', bottomBorder: 'double' }),
     ]);
-    rowHeights[netIdx] = 24;
+    rowHeights[netIdx] = 17;
 
     return {
       sheetName: explicitSheetName || 'Budget vs Actual',
@@ -308,6 +350,7 @@ export const buildStatementSheetSpec = (
       merges,
       orientation: 'portrait',
       showGridLines: false,
+      defaultRowHeight: STD_ROW_PT,
       freeze: { row: h2 + 1, col: 0 },
     };
   }
@@ -396,6 +439,10 @@ export const buildStatementSheetSpec = (
   rows.push([]);
   rowHeights[rows.length - 1] = STD_ROW_PT;
 
+  const itemCells = new Map<string, ItemCell>();
+  const pendingFormulas: PendingFormula[] = [];
+  const amountCols = { cur: hasCondensedNoteCol ? 2 : 1, prior: hasCondensedNoteCol ? 3 : 2 };
+
   const showUacs = !isCondensed && getShowUacs();
   const accountLabel = (item: LineItemDefinition): string =>
     showUacs && item.uacs ? `${item.uacs} - ${item.name}` : item.name;
@@ -414,8 +461,18 @@ export const buildStatementSheetSpec = (
       minHeight?: number;
       /** Bold amounts with a plain label (sub-group totals, as in the final COA output). */
       numBold?: boolean;
+      /** This row is one account's own amount (remembered so totals can point at it). */
+      item?: LineItemDefinition;
+      rawCurr?: number;
+      rawPrior?: number;
+      /** Make the amount an Excel formula: these accounts added (and minus ones subtracted)… */
+      items?: LineItemDefinition[];
+      minusItems?: LineItemDefinition[];
+      /** …or these rows of this sheet added / subtracted. */
+      rowsPlus?: number[];
+      rowsMinus?: number[];
     } = {}
-  ) => {
+  ): number => {
     const numBold = opts.bold || opts.numBold;
     const labelCell = textCell(label, {
       // Each level steps in about as far as the final COA output (two Excel indent units).
@@ -458,7 +515,42 @@ export const buildStatementSheetSpec = (
     if (opts.bottomBorder === 'double') {
       rowHeights[rIdx] = 17;
     }
+
+    if (opts.item) {
+      const it = opts.item;
+      const factor = (shown: number | null, raw: number | undefined) => {
+        const base = raw ?? shown ?? 0;
+        const net = it.isContra ? -base : base;
+        // An empty row: follow how this row shows amounts (contra rows given a raw amount
+        // show it as negative, so a figure typed there later is added as typed).
+        if (shown === null || Math.abs(shown) < 0.005) return it.isContra && raw === undefined ? -1 : 1;
+        return Math.sign(net) === Math.sign(shown) ? 1 : -1;
+      };
+      itemCells.set(it.id, {
+        r: rIdx,
+        fCur: factor(currVal, opts.rawCurr),
+        fPrior: factor(priorVal, opts.rawPrior),
+      });
+    }
+    if (opts.items || opts.minusItems || opts.rowsPlus || opts.rowsMinus) {
+      pendingFormulas.push({
+        r: rIdx,
+        plus: opts.items,
+        minus: opts.minusItems,
+        rowsPlus: opts.rowsPlus,
+        rowsMinus: opts.rowsMinus,
+      });
+    }
+    return rIdx;
   };
+
+  const pushItemRow = (
+    item: LineItemDefinition,
+    label: string,
+    currVal: number | null,
+    priorVal: number | null,
+    opts: Parameters<typeof pushStdRow>[3] = {}
+  ) => pushStdRow(label, currVal, priorVal, { ...opts, item });
 
   // One ordinary blank row between blocks (never two in a row).
   const pushSpacer = () => {
@@ -521,6 +613,8 @@ export const buildStatementSheetSpec = (
   // 2. STATEMENT OF FINANCIAL POSITION
   if (selectedStatement === 'position') {
     if (isCondensed) {
+      const sectionItems = (name: string): LineItemDefinition[] =>
+        Object.values(sectionsHierarchy[name] || {}).flatMap((sg) => Object.values(sg).flat());
       pushStdRow('ASSETS', null, null, { bold: true, minHeight: 22 });
       pushStdRow('Current Assets', null, null, { bold: true });
       if (sectionsHierarchy['Current Assets']) {
@@ -530,14 +624,15 @@ export const buildStatementSheetSpec = (
             groupName,
             sumSubgroupsNet(subgroups, reportCurrent),
             sumSubgroupsNet(subgroups, reportPrior),
-            { indent: 1, note: condensedNotes[groupName] ?? '' }
+            { indent: 1, note: condensedNotes[groupName] ?? '', items: Object.values(subgroups).flat() }
           );
         });
       }
-      pushStdRow('Total Current Assets', reportCurrent.totalCurrentAssets, reportPrior.totalCurrentAssets, {
+      const tcaRow = pushStdRow('Total Current Assets', reportCurrent.totalCurrentAssets, reportPrior.totalCurrentAssets, {
         indent: 1,
         bold: true,
         topBorder: 'thin',
+        items: sectionItems('Current Assets'),
       });
 
       pushSpacer();
@@ -549,20 +644,21 @@ export const buildStatementSheetSpec = (
             groupName,
             sumSubgroupsNet(subgroups, reportCurrent),
             sumSubgroupsNet(subgroups, reportPrior),
-            { indent: 1, note: condensedNotes[groupName] ?? '' }
+            { indent: 1, note: condensedNotes[groupName] ?? '', items: Object.values(subgroups).flat() }
           );
         });
       }
-      pushStdRow(
+      const tncaRow = pushStdRow(
         'Total Non-Current Assets',
         reportCurrent.totalNonCurrentAssets,
         reportPrior.totalNonCurrentAssets,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', items: sectionItems('Non-Current Assets') }
       );
-      pushStdRow('TOTAL ASSETS', reportCurrent.totalAssets, reportPrior.totalAssets, {
+      const taRow = pushStdRow('TOTAL ASSETS', reportCurrent.totalAssets, reportPrior.totalAssets, {
         bold: true,
         topBorder: 'thin',
         bottomBorder: 'double',
+        rowsPlus: [tcaRow, tncaRow],
       });
 
       pushSpacer();
@@ -575,7 +671,7 @@ export const buildStatementSheetSpec = (
             groupName,
             sumSubgroupsNet(subgroups, reportCurrent),
             sumSubgroupsNet(subgroups, reportPrior),
-            { indent: 1, note: condensedNotes[groupName] ?? '' }
+            { indent: 1, note: condensedNotes[groupName] ?? '', items: Object.values(subgroups).flat() }
           );
         });
       }
@@ -583,27 +679,31 @@ export const buildStatementSheetSpec = (
         'Total Current Liabilities',
         reportCurrent.totalCurrentLiabilities,
         reportPrior.totalCurrentLiabilities,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', items: sectionItems('Current Liabilities') }
       );
-      pushStdRow('TOTAL LIABILITIES', reportCurrent.totalLiabilities, reportPrior.totalLiabilities, {
+      const tlRow = pushStdRow('TOTAL LIABILITIES', reportCurrent.totalLiabilities, reportPrior.totalLiabilities, {
         bold: true,
         topBorder: 'thin',
         bottomBorder: 'thin',
+        items: [...sectionItems('Current Liabilities'), ...sectionItems('Non-Current Liabilities')],
       });
-      pushStdRow(
+      const netRow = pushStdRow(
         'Total Assets less Total Liabilities',
         reportCurrent.netAssetsEquity,
         reportPrior.netAssetsEquity,
-        { bold: true, bottomBorder: 'double' }
+        { bold: true, bottomBorder: 'double', rowsPlus: [taRow], rowsMinus: [tlRow] }
       );
 
       pushSpacer();
       pushStdRow('NET ASSETS/EQUITY', null, null, { bold: true, minHeight: 22 });
-      pushStdRow('Accumulated Surplus/(Deficit)', reportCurrent.netAssetsEquity, reportPrior.netAssetsEquity);
+      const accRow = pushStdRow('Accumulated Surplus/(Deficit)', reportCurrent.netAssetsEquity, reportPrior.netAssetsEquity, {
+        rowsPlus: [netRow],
+      });
       pushStdRow('Total Net Assets/Equity', reportCurrent.netAssetsEquity, reportPrior.netAssetsEquity, {
         bold: true,
         topBorder: 'thin',
         bottomBorder: 'double',
+        rowsPlus: [accRow],
       });
     } else {
       // Detailed Statement of Financial Position
@@ -635,6 +735,7 @@ export const buildStatementSheetSpec = (
         let runningBaseCurr = 0;
         let runningBasePrior = 0;
         let hasContra = false;
+        let blockItems: LineItemDefinition[] = [];
 
         visibleItems.forEach((item, idx) => {
           const valCurr = reportCurrent.values[item.id] || 0;
@@ -646,18 +747,23 @@ export const buildStatementSheetSpec = (
             if (isAggregateContraGroup) {
               runningBaseCurr += valCurr;
               runningBasePrior += valPrior;
+              blockItems.push(item);
             } else {
               runningBaseCurr = valCurr;
               runningBasePrior = valPrior;
+              blockItems = [item];
             }
             hasContra = false;
           } else {
             runningBaseCurr -= valCurr;
             runningBasePrior -= valPrior;
+            blockItems.push(item);
             hasContra = true;
           }
 
-          pushStdRow(accountLabel(item), displayCurr, displayPrior, {
+          pushItemRow(item, accountLabel(item), displayCurr, displayPrior, {
+            rawCurr: valCurr,
+            rawPrior: valPrior,
             indent: indentLevel,
             bold: item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID,
             italic: Boolean(item.isContra) && /^Allowance/i.test(item.name),
@@ -669,6 +775,7 @@ export const buildStatementSheetSpec = (
               pushStdRow('Net Value', runningBaseCurr, runningBasePrior, {
                 indent: indentLevel,
                 topBorder: 'thin',
+                items: blockItems,
               });
               // A blank line after each account / allowance / net value block.
               if (idx < visibleItems.length - 1) pushSpacer();
@@ -676,6 +783,7 @@ export const buildStatementSheetSpec = (
               if (isAggregateContraGroup) {
                 runningBaseCurr = 0;
                 runningBasePrior = 0;
+                blockItems = [];
               }
             }
           }
@@ -691,7 +799,7 @@ export const buildStatementSheetSpec = (
             groupName,
             sumSubgroupsNet(subgroups, reportCurrent),
             sumSubgroupsNet(subgroups, reportPrior),
-            { indent: 1, bold: true, bottomBorder: 'thin' }
+            { indent: 1, bold: true, bottomBorder: 'thin', items: Object.values(subgroups).flat() }
           );
           pushSpacer();
           Object.entries(subgroups).forEach(([subgroupName, items]) => {
@@ -702,6 +810,7 @@ export const buildStatementSheetSpec = (
                 indent: 2,
                 numBold: true,
                 bottomBorder: 'thin',
+                items,
               });
             }
             pushPositionItems(items, showSubHeader ? 3 : 2);
@@ -712,36 +821,40 @@ export const buildStatementSheetSpec = (
               'Property, Plant and Equipment (Net)',
               sumSubgroupsNet(subgroups, reportCurrent),
               sumSubgroupsNet(subgroups, reportPrior),
-              { indent: 2, bold: true, topBorder: 'thin' }
+              { indent: 2, bold: true, topBorder: 'thin', items: Object.values(subgroups).flat() }
             );
           }
         });
       };
+      const sectionItems = (name: string): LineItemDefinition[] =>
+        Object.values(sectionsHierarchy[name] || {}).flatMap((sg) => Object.values(sg).flat());
 
       pushStdRow('Current Assets', null, null, { bold: true });
       pushSpacer();
       renderPosSubsection('Current Assets');
-      pushStdRow('Total Current Assets', reportCurrent.totalCurrentAssets, reportPrior.totalCurrentAssets, {
+      const tcaRow = pushStdRow('Total Current Assets', reportCurrent.totalCurrentAssets, reportPrior.totalCurrentAssets, {
         indent: 1,
         bold: true,
         topBorder: 'thin',
+        items: sectionItems('Current Assets'),
       });
 
       pushSpacer();
       pushStdRow('Non-Current Assets', null, null, { bold: true });
       pushSpacer();
       renderPosSubsection('Non-Current Assets');
-      pushStdRow(
+      const tncaRow = pushStdRow(
         'Total Non-Current Assets',
         reportCurrent.totalNonCurrentAssets,
         reportPrior.totalNonCurrentAssets,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', items: sectionItems('Non-Current Assets') }
       );
       pushSpacer();
-      pushStdRow('TOTAL ASSETS', reportCurrent.totalAssets, reportPrior.totalAssets, {
+      const taRow = pushStdRow('TOTAL ASSETS', reportCurrent.totalAssets, reportPrior.totalAssets, {
         bold: true,
         topBorder: 'thin',
         bottomBorder: 'double',
+        rowsPlus: [tcaRow, tncaRow],
       });
 
       pushSpacer();
@@ -749,30 +862,31 @@ export const buildStatementSheetSpec = (
       pushStdRow('Current Liabilities', null, null, { bold: true });
       pushSpacer();
       renderPosSubsection('Current Liabilities');
-      pushStdRow(
+      const tclRow = pushStdRow(
         'Total Current Liabilities',
         reportCurrent.totalCurrentLiabilities,
         reportPrior.totalCurrentLiabilities,
-        { indent: 1, bold: true, topBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', items: sectionItems('Current Liabilities') }
       );
-      pushStdRow(
+      const tnclRow = pushStdRow(
         'Total Non-Current Liabilities',
         reportCurrent.totalNonCurrentLiabilities,
         reportPrior.totalNonCurrentLiabilities,
-        { indent: 1, bold: true }
+        { indent: 1, bold: true, items: sectionItems('Non-Current Liabilities') }
       );
       pushSpacer();
-      pushStdRow('Total Liabilities', reportCurrent.totalLiabilities, reportPrior.totalLiabilities, {
+      const tlRow = pushStdRow('Total Liabilities', reportCurrent.totalLiabilities, reportPrior.totalLiabilities, {
         indent: 1,
         bold: true,
         topBorder: 'thin',
+        rowsPlus: [tclRow, tnclRow],
       });
       pushSpacer();
-      pushStdRow(
+      const netRow = pushStdRow(
         'Total Assets less Total Liabilities',
         reportCurrent.netAssetsEquity,
         reportPrior.netAssetsEquity,
-        { bold: true, topBorder: 'thin' }
+        { bold: true, topBorder: 'thin', rowsPlus: [taRow], rowsMinus: [tlRow] }
       );
 
       pushSpacer();
@@ -783,7 +897,7 @@ export const buildStatementSheetSpec = (
             groupName,
             sumSubgroupsNet(subgroups, reportCurrent),
             sumSubgroupsNet(subgroups, reportPrior),
-            { indent: 1, bold: true }
+            { indent: 1, bold: true, items: Object.values(subgroups).flat() }
           );
           Object.values(subgroups)
             .flat()
@@ -791,7 +905,7 @@ export const buildStatementSheetSpec = (
               const vc = reportCurrent.values[item.id] || 0;
               const vp = reportPrior.values[item.id] || 0;
               if (hideZeroRows && vc === 0 && (!showComparative || vp === 0)) return;
-              pushStdRow(accountLabel(item), vc, vp, { indent: 2 });
+              pushItemRow(item,accountLabel(item), vc, vp, { indent: 2 });
             });
         });
       }
@@ -800,6 +914,7 @@ export const buildStatementSheetSpec = (
         bold: true,
         topBorder: 'thin',
         bottomBorder: 'double',
+        items: sectionItems('Net Assets/Equity'),
       });
     }
   } else if (selectedStatement === 'performance') {
@@ -817,6 +932,8 @@ export const buildStatementSheetSpec = (
         );
       };
 
+      const revRows: number[] = [];
+      const expRows: number[] = [];
       pushStdRow('Revenue', null, null, { bold: true, minHeight: 22 });
       condensedPerf.revenueRows.forEach((row) => {
         const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
@@ -829,10 +946,11 @@ export const buildStatementSheetSpec = (
         ) {
           return;
         }
-        pushStdRow(row.label, currVal, priorVal, {
+        revRows.push(pushStdRow(row.label, currVal, priorVal, {
           indent: 1,
           note: condensedNotes[row.noteKey] ?? '',
-        });
+          items: row.items,
+        }));
       });
       condensedPerf.extraRevenueRows.forEach((row) => {
         const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
@@ -844,16 +962,17 @@ export const buildStatementSheetSpec = (
         ) {
           return;
         }
-        pushStdRow(row.label, currVal, priorVal, {
+        revRows.push(pushStdRow(row.label, currVal, priorVal, {
           indent: 1,
           note: condensedNotes[row.noteKey] ?? '',
-        });
+          items: row.items,
+        }));
       });
-      pushStdRow(
+      const totRevRow = pushStdRow(
         'Total Revenue',
         condensedPerf.getTotalRevenue(reportCurrent),
         condensedPerf.getTotalRevenue(reportPrior),
-        { indent: 1, bold: true, topBorder: 'thin', bottomBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', bottomBorder: 'thin', rowsPlus: revRows }
       );
 
       pushSpacer();
@@ -872,10 +991,11 @@ export const buildStatementSheetSpec = (
         ) {
           return;
         }
-        pushStdRow(row.label, currVal, priorVal, {
+        expRows.push(pushStdRow(row.label, currVal, priorVal, {
           indent: 1,
           note: condensedNotes[row.noteKey] ?? '',
-        });
+          items: row.items,
+        }));
       });
       condensedPerf.extraExpenseRows.forEach((row) => {
         const currVal = condensedPerf.sumItemsNet(row.items, reportCurrent);
@@ -887,25 +1007,27 @@ export const buildStatementSheetSpec = (
         ) {
           return;
         }
-        pushStdRow(row.label, currVal, priorVal, {
+        expRows.push(pushStdRow(row.label, currVal, priorVal, {
           indent: 1,
           note: condensedNotes[row.noteKey] ?? '',
-        });
+          items: row.items,
+        }));
       });
-      pushStdRow(
+      const totExpRow = pushStdRow(
         'Total Current Operating Expenses',
         condensedPerf.getTotalExpenses(reportCurrent),
         condensedPerf.getTotalExpenses(reportPrior),
-        { indent: 1, bold: true, topBorder: 'thin', bottomBorder: 'thin' }
+        { indent: 1, bold: true, topBorder: 'thin', bottomBorder: 'thin', rowsPlus: expRows }
       );
 
       pushSpacer();
-      pushStdRow(
+      const finalParts: number[] = [];
+      finalParts.push(pushStdRow(
         'Surplus/(Deficit) from Current Operations',
         condensedPerf.getOperatingSurplus(reportCurrent),
         condensedPerf.getOperatingSurplus(reportPrior),
-        { bold: true, bottomBorder: 'thin' }
-      );
+        { bold: true, bottomBorder: 'thin', rowsPlus: [totRevRow], rowsMinus: [totExpRow] }
+      ));
 
       const currNetSub = condensedPerf.getNetSubsidy(reportCurrent);
       const priorNetSub = condensedPerf.getNetSubsidy(reportPrior);
@@ -916,11 +1038,13 @@ export const buildStatementSheetSpec = (
           (showComparative && Math.abs(priorNetSub) >= 0.005) ||
           condensedPerf.trItems.some(isItemVisible))
       ) {
-        pushStdRow('Net Financial Assistance/Subsidy', currNetSub, priorNetSub, {
+        finalParts.push(pushStdRow('Net Financial Assistance/Subsidy', currNetSub, priorNetSub, {
           indent: 1,
           bold: true,
           note: condensedNotes['Net Financial Assistance/Subsidy'] ?? '',
-        });
+          items: condensedPerf.trItems.filter((i) => !i.group.startsWith('Less:')),
+          minusItems: condensedPerf.trItems.filter((i) => i.group.startsWith('Less:')),
+        }));
       }
 
       const currOtherOp = condensedPerf.getOtherOperatingIncome(reportCurrent);
@@ -936,11 +1060,13 @@ export const buildStatementSheetSpec = (
           condensedPerf.nonOpItems.some(isItemVisible) ||
           condensedPerf.lossItems.some(isItemVisible))
       ) {
-        pushStdRow('Other Operating Income', currOtherOp, priorOtherOp, {
+        finalParts.push(pushStdRow('Other Operating Income', currOtherOp, priorOtherOp, {
           indent: 1,
           bold: true,
           note: condensedNotes['Other Operating Income'] ?? '',
-        });
+          // Loss rows on the detailed sheet already show as negative amounts.
+          items: [...condensedPerf.nonOpItems, ...condensedPerf.lossItems],
+        }));
       }
 
       pushSpacer();
@@ -948,7 +1074,7 @@ export const buildStatementSheetSpec = (
         'Surplus/(Deficit) for the period',
         condensedPerf.getNetSurplus(reportCurrent),
         condensedPerf.getNetSurplus(reportPrior),
-        { bold: true, topBorder: 'thin', bottomBorder: 'double' }
+        { bold: true, topBorder: 'thin', bottomBorder: 'double', rowsPlus: finalParts }
       );
     } else {
       const perfItems = statementLineItems;
@@ -983,7 +1109,7 @@ export const buildStatementSheetSpec = (
         groupName,
         isCondensed || !hasRealSubgroups ? sumItemsNet(items, reportCurrent) : null,
         isCondensed || !hasRealSubgroups ? sumItemsNet(items, reportPrior) : null,
-        { indent: 1, bold: !isCondensed }
+        { indent: 1, bold: !isCondensed, items }
       );
       if (!isCondensed) {
         subgroups.forEach(([sgName, sgItems]) => {
@@ -994,7 +1120,7 @@ export const buildStatementSheetSpec = (
             pushStdRow(sgName, null, null, { indent: 2, bold: true });
           }
           vis.forEach((item) => {
-            pushStdRow(
+            pushItemRow(item,
               accountLabel(item),
               reportCurrent.values[item.id] || 0,
               reportPrior.values[item.id] || 0,
@@ -1006,7 +1132,9 @@ export const buildStatementSheetSpec = (
               indent: 3,
               bold: true,
               topBorder: 'thin',
+              items: sgItems,
             });
+            pushSpacer();
           }
         });
         if (showGroupTotal) {
@@ -1014,42 +1142,48 @@ export const buildStatementSheetSpec = (
             indent: 1,
             bold: true,
             topBorder: 'thin',
+            items,
           });
         }
+        pushSpacer();
       }
     };
 
     pushStdRow('REVENUE', null, null, { bold: true, minHeight: 22 });
+    pushSpacer();
     groupByKey(revItems, (i) => i.group).forEach(([groupName, items]) => {
       if (hideZeroRows && items.filter(isItemVisible).length === 0) return;
       pushPerfGroup(groupName, items, groupName === 'Miscellaneous Income' || groupName === 'Gains');
     });
-    pushStdRow('Total Revenue', sumItemsNet(revItems, reportCurrent), sumItemsNet(revItems, reportPrior), {
+    const dTotRev = pushStdRow('Total Revenue', sumItemsNet(revItems, reportCurrent), sumItemsNet(revItems, reportPrior), {
       indent: 1,
       bold: true,
       topBorder: 'thin',
+      items: revItems,
     });
 
     pushSpacer();
     pushStdRow('LESS: CURRENT OPERATING EXPENSES', null, null, { bold: true, minHeight: 22 });
+    pushSpacer();
     groupByKey(expItems, (i) => i.group).forEach(([groupName, items]) => {
       if (hideZeroRows && items.filter(isItemVisible).length === 0) return;
       pushPerfGroup(groupName, items, true);
     });
-    pushStdRow(
+    const dTotExp = pushStdRow(
       'Current Operating Expenses',
       sumItemsNet(expItems, reportCurrent),
       sumItemsNet(expItems, reportPrior),
-      { indent: 1, bold: true, topBorder: 'thin' }
+      { indent: 1, bold: true, topBorder: 'thin', items: expItems }
     );
 
     pushSpacer();
-    pushStdRow(
+    const dFinalParts: number[] = [];
+    dFinalParts.push(pushStdRow(
       'Surplus/(Deficit) from Current Operations',
       sumItemsNet(revItems, reportCurrent) - sumItemsNet(expItems, reportCurrent),
       sumItemsNet(revItems, reportPrior) - sumItemsNet(expItems, reportPrior),
-      { bold: true, topBorder: 'thin' }
-    );
+      { bold: true, topBorder: 'thin', rowsPlus: [dTotRev], rowsMinus: [dTotExp] }
+    ));
 
     if (trItems.some(isItemVisible)) {
       pushSpacer();
@@ -1060,7 +1194,7 @@ export const buildStatementSheetSpec = (
         });
         if (!isCondensed) {
           trFromItems.filter(isItemVisible).forEach((item) => {
-            pushStdRow(
+            pushItemRow(item,
               accountLabel(item),
               reportCurrent.values[item.id] || 0,
               reportPrior.values[item.id] || 0,
@@ -1072,18 +1206,19 @@ export const buildStatementSheetSpec = (
           'Total Financial Assistance/Subsidy from NGAs, LGUs, GOCCs',
           sumItemsNet(trFromItems, reportCurrent),
           sumItemsNet(trFromItems, reportPrior),
-          { indent: 2, bold: true, topBorder: 'thin' }
+          { indent: 2, bold: true, topBorder: 'thin', items: trFromItems }
         );
       }
 
       if (trToItems.some(isItemVisible)) {
+        pushSpacer();
         pushStdRow('Less: Financial Assistance/Subsidy to NGAs, LGUs, GOCCs', null, null, {
           indent: 1,
           bold: true,
         });
         if (!isCondensed) {
           trToItems.filter(isItemVisible).forEach((item) => {
-            pushStdRow(
+            pushItemRow(item,
               accountLabel(item),
               reportCurrent.values[item.id] || 0,
               reportPrior.values[item.id] || 0,
@@ -1095,16 +1230,17 @@ export const buildStatementSheetSpec = (
           'Total Financial Assistance/Subsidy to NGAs, LGUs, GOCCs',
           sumItemsNet(trToItems, reportCurrent),
           sumItemsNet(trToItems, reportPrior),
-          { indent: 2, bold: true, topBorder: 'thin' }
+          { indent: 2, bold: true, topBorder: 'thin', items: trToItems }
         );
       }
 
-      pushStdRow(
+      pushSpacer();
+      dFinalParts.push(pushStdRow(
         'Net Financial Assistance/Subsidy',
         getNetTransfers(reportCurrent),
         getNetTransfers(reportPrior),
-        { indent: 1, bold: true, topBorder: 'thin' }
-      );
+        { indent: 1, bold: true, topBorder: 'thin', items: trFromItems, minusItems: trToItems }
+      ));
     }
 
     if (nonOpItems.some(isItemVisible)) {
@@ -1121,7 +1257,7 @@ export const buildStatementSheetSpec = (
           if (hideZeroRows && vis.length === 0) return;
           pushStdRow(sgName, null, null, { indent: 2, bold: true });
           vis.forEach((item) => {
-            pushStdRow(
+            pushItemRow(item,
               accountLabel(item),
               reportCurrent.values[item.id] || 0,
               reportPrior.values[item.id] || 0,
@@ -1132,25 +1268,27 @@ export const buildStatementSheetSpec = (
             indent: 3,
             bold: true,
             topBorder: 'thin',
+            items: sgItems,
           });
         });
       }
-      pushStdRow(
+      dFinalParts.push(pushStdRow(
         'Total Non-Operating Income',
         sumItemsNet(nonOpItems, reportCurrent),
         sumItemsNet(nonOpItems, reportPrior),
-        { indent: 1, bold: true, topBorder: 'thin' }
-      );
+        { indent: 1, bold: true, topBorder: 'thin', items: nonOpItems }
+      ));
     }
 
     if (lossItems.some(isItemVisible)) {
+      pushSpacer();
       lossItems.filter(isItemVisible).forEach((item) => {
         const c = reportCurrent.values[item.id] || 0;
         const p = reportPrior.values[item.id] || 0;
-        pushStdRow(accountLabel(item), c ? -Math.abs(c) : 0, p ? -Math.abs(p) : 0, {
+        dFinalParts.push(pushItemRow(item, accountLabel(item), c ? -Math.abs(c) : 0, p ? -Math.abs(p) : 0, {
           indent: 1,
           bold: true,
-        });
+        }));
       });
     }
 
@@ -1172,6 +1310,7 @@ export const buildStatementSheetSpec = (
       bold: true,
       topBorder: 'thin',
       bottomBorder: 'double',
+      rowsPlus: dFinalParts,
     });
     }
   } else if (selectedStatement === 'cash_flows') {
@@ -1233,6 +1372,7 @@ export const buildStatementSheetSpec = (
         cashFlowsSummaryPrior.operatingInflows,
         { indent: 1, bold: true, topBorder: 'thin' }
       );
+      pushSpacer();
       pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
       pushCondensedCfRows(condensedCf.operatingOutflowRows, condensedCf.extraOperatingOutflowRows);
       pushStdRow(
@@ -1262,6 +1402,7 @@ export const buildStatementSheetSpec = (
         cashFlowsSummaryPrior.investingInflows,
         { indent: 1, bold: true, topBorder: 'thin' }
       );
+      pushSpacer();
       pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
       pushCondensedCfRows(condensedCf.investingOutflowRows, condensedCf.extraInvestingOutflowRows);
       pushStdRow(
@@ -1291,6 +1432,7 @@ export const buildStatementSheetSpec = (
         cashFlowsSummaryPrior.financingInflows,
         { indent: 1, bold: true, topBorder: 'thin' }
       );
+      pushSpacer();
       pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
       pushCondensedCfRows([], condensedCf.financingOutflowRows, true);
       pushStdRow(
@@ -1360,6 +1502,7 @@ export const buildStatementSheetSpec = (
       cfActivities.forEach((act, actIdx) => {
         if (actIdx > 0) pushSpacer();
         pushStdRow(act.title, null, null, { bold: true, minHeight: 22 });
+        pushSpacer();
         const sectionItems = statementLineItems.filter((i) => i.section === act.sectionKey);
         const inflowItems = sectionItems.filter((i) => i.subgroup !== 'Cash Outflows');
         const outflowItems = sectionItems.filter((i) => i.subgroup === 'Cash Outflows');
@@ -1370,7 +1513,7 @@ export const buildStatementSheetSpec = (
           if (hideZeroRows && vis.length === 0) return;
           if (grp === 'Financing Cash Inflows') {
             vis.forEach((item) =>
-              pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              pushItemRow(item,accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
                 indent: 2,
               })
             );
@@ -1378,7 +1521,7 @@ export const buildStatementSheetSpec = (
           }
           if (isDirectLeafGroup(grp, grpItems)) {
             vis.forEach((item) =>
-              pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              pushItemRow(item,accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
                 indent: 2,
               })
             );
@@ -1386,10 +1529,11 @@ export const buildStatementSheetSpec = (
           }
           pushStdRow(grp, null, null, { indent: 2, bold: true });
           vis.forEach((item) =>
-            pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+            pushItemRow(item,accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
               indent: 3,
             })
           );
+          pushSpacer();
         });
         pushStdRow(
           'Total Cash Inflows',
@@ -1397,6 +1541,7 @@ export const buildStatementSheetSpec = (
           act.getInflow(cashFlowsSummaryPrior),
           { indent: 1, bold: true, topBorder: 'thin' }
         );
+        pushSpacer();
 
         pushStdRow('Cash Outflows', null, null, { indent: 1, bold: true });
         groupByGrp(outflowItems).forEach(([grp, grpItems]) => {
@@ -1404,7 +1549,7 @@ export const buildStatementSheetSpec = (
           if (hideZeroRows && vis.length === 0) return;
           if (grp === 'Financing Cash Outflows') {
             vis.forEach((item) =>
-              pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              pushItemRow(item,accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
                 indent: 2,
               })
             );
@@ -1412,7 +1557,7 @@ export const buildStatementSheetSpec = (
           }
           if (isDirectLeafGroup(grp, grpItems)) {
             vis.forEach((item) =>
-              pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              pushItemRow(item,accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
                 indent: 2,
               })
             );
@@ -1420,10 +1565,11 @@ export const buildStatementSheetSpec = (
           }
           pushStdRow(grp, null, null, { indent: 2, bold: true });
           vis.forEach((item) =>
-            pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+            pushItemRow(item,accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
               indent: 3,
             })
           );
+          pushSpacer();
         });
         pushStdRow(
           'Total Cash Outflows',
@@ -1431,6 +1577,7 @@ export const buildStatementSheetSpec = (
           act.getOutflow(cashFlowsSummaryPrior),
           { indent: 1, bold: true, topBorder: 'thin' }
         );
+        pushSpacer();
         pushStdRow(act.netLabel, act.getNet(cashFlowsSummaryCurrent), act.getNet(cashFlowsSummaryPrior), {
           indent: 1,
           bold: true,
@@ -1526,10 +1673,63 @@ export const buildStatementSheetSpec = (
     );
   }
 
+  // Turn totals into Excel formulas, so changing an amount in Excel updates every total
+  // (and the linked condensed sheet). Each formula is checked against the app's own figure
+  // first; if they wouldn't agree, the plain amount stays.
+  const colLetter = (c: number) => XLSX_encodeCol(c);
+  pendingFormulas.forEach((pf) => {
+    const which: ('cur' | 'prior')[] = showComparative ? ['cur', 'prior'] : ['cur'];
+    which.forEach((w) => {
+      const col = w === 'cur' ? amountCols.cur : amountCols.prior;
+      const cell = rows[pf.r]?.[col];
+      if (!cell || typeof cell !== 'object' || !cell.isNumber) return;
+      const expected = cellNumber(cell);
+      if (expected === null) return;
+      const terms: { ref: string; sign: number; val: number }[] = [];
+      const addItems = (list: LineItemDefinition[] | undefined, sign: number) => {
+        (list || []).forEach((it) => {
+          const src = link ? link.itemCells : itemCells;
+          const at = src.get(it.id);
+          if (!at) return;
+          const srcCol = link ? (w === 'cur' ? link.amountCols.cur : link.amountCols.prior) : col;
+          const val = cellNumber((link ? link.rows : rows)[at.r]?.[srcCol]);
+          if (val === null) return;
+          const f = w === 'cur' ? at.fCur : at.fPrior;
+          terms.push({
+            ref: `${link ? `${quoteSheet(link.sheetName)}!` : ''}${colLetter(srcCol)}${at.r + 1}`,
+            sign: sign * f,
+            val,
+          });
+        });
+      };
+      const addRows = (list: number[] | undefined, sign: number) => {
+        (list || []).forEach((r) => {
+          const val = cellNumber(rows[r]?.[col]);
+          if (val === null) return;
+          terms.push({ ref: `${colLetter(col)}${r + 1}`, sign, val });
+        });
+      };
+      addItems(pf.plus, 1);
+      addItems(pf.minus, -1);
+      addRows(pf.rowsPlus, 1);
+      addRows(pf.rowsMinus, -1);
+      if (terms.length === 0) return;
+      const computed = terms.reduce((sum, t) => sum + t.sign * t.val, 0);
+      if (Math.abs(computed - expected) > 0.05) return;
+      const formula = terms
+        .map((t, i) => (t.sign < 0 ? `-${t.ref}` : i === 0 ? t.ref : `+${t.ref}`))
+        .join('');
+      if (formula.length > 8000) return;
+      (cell as ExcelCellSpec).formula = formula;
+    });
+  });
+
   const defaultSheetName = getStatementExportName(selectedStatement, isCondensed);
 
   return {
     sheetName: explicitSheetName || defaultSheetName,
+    itemCells,
+    amountCols,
     rows,
     columns,
     rowHeights,
@@ -1610,21 +1810,56 @@ const buildExportFileName = (
   return `${initial}-${baseName}.xlsx`;
 };
 
-export const exportStatementToA4Excel = (params: StatementExcelExportParams): void => {
-  const sheet = buildStatementSheetSpec(params);
-  const statementBaseName = getStatementExportName(
-    params.selectedStatement,
-    params.isCondensed
+const HAS_CONDENSED_FORM: FinancialStatementType[] = ['position', 'performance', 'cash_flows'];
+
+/** True when the statement is exported with its condensed version as a second sheet. */
+export const statementHasCondensedForm = (type: FinancialStatementType): boolean =>
+  HAS_CONDENSED_FORM.includes(type);
+
+/**
+ * The detailed sheet, then (for statements that have one) the condensed sheet, whose
+ * amounts are Excel formulas pointing at the detailed sheet. Changing an amount on the
+ * detailed sheet in Excel updates its totals and the condensed sheet too.
+ */
+const buildDetailedAndCondensedSheets = (
+  params: StatementExcelExportParams
+): ExportA4SheetSpec[] => {
+  const type = params.selectedStatement;
+  if (!statementHasCondensedForm(type)) {
+    return [buildStatementSheetSpec(params, getStatementExportName(type, false))];
+  }
+  const detailed = buildStatementSheetSpec(
+    { ...params, isCondensed: false },
+    getStatementExportName(type, false)
   );
-  exportA4ExcelWorkbook({
-    ...sheet,
+  const condensed = buildStatementSheetSpec(
+    { ...params, isCondensed: true },
+    getStatementExportName(type, true),
+    detailed.itemCells && detailed.amountCols
+      ? {
+          sheetName: detailed.sheetName,
+          rows: detailed.rows,
+          itemCells: detailed.itemCells,
+          amountCols: detailed.amountCols,
+        }
+      : undefined
+  );
+  return [detailed, condensed];
+};
+
+const statementFileBaseName = (type: FinancialStatementType): string =>
+  getStatementExportName(type, false).replace(/-detailed$/, '');
+
+export const exportStatementToA4Excel = (params: StatementExcelExportParams): void => {
+  exportA4ExcelMultiSheetWorkbook({
     fileName: buildExportFileName(
       params.mode,
-      statementBaseName,
+      statementFileBaseName(params.selectedStatement),
       params.divisionId,
       params.divisionName
     ),
     fontFamily: 'Times New Roman',
+    sheets: buildDetailedAndCondensedSheets(params),
   });
 };
 
@@ -1644,18 +1879,15 @@ export const exportWholeDivisionToA4Excel = (
     'budget_comparison',
   ];
 
-  const sheets: ExportA4SheetSpec[] = statementOrder.map((type) =>
-    buildStatementSheetSpec(
-      {
-        ...params,
-        searchQuery: '',
-        selectedStatement: type,
-        statementLineItems: params.lineItems.filter(
-          (item) => (item.statementType || 'position') === type
-        ),
-      },
-      getStatementExportName(type, params.isCondensed)
-    )
+  const sheets: ExportA4SheetSpec[] = statementOrder.flatMap((type) =>
+    buildDetailedAndCondensedSheets({
+      ...params,
+      searchQuery: '',
+      selectedStatement: type,
+      statementLineItems: params.lineItems.filter(
+        (item) => (item.statementType || 'position') === type
+      ),
+    })
   );
 
   exportA4ExcelMultiSheetWorkbook({

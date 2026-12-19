@@ -13,23 +13,16 @@ interface ExportExcelMenuProps {
 
 const getSpecificStatementLabel = (
   stmt: FinancialStatementType,
-  isCondensed: boolean,
   mode: 'divisional' | 'consolidated'
 ): string => {
   const prefix = mode === 'consolidated' ? 'Consolidated ' : '';
   switch (stmt) {
     case 'position':
-      return isCondensed
-        ? `${prefix}Condensed Statement of Financial Position`
-        : `${prefix}Detailed Statement of Financial Position`;
+      return `${prefix}Statement of Financial Position`;
     case 'performance':
-      return isCondensed
-        ? `${prefix}Condensed Statement of Financial Performance`
-        : `${prefix}Detailed Statement of Financial Performance`;
+      return `${prefix}Statement of Financial Performance`;
     case 'cash_flows':
-      return isCondensed
-        ? `${prefix}Condensed Statement of Cash Flows`
-        : `${prefix}Detailed Statement of Cash Flows`;
+      return `${prefix}Statement of Cash Flows`;
     case 'net_assets':
       return `${prefix}Statement of Changes in Net Assets/Equity`;
     case 'budget_comparison':
@@ -37,9 +30,11 @@ const getSpecificStatementLabel = (
   }
 };
 
+const hasCondensedForm = (stmt: FinancialStatementType) =>
+  stmt === 'position' || stmt === 'performance' || stmt === 'cash_flows';
+
 export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
   selectedStatement,
-  isCondensed,
   mode,
   divisionName,
   onExportCurrent,
@@ -70,7 +65,7 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
     };
   }, [isOpen]);
 
-  const specificLabel = getSpecificStatementLabel(selectedStatement, isCondensed, mode);
+  const specificLabel = getSpecificStatementLabel(selectedStatement, mode);
   const wholeLabel =
     mode === 'divisional'
       ? 'Export whole financial statement of this division'
@@ -121,7 +116,9 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
                   Export {specificLabel}
                 </div>
                 <div className="text-xs text-th-muted mt-0.5">
-                  Current financial statement only (1 sheet)
+                  {hasCondensedForm(selectedStatement)
+                    ? 'Detailed and condensed versions, linked (2 sheets)'
+                    : 'This statement only (1 sheet)'}
                 </div>
               </div>
             </button>
@@ -141,7 +138,7 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
                   {wholeLabel}
                 </div>
                 <div className="text-xs text-th-muted mt-0.5 truncate">
-                  All 5 statements{divisionName ? ` for ${divisionName}` : ''} (5 sheets)
+                  All 5 statements with condensed versions{divisionName ? ` for ${divisionName}` : ''} (8 sheets)
                 </div>
               </div>
             </button>
