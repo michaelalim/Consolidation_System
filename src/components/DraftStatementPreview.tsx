@@ -3,15 +3,18 @@ import { getComparativeYear } from '../utils/yearUtils';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
 import { singleOfficeHeaderLines } from '../utils/statementHeader';
 import { StatementAccountPicker } from './StatementAccountPicker';
+import { RepeatedAccountPanel } from './RepeatedAccountPanel';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { FinancialDataStore, LineItemDefinition, StatementType } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
-import { YearImportColumnTarget, ExtractedPositionRow } from '../utils/excelImportPosition';
+import { YearImportColumnTarget, ExtractedPositionRow, normalizeAliasKey } from '../utils/excelImportPosition';
 import { calculateReport, CalculatedReport } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary, NetAssetsSummary } from '../utils/netAssetsCalculations';
-import { arrangeStatementRows, isOtherReceivablesGroup } from '../utils/statementRows';
-import { useShowInventoryAllowances } from '../utils/displaySettings';
+import { accountBlockHover } from '../utils/accountBlocks';
+import { arrangeStatementRows, isOtherReceivablesGroup, nextAccountBlock } from '../utils/statementRows';
+import { setShowUacs, useEmptyLineChoices, useShowUacs } from '../utils/displaySettings';
+import { UacsCode } from './UacsCode';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import {
   buildCondensedPerformanceStructure,
@@ -62,8 +65,10 @@ interface DraftStatementPreviewProps {
   duplicateCount: number;
   /** Accounts that appear more than once in the uploaded file (flagged on the statement until fixed). */
   repeatedItemIds?: Set<string>;
-  /** Opens the focused 'Fixing: repeated accounts' view. */
-  onReviewRepeated?: () => void;
+  /** Repeated accounts the user chose to add together. */
+  combinedItemIds?: Set<string>;
+  onCombineRepeated?: (lineItemId: string) => void;
+  onUncombineRepeated?: (lineItemId: string) => void;
   /** Whether an amount on the statement can be typed over, and the file's own value for it. */
   getAmountSource?: (
     lineItemId: string,
@@ -74,6 +79,9 @@ interface DraftStatementPreviewProps {
   onEditAmount?: (lineItemId: string, targetId: string, rawInput: string, accountName: string) => void;
   /** Moves a line of the file to another account, picked from the account's name on the statement. */
   onChangeAccount?: (rowId: string, lineItemId: string) => void;
+  /** Lines whose chosen account will be used again on later uploads (kept when the upload is saved). */
+  rememberByRowId?: Record<string, boolean>;
+  onRememberChange?: (rowId: string, remember?: boolean) => void;
   auditMarkersByColKey?: Record<string, DraftAuditColumnMarker>;
   activeAuditScrollTarget?: { anchorId: string; nonce: number } | null;
   onInspectDiscrepancy?: (flagKey: DraftAuditFlagKey, colKey: string) => void;
@@ -124,10 +132,14 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   unmatchedCount,
   duplicateCount,
   repeatedItemIds,
-  onReviewRepeated,
+  combinedItemIds,
+  onCombineRepeated,
+  onUncombineRepeated,
   getAmountSource,
   onEditAmount,
   onChangeAccount,
+  rememberByRowId,
+  onRememberChange,
   auditMarkersByColKey,
   activeAuditScrollTarget = null,
   onInspectDiscrepancy,
@@ -191,8 +203,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   };
 
   // Account names can be clicked to browse the accounts and move that line of the file to another one
-  const [browsing, setBrowsing] = useState<{ itemId: string; anchor: HTMLElement } | null>(null);
-  const [lastMove, setLastMove] = useState<{ rowId: string; fromId: string; toId: string } | null>(null);
+  const [browsing, setBrowsing] = useState<{ itemId: string; anchor: HTMLElement; rowId?: string } | null>(null);
+  // The repeated account whose rows are being separated
+  const [separatingId, setSeparatingId] = useState<string | null>(null);
+  // Lines moved here, with where they were first (and whether that was being remembered), for Undo
+  const [moves, setMoves] = useState<Record<string, { rawName: string; fromId: string; remembered?: boolean }>>({});
   const fileRowsByItemId = useMemo(() => {
     const map = new Map<string, ExtractedPositionRow[]>();
     rows.forEach((r) => {
@@ -203,19 +218,43 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   }, [rows]);
   const usedItemIds = useMemo(() => new Set(fileRowsByItemId.keys()), [fileRowsByItemId]);
 
-  const moveRow = (rowId: string, fromId: string, toId: string, isUndo = false) => {
-    onChangeAccount?.(rowId, toId);
+  const movedRowsUnder = (itemId: string) =>
+    (fileRowsByItemId.get(itemId) || []).filter((r) => {
+      const move = moves[r.rowId];
+      return move && move.rawName === r.rawName && move.fromId !== itemId;
+    });
+
+  const moveRow = (row: ExtractedPositionRow, toId: string) => {
+    const earlier = moves[row.rowId]?.rawName === row.rawName ? moves[row.rowId] : undefined;
+    const move = earlier || {
+      rawName: row.rawName,
+      fromId: row.selectedLineItemId,
+      remembered: rememberByRowId?.[row.rowId],
+    };
+    onChangeAccount?.(row.rowId, toId);
+    if (toId === move.fromId) onRememberChange?.(row.rowId, move.remembered);
     setBrowsing(null);
-    setLastMove(isUndo ? null : { rowId, fromId, toId });
+    setMoves((prev) => {
+      const { [row.rowId]: _old, ...others } = prev;
+      return toId === move.fromId ? others : { ...others, [row.rowId]: move };
+    });
     // Follow the line to its new place on the statement
     window.setTimeout(() => {
       document.querySelector(`[data-statement-account="${toId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 80);
   };
 
+  // Accounts of the same name in other parts of the statement (Miscellaneous Income is in two)
+  const placementsFor = (item: { id: string; name: string }): LineItemDefinition[] => {
+    const key = normalizeAliasKey(item.name);
+    const same = encodableItems.filter((i) => normalizeAliasKey(i.name) === key);
+    return same.length > 1 && same.length <= 4 ? same : [];
+  };
+
   // An account name on the statement, with a visible flag while it still needs fixing
-  const nameWithIssue = (item: { id: string; name: string }): React.ReactNode => (
+  const nameWithIssue = (item: { id: string; name: string; uacs?: string }): React.ReactNode => (
     <>
+      <UacsCode code={item.uacs} show={showUacs} />
       {onChangeAccount && fileRowsByItemId.has(item.id) ? (
         <button
           type="button"
@@ -237,35 +276,102 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
       ) : (
         item.name
       )}
-      {lastMove?.toId === item.id && fileRowsByItemId.get(item.id)?.some((r) => r.rowId === lastMove.rowId) && (
-        <span className="print:hidden ml-2 inline-flex items-center gap-1.5 align-middle px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-sans text-[11px] font-bold">
-          Moved here
-          <button
-            type="button"
-            onClick={() => moveRow(lastMove.rowId, lastMove.toId, lastMove.fromId, true)}
-            className="underline cursor-pointer"
+      {movedRowsUnder(item.id).map((r) => {
+        const sameName = r.aliasKey
+          ? rows.filter((o) => o.included && o.aliasKey === r.aliasKey).length
+          : 0;
+        return (
+          <span
+            key={r.rowId}
+            data-moved-row={r.rowId}
+            className="print:hidden my-1 block w-fit max-w-full px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-950 font-sans not-italic text-xs font-semibold"
           >
-            Undo
-          </button>
-        </span>
-      )}
-      {repeatedItemIds?.has(item.id) && (
+            <span className="block">
+              Moved here.{' '}
+              <button
+                type="button"
+                onClick={() => moveRow(r, moves[r.rowId].fromId)}
+                className="underline font-bold cursor-pointer"
+              >
+                Undo
+              </button>
+            </span>
+            {onRememberChange && r.aliasKey && (
+              <label className="mt-1 flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(rememberByRowId?.[r.rowId])}
+                  onChange={(e) => onRememberChange(r.rowId, e.target.checked)}
+                  className="mt-px w-4 h-4 shrink-0 cursor-pointer"
+                />
+                <span>
+                  Remember this: next time, put &quot;{r.rawName.replace(/\s+/g, ' ').trim()}&quot; from Excel here
+                  {sameName > 1 && (
+                    <span className="block font-normal">
+                      Your file uses this name {sameName} times. This would apply to all of them.
+                    </span>
+                  )}
+                </span>
+              </label>
+            )}
+          </span>
+        );
+      })}
+      {(repeatedItemIds?.has(item.id) || combinedItemIds?.has(item.id)) && (
         <button
           type="button"
-          onClick={onReviewRepeated}
-          className="print:hidden ml-2 inline-flex items-center gap-1 align-middle px-1.5 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-900 font-sans text-[11px] font-bold cursor-pointer"
-          title="This account appears more than once in your file. Click to fix."
+          data-repeated-account={item.id}
+          data-combined={combinedItemIds?.has(item.id) || undefined}
+          aria-expanded={separatingId === item.id}
+          onClick={() => setSeparatingId((prev) => (prev === item.id ? null : item.id))}
+          className={`print:hidden ml-2 inline-flex items-center gap-1 align-middle px-1.5 py-0.5 rounded-md border font-sans text-[11px] font-bold cursor-pointer ${
+            repeatedItemIds?.has(item.id)
+              ? 'bg-amber-100 hover:bg-amber-200 border-amber-400 text-amber-900'
+              : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-400 text-emerald-900'
+          }`}
+          title="See the rows from your file, then move or combine them"
         >
-          <AlertTriangle className="w-3 h-3" />
-          Twice in your file
+          {repeatedItemIds?.has(item.id) ? (
+            <>
+              <AlertTriangle className="w-3 h-3" />
+              {fileRowsByItemId.get(item.id)?.length === 2
+                ? 'Twice in your file'
+                : `${fileRowsByItemId.get(item.id)?.length} times in your file`}
+            </>
+          ) : (
+            <>
+              <Check className="w-3 h-3" />
+              {fileRowsByItemId.get(item.id)?.length} rows combined
+            </>
+          )}
+          {separatingId === item.id ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
+      )}
+      {separatingId === item.id && (fileRowsByItemId.get(item.id)?.length || 0) > 1 && (
+        <RepeatedAccountPanel
+          accountId={item.id}
+          rows={fileRowsByItemId.get(item.id)!}
+          columns={orderedColumns}
+          placements={placementsFor(item)}
+          isCombined={Boolean(combinedItemIds?.has(item.id))}
+          onMove={moveRow}
+          onBrowse={(row, anchor) => setBrowsing({ itemId: item.id, anchor, rowId: row.rowId })}
+          onCombine={() => {
+            onCombineRepeated?.(item.id);
+            setSeparatingId(null);
+          }}
+          onUncombine={() => onUncombineRepeated?.(item.id)}
+        />
       )}
     </>
   );
 
   const [isCondensed, setIsCondensed] = useState(false);
   const [hideZeroRows, setHideZeroRows] = useState(true);
-  const showInventoryAllowances = useShowInventoryAllowances();
+  const showEmpty = useEmptyLineChoices();
+  const isUacsOn = useShowUacs();
+  const canShowUacs = !isCondensed && encodableItems.some((i) => i.uacs);
+  const showUacs = canShowUacs && isUacsOn;
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedDraftAggIds, setExpandedDraftAggIds] = useState<Record<string, boolean>>({});
   const [isEditingJan1_2024, setIsEditingJan1_2024] = useState(false);
@@ -703,7 +809,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     const visibleItems: LineItemDefinition[] = [];
     let baseVisible = false;
 
-    arrangeStatementRows(items, hideZeroRows, showInventoryAllowances, (i) =>
+    arrangeStatementRows(items, hideZeroRows, showEmpty, (i) =>
       orderedColumns.some(({ colKey }) => Math.abs(reportsByColKey[colKey]?.values[i.id] || 0) >= 0.005)
     ).forEach((item) => {
       if (searchQuery.trim()) {
@@ -733,8 +839,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     const renderedRows: React.ReactNode[] = [];
     const runningByCol: Record<string, number> = {};
     let hasContraForCurrentBase = false;
+    let block = '';
 
     visibleItems.forEach((item, idx) => {
+      block = nextAccountBlock(block, item, isAggregateContraGroup);
       if (item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID) {
         renderedRows.push(
           <tr key={item.id} className="text-red-700 font-bold">
@@ -774,7 +882,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
       }
 
       renderedRows.push(
-        <tr key={item.id}>
+        <tr key={item.id} data-block={block}>
           <td className={`py-0.5 ${indentClass}`}>{nameWithIssue(item)}</td>
           {orderedColumns.map(({ colKey }) => {
             const val = reportsByColKey[colKey]?.values[item.id] || 0;
@@ -791,7 +899,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
         const nextItem = visibleItems[idx + 1];
         if (!nextItem || !nextItem.isContra) {
           renderedRows.push(
-            <tr key={`${item.id}-net-value`}>
+            <tr key={`${item.id}-net-value`} data-block={block}>
               <td className={`py-0.5 pb-2 ${indentClass}`}>Net Value</td>
               {orderedColumns.map(({ colKey }) => (
                 <td key={colKey} className="py-0.5 pb-2 px-4 text-right tabular-nums">
@@ -881,15 +989,19 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
 
   return (
     <div className="space-y-3.5">
-      {browsing && fileRowsByItemId.has(browsing.itemId) && (
+      {browsing &&
+        fileRowsByItemId.get(browsing.itemId)?.some((r) => !browsing.rowId || r.rowId === browsing.rowId) && (
         <StatementAccountPicker
-          key={browsing.itemId}
+          key={`${browsing.itemId}-${browsing.rowId || ''}`}
           anchor={browsing.anchor}
           currentItemId={browsing.itemId}
           lineItems={encodableItems}
-          rows={fileRowsByItemId.get(browsing.itemId)!}
+          rows={fileRowsByItemId.get(browsing.itemId)!.filter((r) => !browsing.rowId || r.rowId === browsing.rowId)}
           usedItemIds={usedItemIds}
-          onPick={(rowId, toId) => moveRow(rowId, browsing.itemId, toId)}
+          onPick={(rowId, toId) => {
+            const row = rows.find((r) => r.rowId === rowId);
+            if (row) moveRow(row, toId);
+          }}
           onClose={() => setBrowsing(null)}
         />
       )}
@@ -952,6 +1064,17 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
               />
               Show ₱0 lines
             </label>
+            {canShowUacs && (
+              <label className="inline-flex items-center gap-2 min-h-[36px] px-2.5 text-xs sm:text-sm font-bold text-th-text cursor-pointer whitespace-nowrap select-none">
+                <input
+                  type="checkbox"
+                  checked={isUacsOn}
+                  onChange={(e) => setShowUacs(e.target.checked)}
+                  className="w-4 h-4 accent-[var(--t-accent)] cursor-pointer"
+                />
+                Show UACS codes
+              </label>
+            )}
           </div>
         </div>
 

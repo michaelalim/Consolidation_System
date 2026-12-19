@@ -13,8 +13,10 @@ import {
 import { calculateReport } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
-import { arrangeStatementRows, isOtherReceivablesGroup } from '../utils/statementRows';
-import { useShowInventoryAllowances } from '../utils/displaySettings';
+import { accountBlockHover } from '../utils/accountBlocks';
+import { arrangeStatementRows, isOtherReceivablesGroup, nextAccountBlock } from '../utils/statementRows';
+import { useEmptyLineChoices, useShowUacs } from '../utils/displaySettings';
+import { UacsCode, UacsToggleButton } from './UacsCode';
 import {
   calculateBudgetComparisonSummary,
   formatBudgetComparisonNumber,
@@ -89,7 +91,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
 }) => {
   // Default: Remove zero balance items as requested
   const [hideZeroRows, setHideZeroRows] = useState(true);
-  const showInventoryAllowances = useShowInventoryAllowances();
+  const showEmpty = useEmptyLineChoices();
+  const isUacsOn = useShowUacs();
   const [showComparative, setShowComparative] = useState(true);
   const [isCondensed, setIsCondensed] = useState(initialCondensed ?? false);
   const [internalStatement, setInternalStatement] = useState<FinancialStatementType>('position');
@@ -128,6 +131,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   const statementLineItems = useMemo(() => {
     return lineItems.filter((item) => (item.statementType || 'position') === selectedStatement);
   }, [lineItems, selectedStatement]);
+  const canShowUacs = !isCondensed && statementLineItems.some((i) => i.uacs);
+  const showUacs = canShowUacs && isUacsOn;
 
   const cashFlowsSummaryCurrent = useMemo(() => {
     return calculateCashFlowsSummary(lineItems, dataStore, selectedYear, selectedDivisionId);
@@ -288,7 +293,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
     // Include non-zero items, plus any contra items whose preceding base asset(s) are visible
     const visibleItems: LineItemDefinition[] = [];
     let baseVisible = false;
-    arrangeStatementRows(items, hideZeroRows, showInventoryAllowances, (i) =>
+    arrangeStatementRows(items, hideZeroRows, showEmpty, (i) =>
       (reportCurrent.values[i.id] || 0) !== 0 || (showComparative && (reportPrior.values[i.id] || 0) !== 0)
     ).forEach((item) => {
       const valCurr = reportCurrent.values[item.id] || 0;
@@ -315,8 +320,10 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
     let runningBaseCurr = 0;
     let runningBasePrior = 0;
     let hasContraForCurrentBase = false;
+    let block = '';
 
     visibleItems.forEach((item, idx) => {
+      block = nextAccountBlock(block, item, isAggregateContraGroup);
       const valCurr = reportCurrent.values[item.id] || 0;
       const valPrior = reportPrior.values[item.id] || 0;
 
@@ -324,7 +331,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         rows.push(
           <tr key={item.id} className="text-red-700 font-bold">
             <td className={`py-1 ${indentClass} text-red-700 font-bold`}>
-              <div>{item.name}</div>
+              <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
               <div className="text-[10pt] italic font-bold text-red-700">
                 Notice: Temporary combined depreciation — breakdown per PPE pending (excluded from Consolidated FS)
               </div>
@@ -358,9 +365,9 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       }
 
       rows.push(
-        <tr key={item.id}>
+        <tr key={item.id} data-block={block}>
           <td className={`py-0.5 ${indentClass}`}>
-            {item.name}
+            <UacsCode code={item.uacs} show={showUacs} />{item.name}
           </td>
           <td className="py-0.5 px-4 text-right tabular-nums">
             {formatFSNumber(valCurr, item.isContra)}
@@ -377,7 +384,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         const nextItem = visibleItems[idx + 1];
         if (!nextItem || !nextItem.isContra) {
           rows.push(
-            <tr key={`${item.id}-net-value`}>
+            <tr key={`${item.id}-net-value`} data-block={block}>
               <td className={`py-0.5 pb-2 ${indentClass}`}>
                 Net Value
               </td>
@@ -531,9 +538,10 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       <div className="@container w-full space-y-5">
       {/* Control Toolbar (No-Print) */}
       <div className="civic-card p-4 sm:p-5 space-y-3 no-print transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 flex-[1_1_28rem] min-w-[min(100%,18rem)]">
-            <div className="relative flex-[1_1_12rem] min-w-[min(100%,11rem)] max-w-xs">
+        {/* One row when everything fits; otherwise what is shown on top, export and print below */}
+        <div className="flex flex-col @min-[100rem]:flex-row @min-[100rem]:items-start gap-3">
+          <div data-toolbar="view" className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+            <div className="relative basis-full @min-[62rem]:basis-44 grow min-w-0 @min-[100rem]:max-w-xs">
               <Search className="w-4 h-4 text-th-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -557,11 +565,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
             {(selectedStatement === 'position' ||
               selectedStatement === 'performance' ||
               selectedStatement === 'cash_flows') && (
-              <div className="inline-flex p-1 bg-th-subtle border border-th-border rounded-lg shrink-0">
+              <div className="inline-flex flex-wrap max-w-full p-1 bg-th-subtle border border-th-border rounded-lg">
                 <button
                   type="button"
                   onClick={() => setIsCondensed(false)}
-                  className={`min-h-[32px] px-3 py-1 text-sm font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[30px] px-3 py-1 text-sm font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     !isCondensed
                       ? 'bg-th-primary text-th-primary-fg shadow-2xs'
                       : 'text-th-muted hover:text-th-text'
@@ -572,7 +580,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsCondensed(true)}
-                  className={`min-h-[32px] px-3 py-1 text-sm font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[30px] px-3 py-1 text-sm font-bold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     isCondensed
                       ? 'bg-th-primary text-th-primary-fg shadow-2xs'
                       : 'text-th-muted hover:text-th-text'
@@ -598,6 +606,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               </button>
             )}
 
+            {canShowUacs && <UacsToggleButton />}
+
             <TipsButton heading="Report Controls">
               <p>
                 Switch between <strong className="text-th-text">Detailed Report</strong> (every account) and <strong className="text-th-text">Condensed Summary</strong> (main group totals only).
@@ -608,7 +618,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
             </TipsButton>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div data-toolbar="actions" className="flex flex-wrap items-center gap-2.5 shrink-0">
             <ExportExcelMenu
               selectedStatement={selectedStatement}
               isCondensed={isCondensed}
@@ -812,7 +822,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
           onAction={onGoToEntry}
         />
       )}
-      <div key={`${selectedStatement}-${isCondensed}`} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
+      <div {...accountBlockHover} key={`${selectedStatement}-${isCondensed}`} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
         {/* Document Header */}
         <div className="text-center mb-8">
           {singleOfficeHeaderLines({
@@ -1323,7 +1333,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                         </button>
                                       )}
                                       <div className="min-w-0">
-                                        <div>{item.name}</div>
+                                        <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                       </div>
                                     </div>
@@ -1490,7 +1500,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                               trFromItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
                                   <td className="py-0.5 pl-12 align-top">
-                                    <div>{item.name}</div>
+                                    <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                   </td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1530,7 +1540,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                               trToItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
                                   <td className="py-0.5 pl-12 align-top">
-                                    <div>{item.name}</div>
+                                    <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                   </td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1602,7 +1612,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 {visSg.map((item) => (
                                   <tr key={item.id}>
                                     <td className="py-0.5 pl-18 align-top">
-                                      <div>{item.name}</div>
+                                      <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
                                       {renderNoPrintAggregationDetail(item.id)}
                                     </td>
                                     <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1648,7 +1658,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         {lossItems.filter(isItemVisible).map((item) => (
                           <tr key={item.id}>
                             <td className="pt-1.5 pb-0.5 pl-6 font-bold align-top">
-                              <div>{item.name}</div>
+                              <div><UacsCode code={item.uacs} show={showUacs} />{item.name}</div>
                               {renderNoPrintAggregationDetail(item.id)}
                             </td>
                             <td className="pt-1.5 pb-0.5 px-4 text-right font-bold tabular-nums align-top">
@@ -1849,7 +1859,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12">{item.name}</td>
+                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1868,7 +1878,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12">{item.name}</td>
+                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1891,7 +1901,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20">{item.name}</td>
+                            <td className="py-0.5 pl-20"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
                               {formatFSNumber(reportCurrent.values[item.id] || 0)}
                             </td>
@@ -1930,7 +1940,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12">{item.name}</td>
+                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1949,7 +1959,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12">{item.name}</td>
+                              <td className="py-0.5 pl-12"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1972,7 +1982,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20">{item.name}</td>
+                            <td className="py-0.5 pl-20"><UacsCode code={item.uacs} show={showUacs} />{item.name}</td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
                               {formatFSNumber(reportCurrent.values[item.id] || 0)}
                             </td>
@@ -3349,7 +3359,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                           return (
                             <tr key={item.id}>
                               <td className="py-0.5 pl-20">
-                                {item.name}
+                                <UacsCode code={item.uacs} show={showUacs} />{item.name}
                               </td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(valCurr)}

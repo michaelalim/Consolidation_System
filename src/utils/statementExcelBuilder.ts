@@ -12,7 +12,7 @@ import {
 } from './condensedCashFlows';
 import { NetAssetsSummary } from './netAssetsCalculations';
 import { arrangeStatementRows, isOtherReceivablesGroup } from './statementRows';
-import { getShowInventoryAllowances } from './displaySettings';
+import { getEmptyLineChoices, getShowUacs } from './displaySettings';
 import {
   ExcelCellSpec,
   ExcelColumnSpec,
@@ -406,6 +406,10 @@ export const buildStatementSheetSpec = (
   rows.push([]);
   rowHeights[rows.length - 1] = 12;
 
+  const showUacs = !isCondensed && getShowUacs();
+  const accountLabel = (item: LineItemDefinition): string =>
+    showUacs && item.uacs ? `${item.uacs} - ${item.name}` : item.name;
+
   const pushStdRow = (
     label: string,
     currVal: number | null,
@@ -608,7 +612,7 @@ export const buildStatementSheetSpec = (
         const isAggregateContraGroup = isOtherReceivablesGroup(items);
         const visibleItems: LineItemDefinition[] = [];
         let baseVisible = false;
-        arrangeStatementRows(items, hideZeroRows, getShowInventoryAllowances(), (i) =>
+        arrangeStatementRows(items, hideZeroRows, getEmptyLineChoices(), (i) =>
           (reportCurrent.values[i.id] || 0) !== 0 || (showComparative && (reportPrior.values[i.id] || 0) !== 0)
         ).forEach((item) => {
           if (mode === 'consolidated' && item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID) return;
@@ -654,7 +658,7 @@ export const buildStatementSheetSpec = (
             hasContra = true;
           }
 
-          pushStdRow(item.name, displayCurr, displayPrior, {
+          pushStdRow(accountLabel(item), displayCurr, displayPrior, {
             indent: indentLevel,
             bold: item.id === AGGREGATED_ACCUMULATED_DEPRECIATION_ID,
           });
@@ -776,7 +780,7 @@ export const buildStatementSheetSpec = (
               const vc = reportCurrent.values[item.id] || 0;
               const vp = reportPrior.values[item.id] || 0;
               if (hideZeroRows && vc === 0 && (!showComparative || vp === 0)) return;
-              pushStdRow(item.name, vc, vp, { indent: 2 });
+              pushStdRow(accountLabel(item), vc, vp, { indent: 2 });
             });
         });
       }
@@ -979,7 +983,7 @@ export const buildStatementSheetSpec = (
           }
           vis.forEach((item) => {
             pushStdRow(
-              item.name,
+              accountLabel(item),
               reportCurrent.values[item.id] || 0,
               reportPrior.values[item.id] || 0,
               { indent: isSub ? 3 : 2 }
@@ -1045,7 +1049,7 @@ export const buildStatementSheetSpec = (
         if (!isCondensed) {
           trFromItems.filter(isItemVisible).forEach((item) => {
             pushStdRow(
-              item.name,
+              accountLabel(item),
               reportCurrent.values[item.id] || 0,
               reportPrior.values[item.id] || 0,
               { indent: 2 }
@@ -1068,7 +1072,7 @@ export const buildStatementSheetSpec = (
         if (!isCondensed) {
           trToItems.filter(isItemVisible).forEach((item) => {
             pushStdRow(
-              item.name,
+              accountLabel(item),
               reportCurrent.values[item.id] || 0,
               reportPrior.values[item.id] || 0,
               { indent: 2 }
@@ -1106,7 +1110,7 @@ export const buildStatementSheetSpec = (
           pushStdRow(sgName, null, null, { indent: 2, bold: true });
           vis.forEach((item) => {
             pushStdRow(
-              item.name,
+              accountLabel(item),
               reportCurrent.values[item.id] || 0,
               reportPrior.values[item.id] || 0,
               { indent: 3 }
@@ -1131,7 +1135,7 @@ export const buildStatementSheetSpec = (
       lossItems.filter(isItemVisible).forEach((item) => {
         const c = reportCurrent.values[item.id] || 0;
         const p = reportPrior.values[item.id] || 0;
-        pushStdRow(item.name, c ? -Math.abs(c) : 0, p ? -Math.abs(p) : 0, {
+        pushStdRow(accountLabel(item), c ? -Math.abs(c) : 0, p ? -Math.abs(p) : 0, {
           indent: 1,
           bold: true,
         });
@@ -1354,7 +1358,7 @@ export const buildStatementSheetSpec = (
           if (hideZeroRows && vis.length === 0) return;
           if (grp === 'Financing Cash Inflows') {
             vis.forEach((item) =>
-              pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
                 indent: 2,
               })
             );
@@ -1362,7 +1366,7 @@ export const buildStatementSheetSpec = (
           }
           if (isDirectLeafGroup(grp, grpItems)) {
             vis.forEach((item) =>
-              pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
                 indent: 2,
               })
             );
@@ -1370,7 +1374,7 @@ export const buildStatementSheetSpec = (
           }
           pushStdRow(grp, null, null, { indent: 2, bold: true });
           vis.forEach((item) =>
-            pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+            pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
               indent: 3,
             })
           );
@@ -1388,7 +1392,7 @@ export const buildStatementSheetSpec = (
           if (hideZeroRows && vis.length === 0) return;
           if (grp === 'Financing Cash Outflows') {
             vis.forEach((item) =>
-              pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
                 indent: 2,
               })
             );
@@ -1396,7 +1400,7 @@ export const buildStatementSheetSpec = (
           }
           if (isDirectLeafGroup(grp, grpItems)) {
             vis.forEach((item) =>
-              pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+              pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
                 indent: 2,
               })
             );
@@ -1404,7 +1408,7 @@ export const buildStatementSheetSpec = (
           }
           pushStdRow(grp, null, null, { indent: 2, bold: true });
           vis.forEach((item) =>
-            pushStdRow(item.name, reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
+            pushStdRow(accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
               indent: 3,
             })
           );

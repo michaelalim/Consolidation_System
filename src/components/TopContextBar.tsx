@@ -25,7 +25,7 @@ interface TopContextBarProps {
   onToggleAudit: () => void;
   isBalanced: boolean;
   failedChecksCount: number;
-  passedChecksCount: number;
+  /** How many checks the panel lists, so the button and the panel show the same number */
   totalChecksCount: number;
   isFullWidth?: boolean;
 }
@@ -43,7 +43,6 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
   onToggleAudit,
   isBalanced,
   failedChecksCount,
-  passedChecksCount,
   totalChecksCount,
   isFullWidth = false,
 }) => {
@@ -217,13 +216,13 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
                 ? 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
                 : 'bg-amber-100 dark:bg-amber-950/80 text-amber-950 dark:text-amber-200 border-amber-400 dark:border-amber-700 hover:bg-amber-200/80'
             }`}
-            title="Inspect the 6 cross-statement audit checks"
+            title={`See the ${totalChecksCount} checks between statements`}
           >
             <Scale className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline tabular-nums">
               {isBalanced
                 ? `All ${totalChecksCount} checks passed`
-                : `${failedChecksCount} check${failedChecksCount === 1 ? '' : 's'} need attention`}
+                : `${failedChecksCount} check${failedChecksCount === 1 ? ' needs' : 's need'} attention`}
             </span>
           </button>
 

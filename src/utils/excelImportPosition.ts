@@ -110,6 +110,8 @@ export interface ExtractedPositionRow {
   subAccountOf?: { parentItemId: string; parentLabel: string };
   /** The value read from Excel, kept the first time the user types a different amount. */
   originalAmountsByTargetId?: Record<string, number | null>;
+  /** What a remembered account for this line is saved under. Not set when the app decides the account itself. */
+  aliasKey?: string;
   isSummaryRow: boolean;
   isLumpedDepreciation?: boolean;
   summaryReason?: string;
@@ -165,9 +167,10 @@ export function loadSavedPositionAliases(
 export function savePositionAlias(
   excelLabel: string,
   lineItemId: string,
-  statementType: StatementType = 'position'
+  statementType: StatementType = 'position',
+  aliasKey?: string
 ): Record<string, string> {
-  const key = normalizeAliasKey(excelLabel);
+  const key = aliasKey || normalizeAliasKey(excelLabel);
   const current = loadSavedPositionAliases(statementType);
   if (!key) return current;
   const next = { ...current, [key]: lineItemId };
@@ -177,6 +180,38 @@ export function savePositionAlias(
     // ignore storage quota errors
   }
   return next;
+}
+
+/**
+ * The key of a remembered account. Where the statement has sections, the section is part of it, so
+ * "Machinery" under depreciation and "Machinery" under repairs are remembered separately.
+ */
+function buildRowAliasKey(
+  raw: {
+    rawName: string;
+    perfContext?: PerfSectionContext;
+    perfSubContext?: PerfSubContext;
+    cashContext?: CashFlowSectionContext;
+    cashGroupContext?: string;
+    netAssetsContext?: NetAssetsSectionContext;
+  },
+  matched: LineItemDefinition | null
+): string | undefined {
+  const name = normalizeAliasKey(raw.rawName);
+  if (!name) return undefined;
+  const section = raw.perfContext || raw.cashContext || raw.netAssetsContext;
+  if (!section) return name;
+  // The last heading read can be an unrelated one, so it counts only when the account belongs under it
+  const inRepairs = raw.perfSubContext === 'REPAIRS' && matched?.subgroup === 'Repairs and Maintenance';
+  const inSupplies = raw.perfSubContext === 'SUPPLIES' && matched?.subgroup === 'Supplies and Materials Expenses';
+  const part = raw.perfContext
+    ? inRepairs || inSupplies
+      ? raw.perfSubContext
+      : undefined
+    : raw.cashGroupContext && matched?.group === raw.cashGroupContext
+      ? raw.cashGroupContext
+      : undefined;
+  return `${name}@${section}${part ? `/${part}` : ''}`;
 }
 
 export function normalizeAliasKey(text: string): string {
@@ -6442,6 +6477,23 @@ export function extractPositionRowsFromSheet(
         recommendation.bestItem && recommendation.confidence >= 66 ? recommendation.bestItem.id : '';
     }
 
+    const isDecidedByApp =
+      isSummaryRow ||
+      (isLumpedDepreciation && Boolean(aggregatedDepItem)) ||
+      (raw.inEquitySection && Boolean(equityLineItemDef)) ||
+      umbrellaRes?.mode === 'parent' ||
+      umbrellaRes?.mode === 'parent_own';
+    const aliasKey = isDecidedByApp ? undefined : buildRowAliasKey(raw, recommendation.bestItem);
+    // An account the user chose for this line in this section wins over every automatic match
+    const rememberedItem =
+      aliasKey && savedAliases[aliasKey]
+        ? encodableItems.find((i) => i.id === savedAliases[aliasKey])
+        : undefined;
+    if (rememberedItem) {
+      recommendation = { bestItem: rememberedItem, confidence: 100, matchType: 'alias', alternatives: [] };
+      autoSelectedId = rememberedItem.id;
+    }
+
     finalRows.push({
       rowId: `xl-row-${raw.excelRowNumber}`,
       excelRowNumber: raw.excelRowNumber,
@@ -6452,6 +6504,7 @@ export function extractPositionRowsFromSheet(
       sourceColLetter: raw.sourceColLetter,
       indentScore: raw.indentScore,
       amountsByTargetId,
+      aliasKey,
       isSummaryRow,
       isLumpedDepreciation,
       summaryKind,
