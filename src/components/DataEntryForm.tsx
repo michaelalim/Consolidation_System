@@ -120,6 +120,8 @@ interface DataEntryFormProps {
   onDeleteAllDivisionAmounts: (year: string, divisionId: string) => void;
   onNavigateToViewFS: () => void;
   onAddLineItemPrompt: (name: string, group: string) => void;
+  /** Adds an account right away (used when breaking down combined depreciation in the upload review). */
+  onAddLineItem?: (item: Omit<LineItemDefinition, 'id' | 'order'>, afterId?: string) => string;
   onDeleteLineItemPrompt: (item: LineItemDefinition) => void;
   selectedStatement?: FinancialStatementType;
   onSelectStatement?: (stmt: FinancialStatementType) => void;
@@ -152,6 +154,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   onDeleteAllDivisionAmounts,
   onNavigateToViewFS,
   onAddLineItemPrompt,
+  onAddLineItem,
   onDeleteLineItemPrompt,
   selectedStatement: controlledStatement,
   onSelectStatement,
@@ -1589,6 +1592,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         dataStore={dataStore}
         encodableItems={excelImportEncodableItems}
         allLineItems={lineItems}
+        onAddLineItem={onAddLineItem}
         onClose={() =>
           setPositionImportModal({ isOpen: false, workbook: null, fileName: '' })
         }

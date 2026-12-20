@@ -67,3 +67,36 @@ test('A missing account can be added while breaking down', async ({ page }) => {
   expect(solarId && saved[solarId]).toBe(80_000);
   expect(saved.acc_dep_aggregated_ppe).toBe(0);
 });
+
+test('Combined depreciation can be broken down in the upload review, before saving', async ({ page }) => {
+  await openWithAmounts(page, {});
+  await page.locator('nav button:visible', { hasText: 'Encode & Upload Data' }).first().click();
+  await page.locator('input[type=file]').first().setInputFiles('tests/e2e/fixtures/combined-depreciation.xlsx');
+  const ok = page.getByRole('button', { name: 'OK, continue' });
+  await ok.click();
+
+  await page.getByRole('button', { name: 'Break down FY 2026' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Break down the combined depreciation' });
+  await dialog.getByLabel('Buildings', { exact: true }).fill('150,000');
+  await dialog.getByLabel('School Buildings', { exact: true }).fill('50,000');
+  await dialog.getByRole('button', { name: 'Save breakdown' }).click();
+
+  // FY 2025 still has its combined amount; break it down too
+  await expect(page.getByRole('button', { name: 'Break down FY 2026' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Break down FY 2025' }).click();
+  await dialog.getByLabel('Buildings', { exact: true }).fill('100,000');
+  await dialog.getByRole('button', { name: 'Put the rest here' }).nth(1).click();
+  await dialog.getByRole('button', { name: 'Save breakdown' }).click();
+  await expect(page.getByText('Depreciation is one total in this file.')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Save FY 2026 & FY 2025' }).click();
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('deped_ro6_fs_data_v1') || '{}')))
+    .toMatchObject({
+      '2026': { [OFFICE]: { acc_dep_buildings: 150_000, acc_dep_school_buildings: 50_000 } },
+      '2025': { [OFFICE]: { acc_dep_buildings: 100_000, acc_dep_school_buildings: 50_000 } },
+    });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('deped_ro6_fs_data_v1') || '{}'));
+  expect(saved['2026'][OFFICE].acc_dep_aggregated_ppe ?? 0).toBe(0);
+  expect(saved['2025'][OFFICE].acc_dep_aggregated_ppe ?? 0).toBe(0);
+});
