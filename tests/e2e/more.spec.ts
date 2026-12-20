@@ -4,7 +4,7 @@ import { openWithAmounts, openSingleOfficeReport, BALANCED, OFFICE } from './hel
 test('Status Board copies the list of offices not done', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openWithAmounts(page, BALANCED);
-  await page.locator('nav button:visible', { hasText: 'Status Board' }).first().click();
+  await page.locator('nav button:visible', { hasText: 'Check & Compare' }).first().click();
   await page.getByRole('button', { name: 'Copy list of offices not done' }).click();
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
   const text = await page.evaluate(() => navigator.clipboard.readText());
@@ -21,7 +21,7 @@ test('Single Office Report: empty earlier year, and amounts changed since last o
   await expect(page.getByText(/changed since you last opened/)).toHaveCount(0);
 
   // A change recorded after this visit is reported next time
-  await page.locator('nav button:visible', { hasText: 'Status Board' }).first().click();
+  await page.locator('nav button:visible', { hasText: 'Check & Compare' }).first().click();
   await page.evaluate((office) => {
     const log = JSON.parse(localStorage.getItem('deped_ro6_change_log_v1') || '[]');
     log.unshift({ t: new Date(Date.now() + 60_000).toISOString(), source: 'Typed an amount', lines: [['2026', office, 'cash_bank_current_acct', 1, 2]] });
@@ -49,8 +49,7 @@ test('Keyboard shortcuts: list opens with ?, Alt+3 shows Cash Flows', async ({ p
 test('Data Health Check lists problems with what to do', async ({ page }) => {
   await openWithAmounts(page, { ...BALANCED, cash_bank_current_acct: 900_000 });
   await page.getByRole('button', { name: 'Settings' }).first().click();
-  await page.getByRole('button', { name: 'Remind me later' }).click();
-  await page.getByRole('button', { name: 'Data Health Check' }).click();
+  await page.getByRole('tab', { name: 'Health check', exact: true }).click();
   await page.getByRole('button', { name: 'Check my data' }).click();
   await expect(page.getByText('No backup has been made on this computer.')).toBeVisible();
   await expect(page.getByText(/Iloilo City Division, FY 2026: the Balance Sheet does not balance/)).toBeVisible();

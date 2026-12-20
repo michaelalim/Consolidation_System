@@ -5,7 +5,7 @@ Last updated: 2026-12-20.
 
 ## Waiting on you (decisions)
 
-- [ ] **Status Board defaults to confirm:** added beside Compare Offices (not replacing it); "Done" = saved and its cross-statement checks match; locked year shows a "Final" badge; printable. Change if the user prefers otherwise.
+- [ ] **Status Board defaults to confirm:** now a tab of Check & Compare (with Compare offices and Year to year); "Done" = saved and its cross-statement checks match; locked year shows a "Final" badge; printable. Change if the user prefers otherwise.
 
 - [ ] **Remove accounts that aren't in the UACS chart?** Review them first with **Settings → Accounts List → Without UACS**. Known ones: "Bank Transaction Fees", "Bank Charges" (Financial Expenses) and "Depreciation - Office Equipment" (the chart has Office Equipment as 5050105002). Kept for now so saved amounts stay visible.
 - [ ] **Lump-sum account 5010499014** (Settings → Accounts List → Income & Expenses, search 5010499014): "Filling" (like 007) or "Filing" (as in the chart image)? User can also fix it with Modify.
@@ -13,7 +13,7 @@ Last updated: 2026-12-20.
 ## Ready to do
 
 - [ ] **Bring to the RO Consolidation App when asked:** notes on accounts and the Notes page, Status Board copy list and lock reminder, report notices (changed since last opened, empty earlier year), keyboard shortcuts, Data Health Check, amount in words and the 10× check, same-file warning, upload-review differences, Recently opened, close-without-saving in the other windows, back up before closing. All are Region VI app only for now.
-- [ ] **User Guide pictures** still show the old app name and the removed Easy view tick box in the left menu; retake them when convenient.
+- [ ] **User Guide pictures** still show the old app name, the removed Easy view tick box, the old 9-item left menu and the "Edit accounts & amounts" switch in the upload review; retake them when convenient.
 
 - [ ] **Regional Office (RO) Consolidation App:** check with the user: fund headings read "Regular Fund", "Provident Fund", "RELC Fund", "Trust Fund" on the line where "All Funds" goes (an added fund is shown with "Fund" after its name unless it already says Fund). The consolidated report uses the Regional Office heading with "All Funds" (no "Consolidated"). Excel uploads pick the fund from a fund name in the file's heading, sheet tab or file name. In the Fund Statements User Guide, pictures 1, 2, 6, 8, 9 and 10 come from the Regional Office (RO) Consolidation App; pictures 3, 4, 5 and 7 still show the Region VI app.
 - [ ] **Test the RO Consolidation App installers** on Windows and Mac: installs beside the Region VI app, keeps its own data, backups go to Documents → DepEd Fund Statements Backups.
@@ -21,7 +21,7 @@ Last updated: 2026-12-20.
 - [ ] **Update notice for the desktop app:** to switch it on, create the public updates project and the `UPDATES_REPO` variable + `UPDATES_TOKEN` secret (steps in README → Who can download). Until then the app can't see new versions because this project is private.
 - [ ] **Account list in its own file (not done):** the 400 KB account list is needed the moment the app starts, so splitting it out would not make the app open faster. Revisit only if start-up feels slow.
 
-- [x] **Official data:** committed as `data/starting-data.json` (backup of 2026-12-20: FY 2024 and FY 2025, all nine offices, 12 notes). Replace it the same way when a newer official backup is ready.
+- [x] **Official data:** committed as `data/starting-data.json` (backup of 2026-12-20: FY 2024 and FY 2025, all nine offices, 12 notes; FY 2024 and FY 2025 locked). Replace it the same way when a newer official backup is ready.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **Windows build is slow (~11 min)**, mostly the Portable .exe. Drop it if nobody needs it.

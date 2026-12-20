@@ -250,7 +250,7 @@ export const StatementAccountPicker: React.FC<StatementAccountPickerProps> = ({
             Leave this line out of the upload
           </button>
           <span className="text-xs text-th-muted">
-            The statement may stop balancing. To bring it back, tick it again in Edit accounts &amp; amounts.
+            The statement may stop balancing. To bring it back, tick it again in the rows of your file.
           </span>
         </div>
       )}

@@ -144,3 +144,26 @@ test('A new install starts with the official data', async ({ page }) => {
   // The change history of the computer it came from is not brought along
   expect(await page.evaluate(() => localStorage.getItem('deped_ro6_change_log_v1'))).toBeNull();
 });
+
+test('FY 2024 and FY 2025 come locked, also on a computer that already had data, and can be unlocked', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('deped_ro6_tour_done_v1', '1'));
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  const locked = () => page.evaluate(() => JSON.parse(localStorage.getItem('deped_ro6_locked_years_v1') || '[]'));
+  expect(await locked()).toEqual(['2024', '2025']);
+
+  // A computer that already had data before this version: locked once on the next start
+  await page.evaluate(() => {
+    localStorage.removeItem('deped_ro6_locked_years_v1');
+    localStorage.removeItem('deped_ro6_official_locks_applied_v1');
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  expect(await locked()).toEqual(['2024', '2025']);
+
+  // Unlocking stays unlocked after the next start
+  await page.evaluate(() => localStorage.setItem('deped_ro6_locked_years_v1', '["2024"]'));
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  expect(await locked()).toEqual(['2024']);
+});

@@ -989,17 +989,6 @@ interface ExcelPositionImportModalProps {
   /** Adds an account right away; returns its id (used by "Break down into PPE accounts"). */
   onAddLineItem?: (item: Omit<LineItemDefinition, 'id' | 'order'>, afterId?: string) => string;
   onClose: () => void;
-  onStageToBatch: (
-    targetYear: string,
-    entries: {
-      lineItemId: string;
-      rawText: string;
-      amount: string;
-      aggregationRecord?: DivisionAggregationRecord;
-    }[],
-    targetStatement?: StatementType,
-    targetDivisionId?: string
-  ) => void;
   onSaveYearsDirectly: (
     savesByYear: {
       year: string;
@@ -1033,7 +1022,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   allLineItems,
   onAddLineItem,
   onClose,
-  onStageToBatch,
   onSaveYearsDirectly,
   onSaveMultiStatementWorkbook,
 }) => {
@@ -1053,7 +1041,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   const [pendingSaveConfirmAction, setPendingSaveConfirmAction] = useState<
     | null
     | { type: 'save_all' }
-    | { type: 'stage_target'; target: YearImportColumnTarget }
   >(null);
   const [sheetPlans, setSheetPlans] = useState<SheetImportPlanItem[]>([]);
   const [isSheetPlanTableOpen, setIsSheetPlanTableOpen] = useState<boolean>(true);
@@ -3072,7 +3059,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           editable: false,
           value: null,
           changed: false,
-          reason: 'This amount comes from more than one row of your file. Change it in Edit accounts & amounts.',
+          reason: 'This amount comes from more than one row of your file. Change it in the rows of your file.',
         };
       }
       if (matches.length === 1) {
@@ -3748,184 +3735,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     }
   };
 
-  const handleStageTargetToBatch = (
-    target: YearImportColumnTarget,
-    divisionIdOverride?: string
-  ) => {
-    if (activeSheetStatement === 'budget_comparison' || unconfirmedTypoPlans.length > 0) return;
-    const resolvedDivisionId = divisionIdOverride || effectiveDivisionId;
-    commitRememberedAliases();
-    const stagedPayload: {
-      lineItemId: string;
-      rawText: string;
-      amount: string;
-      aggregationRecord?: DivisionAggregationRecord;
-    }[] = [];
-
-    const matchedBucketByItemId = new Map<
-      string,
-      {
-        itemDef: LineItemDefinition;
-        totalAmount: number;
-        rows: { row: ExtractedPositionRow; amount: number; aggRec?: DivisionAggregationRecord }[];
-      }
-    >();
-
-    let stagedBegCash2024 = false;
-    let stagedBegNa2024 = false;
-
-    rows.forEach((r) => {
-      if (!r.included) return;
-      if (
-        (activeSheetStatement === 'cash_flows' &&
-          r.selectedLineItemId === 'cf-sum-beg-cash' &&
-          target.targetYear !== '2024') ||
-        (activeSheetStatement === 'net_assets' &&
-          r.selectedLineItemId === 'na-beg-balance' &&
-          target.targetYear !== '2024')
-      ) {
-        return;
-      }
-      const amt = r.amountsByTargetId[target.id];
-      const isManualOverride2024BegCash =
-        activeSheetStatement === 'cash_flows' &&
-        target.targetYear === '2024' &&
-        r.selectedLineItemId === 'cf-sum-beg-cash' &&
-        manualBegCash2024 !== null;
-      const isManualOverride2024BegNa =
-        activeSheetStatement === 'net_assets' &&
-        target.targetYear === '2024' &&
-        r.selectedLineItemId === 'na-beg-balance' &&
-        manualBegNetAssets2024 !== null;
-      if (
-        !isManualOverride2024BegCash &&
-        !isManualOverride2024BegNa &&
-        (amt === null || amt === undefined || Math.abs(amt) < 0.005)
-      ) {
-        return;
-      }
-      const itemDef = r.selectedLineItemId ? itemById.get(r.selectedLineItemId) : undefined;
-      const effectiveAmt = isManualOverride2024BegCash
-        ? manualBegCash2024!
-        : isManualOverride2024BegNa
-        ? manualBegNetAssets2024!
-        : (amt ?? 0);
-      const normalizedAmt = itemDef?.isContra ? Math.abs(effectiveAmt) : effectiveAmt;
-      const aggRec =
-        itemDef && r.aggregationBreakdown
-          ? buildDivisionAggregationRecordForTarget(r, target.id, itemDef, fileName) || undefined
-          : undefined;
-      if (itemDef?.id === 'cf-sum-beg-cash') {
-        stagedBegCash2024 = true;
-      }
-      if (itemDef?.id === 'na-beg-balance') {
-        stagedBegNa2024 = true;
-      }
-
-      if (itemDef) {
-        const existingBucket = matchedBucketByItemId.get(itemDef.id);
-        if (existingBucket) {
-          existingBucket.totalAmount =
-            Math.round((existingBucket.totalAmount + normalizedAmt) * 10000) / 10000;
-          existingBucket.rows.push({ row: r, amount: normalizedAmt, aggRec });
-        } else {
-          matchedBucketByItemId.set(itemDef.id, {
-            itemDef,
-            totalAmount: normalizedAmt,
-            rows: [{ row: r, amount: normalizedAmt, aggRec }],
-          });
-        }
-      } else {
-        stagedPayload.push({
-          lineItemId: '',
-          rawText: r.rawName,
-          amount: formatAccounting(normalizedAmt),
-        });
-      }
-    });
-
-    matchedBucketByItemId.forEach(({ itemDef, totalAmount, rows: contributingRows }) => {
-      let combinedAggRecord: DivisionAggregationRecord | undefined;
-      if (contributingRows.length > 1) {
-        const components = contributingRows.flatMap(({ row, amount, aggRec }) => {
-          if (aggRec && aggRec.components.length > 0) {
-            return aggRec.components;
-          }
-          return [
-            {
-              label: row.cleanedName || row.rawName,
-              amount: Math.round(amount * 10000) / 10000,
-              isParentOriginal: false,
-              excelRowNumber: row.excelRowNumber,
-            },
-          ];
-        });
-        const rowRefs = contributingRows
-          .map(({ row }) =>
-            row.rowId.startsWith('manual-row-')
-              ? row.cleanedName || row.rawName || 'Manual Line'
-              : `${row.cleanedName || row.rawName} (Row ${row.excelRowNumber})`
-          )
-          .join(' + ');
-        const wasAcceptedDup = Boolean(acceptedDuplicateItemIds[itemDef.id]);
-        combinedAggRecord = {
-          lineItemId: itemDef.id,
-          lineItemName: itemDef.name,
-          wasAggregated: true,
-          aggregationReason: 'duplicate_entries',
-          aggregationNote: wasAcceptedDup
-            ? `Aggregated because duplicate entries were accepted (${rowRefs}).`
-            : `Aggregated from ${contributingRows.length} duplicate entries mapped to ${itemDef.name} (${rowRefs}).`,
-          totalAmount: Math.round(totalAmount * 10000) / 10000,
-          parentOriginalAmount: 0,
-          components,
-          sourceFileName: fileName,
-          updatedAt: new Date().toISOString(),
-        };
-      } else {
-        combinedAggRecord = contributingRows[0]?.aggRec;
-      }
-
-      stagedPayload.push({
-        lineItemId: itemDef.id,
-        rawText: itemDef.name,
-        amount: formatAccounting(totalAmount),
-        aggregationRecord: combinedAggRecord,
-      });
-    });
-
-    if (
-      activeSheetStatement === 'cash_flows' &&
-      target.targetYear === '2024' &&
-      manualBegCash2024 !== null &&
-      !stagedBegCash2024
-    ) {
-      const begDef = itemById.get('cf-sum-beg-cash');
-      stagedPayload.push({
-        lineItemId: 'cf-sum-beg-cash',
-        rawText: begDef ? begDef.name : 'Cash and Cash Equivalents, January 1',
-        amount: formatAccounting(manualBegCash2024),
-      });
-    }
-
-    if (
-      activeSheetStatement === 'net_assets' &&
-      target.targetYear === '2024' &&
-      manualBegNetAssets2024 !== null &&
-      !stagedBegNa2024
-    ) {
-      const begDef = itemById.get('na-beg-balance');
-      stagedPayload.push({
-        lineItemId: 'na-beg-balance',
-        rawText: begDef ? begDef.name : 'Balance at January 1',
-        amount: formatAccounting(manualBegNetAssets2024),
-      });
-    }
-
-    onStageToBatch(target.targetYear, stagedPayload, activeSheetStatement, resolvedDivisionId);
-    onClose();
-  };
-
   const handleSaveAllIncludedSheets = (divisionIdOverride?: string) => {
     if (!workbook || unconfirmedTypoPlans.length > 0 || includedPlans.length === 0) return;
     const resolvedDivisionId = divisionIdOverride || effectiveDivisionId;
@@ -4281,14 +4090,6 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   );
   const showDivisionConfirmPrompt =
     hasClassifiedDivisionMismatch && !isDivisionConfirmed;
-
-  const requestStageTargetWithDivisionCheck = (target: YearImportColumnTarget) => {
-    if (showDivisionConfirmPrompt) {
-      setPendingSaveConfirmAction({ type: 'stage_target', target });
-      return;
-    }
-    handleStageTargetToBatch(target);
-  };
 
   const requestSaveAllWithDivisionCheck = () => {
     if (showDivisionConfirmPrompt) {
@@ -4668,6 +4469,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             <section className="space-y-3.5">
               <div className="bg-th-subtle border border-th-border-strong rounded-xl p-3 sm:px-4 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                  {IS_FUNDS_APP ? (
                   <div className="inline-flex items-center gap-1 p-1 bg-th-surface border border-th-border-strong rounded-xl shrink-0">
                     <button
                       type="button"
@@ -4694,6 +4496,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       <span>Edit accounts &amp; amounts</span>
                     </button>
                   </div>
+                  ) : (
+                  <ReviewViewLink mode={step3ViewMode} onChange={setStep3ViewMode} />
+                  )}
 
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-th-muted min-w-0">
                     <span className="font-semibold text-th-text truncate max-w-[200px]" title={selectedSheetName}>
@@ -5239,6 +5044,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
               {/* Left: Primary View Switcher (Draft FS Default vs Add / Edit Line Items) */}
               <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                {IS_FUNDS_APP ? (
                 <div className="inline-flex items-center gap-1 p-1 bg-th-surface border border-th-border-strong rounded-xl shrink-0">
                   <button
                     type="button"
@@ -5265,6 +5071,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     <span>Edit accounts &amp; amounts ({stats.total})</span>
                   </button>
                 </div>
+                ) : (
+                <ReviewViewLink mode={step3ViewMode} onChange={setStep3ViewMode} />
+                )}
 
                 {/* Compact Match Metrics */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-th-muted min-w-0">
@@ -7304,15 +7113,10 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 <button
                   type="button"
                   onClick={() => {
-                    const action = pendingSaveConfirmAction;
                     setTargetDivisionId(divisionId);
                     setIsDivisionConfirmed(true);
                     setPendingSaveConfirmAction(null);
-                    if (action.type === 'stage_target') {
-                      handleStageTargetToBatch(action.target, divisionId);
-                    } else {
-                      handleSaveAllIncludedSheets(divisionId);
-                    }
+                    handleSaveAllIncludedSheets(divisionId);
                   }}
                   className="px-4 py-2 min-h-[40px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-xl cursor-pointer transition-colors"
                 >
@@ -7321,22 +7125,17 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 <button
                   type="button"
                   onClick={() => {
-                    const action = pendingSaveConfirmAction;
                     const chosenId = effectiveDivisionId;
                     setIsDivisionConfirmed(true);
                     setPendingSaveConfirmAction(null);
-                    if (action.type === 'stage_target') {
-                      handleStageTargetToBatch(action.target, chosenId);
-                    } else {
-                      handleSaveAllIncludedSheets(chosenId);
-                    }
+                    handleSaveAllIncludedSheets(chosenId);
                   }}
                   className="inline-flex items-center gap-1.5 px-5 py-2 min-h-[40px] text-sm font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs cursor-pointer transition-colors"
                 >
                   <Check className="w-4 h-4 shrink-0" />
                   <span>
                     Confirm &amp;{' '}
-                    {pendingSaveConfirmAction.type === 'stage_target' ? 'Load' : 'Save'} to{' '}
+                    Save to{' '}
                     {effectiveDivisionName}
                   </span>
                 </button>
@@ -7348,7 +7147,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                 {hasTypoGateBlock ? (
                   <span className="text-amber-800 dark:text-amber-300 font-bold">
                     Confirm or skip {unconfirmedTypoPlans.length} misspelled sheet title
-                    {unconfirmedTypoPlans.length === 1 ? '' : 's'} above before saving or loading.
+                    {unconfirmedTypoPlans.length === 1 ? '' : 's'} above before saving.
                   </span>
                 ) : includedPlans.length === 0 ? (
                   'Select at least one detailed sheet above to continue.'
@@ -7424,24 +7223,11 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                           !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
                       }
                       onClick={requestSaveAllWithDivisionCheck}
-                      className="px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover disabled:opacity-50 border border-th-border-strong rounded-xl cursor-pointer transition-colors"
-                    >
-                      Save Directly (FY {selectedYear})
-                    </button>
-                    <button
-                      type="button"
-                      disabled={
-                        hasTypoGateBlock ||
-                        includedPlans.length === 0 ||
-                        (stats.includedCount === 0 &&
-                          !(activeSheetStatement === 'cash_flows' && hasEnabled2024Target && manualBegCash2024 !== null) &&
-                          !(activeSheetStatement === 'net_assets' && hasEnabled2024Target && manualBegNetAssets2024 !== null))
-                      }
-                      onClick={() => requestStageTargetWithDivisionCheck(activeYearTarget)}
                       className="px-5 py-2.5 min-h-[42px] text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
                     >
-                      Load {stats.includedCount} Rows to Form
+                      Save FY {selectedYear}
                     </button>
+
                   </>
                 ) : (
                   <>
@@ -7743,3 +7529,33 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     </div>
   );
 };
+
+/** Region VI: the statement is the review; the file's rows open only when needed. */
+function ReviewViewLink({
+  mode,
+  onChange,
+}: {
+  mode: 'draft' | 'accounts';
+  onChange: (m: 'draft' | 'accounts') => void;
+}) {
+  return mode === 'draft' ? (
+    <button
+      type="button"
+      onClick={() => onChange('accounts')}
+      title="Only needed when something can't be fixed on the statement"
+      className="inline-flex items-center gap-1.5 min-h-[34px] px-1 text-sm font-bold text-th-accent-text underline underline-offset-2 hover:opacity-80 cursor-pointer whitespace-nowrap"
+    >
+      <ListChecks className="w-4 h-4 shrink-0" />
+      Show the rows of my file
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={() => onChange('draft')}
+      className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg text-sm font-bold bg-th-accent text-th-accent-fg hover:bg-th-accent-hover cursor-pointer whitespace-nowrap"
+    >
+      <FileText className="w-4 h-4 shrink-0" />
+      Back to the statement
+    </button>
+  );
+}

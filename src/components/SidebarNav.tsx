@@ -129,11 +129,25 @@ export const PAGE_INFO: Record<
   },
 };
 
-const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
-  { heading: 'Enter data', items: ['entry'] },
-  { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix', 'status', 'changes', ...(IS_FUNDS_APP ? [] : (['notes'] as ActiveTab[]))] },
-  { heading: 'Help', items: ['install'] },
-];
+/** Region VI: Status, Compare offices and Year to year share one menu item. */
+export const CHECK_TABS: ActiveTab[] = ['status', 'matrix', 'changes'];
+export const CHECK_INFO = {
+  label: 'Check & Compare',
+  description: 'Status · Compare offices · Year to year',
+  icon: ClipboardCheck,
+};
+export const isCheckTab = (tab: ActiveTab) => !IS_FUNDS_APP && CHECK_TABS.includes(tab);
+
+const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = IS_FUNDS_APP
+  ? [
+      { heading: 'Enter data', items: ['entry'] },
+      { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix', 'status', 'changes'] },
+      { heading: 'Help', items: ['install'] },
+    ]
+  : [
+      { heading: 'Enter data', items: ['entry'] },
+      { heading: 'View reports', items: ['divisional', 'consolidated', 'status', 'notes'] },
+    ];
 
 const TEXT_SCALE_OPTIONS: { id: TextScaleMode; label: string; title: string }[] = [
   { id: 'small', label: 'A-', title: 'Small text size' },
@@ -199,9 +213,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               </div>
               <ul className="space-y-1">
                 {group.items.map((id) => {
-                  const item = PAGE_INFO[id];
+                  const isCheck = isCheckTab(id);
+                  const item = isCheck ? CHECK_INFO : PAGE_INFO[id];
                   const Icon = item.icon;
-                  const isActive = activeTab === id;
+                  const isActive = isCheck ? isCheckTab(activeTab) : activeTab === id;
                   return (
                     <li key={id}>
                       <button
@@ -321,9 +336,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           >
             <BookOpen className={`w-5 h-5 shrink-0 ${activeTab === 'about' ? 'text-th-accent-fg' : 'text-th-primary-fg/75'}`} />
             <span className="min-w-0">
-              <span className="block text-sm font-semibold leading-snug">About &amp; User Guide</span>
+              <span className="block text-sm font-semibold leading-snug">{IS_FUNDS_APP ? <>About &amp; User Guide</> : <>Help &amp; User Guide</>}</span>
               <span className={`block text-xs leading-snug ${activeTab === 'about' ? 'text-th-accent-fg/85' : 'text-th-primary-fg/65'}`}>
-                Picture steps for using the app
+                {IS_FUNDS_APP ? 'Picture steps for using the app' : 'Picture steps, installing, feedback'}
               </span>
             </span>
           </button>

@@ -45,6 +45,7 @@ const PERSONAL_KEYS = new Set([
   'deped_ro6_tour_done_v1',
   'deped_ro6_last_backup_v1',
   'deped_ro6_last_file_backup_v1',
+  'deped_ro6_official_locks_applied_v1',
   'deped_ro6_backup_reminder_snooze_v1',
   'deped_ro6_update_notice_dismissed_v1',
 ]);
@@ -420,6 +421,23 @@ export const OFFICIAL_DATA: AppBackup | null = (() => {
 })();
 
 /**
+ * Years locked (finished) in the official data are locked on computers that already have data
+ * too, once per official data file: unlocking one in Settings → Finished years stays unlocked.
+ */
+const KEY_LOCKED_YEARS = 'deped_ro6_locked_years_v1';
+const KEY_OFFICIAL_LOCKS_APPLIED = 'deped_ro6_official_locks_applied_v1';
+function applyOfficialLocks(official: Record<string, string>) {
+  const officialYears = readJson<string[]>(official[KEY_LOCKED_YEARS], []);
+  if (!Array.isArray(officialYears) || officialYears.length === 0) return;
+  const stamp = `${OFFICIAL_DATA?.createdAt}|${officialYears.join(',')}`;
+  if (localStorage.getItem(KEY_OFFICIAL_LOCKS_APPLIED) === stamp) return;
+  const mine = readJson<string[]>(localStorage.getItem(KEY_LOCKED_YEARS), []);
+  const next = Array.from(new Set([...(Array.isArray(mine) ? mine : []), ...officialYears].map(String))).sort();
+  localStorage.setItem(KEY_LOCKED_YEARS, JSON.stringify(next));
+  localStorage.setItem(KEY_OFFICIAL_LOCKS_APPLIED, stamp);
+}
+
+/**
  * Runs once when the app starts, before anything is read:
  * - a brand-new install (nothing saved yet) starts with the official data;
  * - every copy picks up the official remembered Excel matches it doesn't have yet.
@@ -432,8 +450,10 @@ export function applyStartingData() {
     if (isFreshInstall) {
       restoreReplaceAll(OFFICIAL_DATA, false);
       localStorage.setItem(KEY_STARTING_APPLIED, OFFICIAL_DATA.createdAt);
+      applyOfficialLocks(OFFICIAL_DATA.data);
     } else {
       mergeAliases(OFFICIAL_DATA.data);
+      applyOfficialLocks(OFFICIAL_DATA.data);
     }
   } catch {
     // Storage can be blocked; the app still opens, just without the official data

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { IS_FUNDS_APP, W, tw } from '../appVariant';
 import { APP_VERSION } from '../hooks/useUpdateCheck';
 
-import { Check, ClipboardCopy, Info, Mail, MessageSquarePlus } from 'lucide-react';
+import { Check, ChevronDown, ClipboardCopy, Download, Info, Mail, MessageSquarePlus } from 'lucide-react';
+import { HowToInstallView } from './HowToInstallView';
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { UserGuide } from './UserGuide';
@@ -74,7 +75,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-xs font-bold uppercase tracking-wider text-th-accent-text">
-                About &amp; User Guide
+                {IS_FUNDS_APP ? <>About &amp; User Guide</> : <>Help &amp; User Guide</>}
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-th-text leading-tight mt-0.5">
                 {W.appName}
@@ -112,6 +113,22 @@ export const AboutView: React.FC<AboutViewProps> = ({
       </header>
 
       <UserGuide onNavigateTab={onNavigateTab} />
+
+      {!IS_FUNDS_APP && (
+        <details id="how-to-install" className="civic-card group">
+          <summary className="list-none cursor-pointer p-6 sm:p-7 flex items-center gap-3">
+            <Download className="w-5 h-5 text-th-accent-text shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-xl font-bold text-th-text">How to install on another computer</span>
+              <span className="block text-sm text-th-muted">Picture steps for putting the app on a Windows computer</span>
+            </span>
+            <ChevronDown className="w-5 h-5 text-th-muted transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="px-6 sm:px-7 pb-7">
+            <HowToInstallView />
+          </div>
+        </details>
+      )}
 
       {/* Feedback: opens the computer's email app, no sign-in */}
       <section className="civic-card p-6 sm:p-7 space-y-4">

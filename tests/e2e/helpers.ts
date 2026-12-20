@@ -26,6 +26,8 @@ export async function openWithAmounts(page: Page, current: Record<string, number
       localStorage.setItem('deped_ro6_fs_data_v1', JSON.stringify(store));
       localStorage.setItem('deped_ro6_selected_division_v1', office as string);
       localStorage.setItem('deped_ro6_selected_year_v1', year as string);
+      // The official data locks FY 2024 and FY 2025; most tests type into them
+      localStorage.removeItem('deped_ro6_locked_years_v1');
     },
     [current, prior ?? null, OFFICE, YEAR] as const
   );

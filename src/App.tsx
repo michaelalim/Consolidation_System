@@ -24,8 +24,6 @@ import {
   FinancialDataStore,
   DivisionAggregationRecord,
   AggregationMetadataStore,
-  StagedEntry,
-  TopEntryDraft,
   HierarchyMetaStore,
   HierarchyNodeUpdate,
 } from './types/fs';
@@ -49,7 +47,8 @@ import { BENCHMARK_FINANCIAL_DATA } from './data/benchmarkData';
 import { buildCrossStatementAuditReport } from './utils/auditChecks';
 import { YEAR_RANGE, getDefaultFiscalYear } from './utils/yearUtils';
 import { ActiveTab } from './components/Navbar';
-import { SidebarNav, PAGE_INFO, STATEMENT_CARDS } from './components/SidebarNav';
+import { SidebarNav, PAGE_INFO, STATEMENT_CARDS, CHECK_INFO, isCheckTab } from './components/SidebarNav';
+import { CheckCompareTabs } from './components/CheckCompareTabs';
 import { ShortcutsCard } from './components/ShortcutsCard';
 import { AmountReadout } from './components/AmountReadout';
 import { rememberRecent } from './components/RecentlyOpened';
@@ -2062,23 +2061,11 @@ export default function App() {
 
   // In-memory unsaved batches & drafts per (year, division, statement) — intentionally NOT persisted to storage
   // so they survive switching statements/tabs in-session but clear when the window/webpage is closed.
-  const [stagedBatchesByKey, setStagedBatchesByKey] = useState<Record<string, StagedEntry[]>>({});
-  const [topDraftsByKey, setTopDraftsByKey] = useState<Record<string, TopEntryDraft>>({});
   const [budgetDraftsByKey, setBudgetDraftsByKey] = useState<Record<string, BudgetComparisonDraft>>({});
 
   const hasPendingUnsavedEntries = useMemo(() => {
-    const hasStagedRows = Object.values(stagedBatchesByKey).some((rows) =>
-      rows.some((r) => Boolean(r.lineItemId || r.rawText?.trim() || r.amount?.trim()))
-    );
-    if (hasStagedRows) return true;
-
-    const hasTopDraft = Object.values(topDraftsByKey).some((d) =>
-      Boolean(d.selectedItemId || d.rawText.trim() || d.amountInput.trim())
-    );
-    if (hasTopDraft) return true;
-
     return Object.values(budgetDraftsByKey).some((d) => d.isDirty);
-  }, [stagedBatchesByKey, topDraftsByKey, budgetDraftsByKey]);
+  }, [budgetDraftsByKey]);
 
   useEffect(() => {
     if (!hasPendingUnsavedEntries) return;
@@ -2773,11 +2760,12 @@ export default function App() {
                       ? `${W.groupName} · All years`
                       : `${W.groupName} · FY ${selectedYear}`
                   }
-                  title={PAGE_INFO[activeTab].label}
-                  description={PAGE_INFO[activeTab].description}
+                  title={isCheckTab(activeTab) ? CHECK_INFO.label : PAGE_INFO[activeTab].label}
+                  description={isCheckTab(activeTab) ? 'See who is done, compare offices and spot big changes from last year' : PAGE_INFO[activeTab].description}
                 />
               </div>
               )}
+              {isCheckTab(activeTab) && <CheckCompareTabs activeTab={activeTab} onChange={setActiveTab} />}
               {(activeTab === 'entry' ||
                 activeTab === 'divisional' ||
                 activeTab === 'consolidated') && (
@@ -2807,10 +2795,6 @@ export default function App() {
                 onDeleteLineItemPrompt={(item) => setPendingDeleteLineItem(item)}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}
-                stagedBatchesByKey={stagedBatchesByKey}
-                onStagedBatchesChange={setStagedBatchesByKey}
-                topDraftsByKey={topDraftsByKey}
-                onTopDraftsChange={setTopDraftsByKey}
                 budgetDraftsByKey={budgetDraftsByKey}
                 onBudgetDraftChange={handleBudgetDraftChange}
                 onOpenDataBank={() => handleNavigateToOptions('databank')}

@@ -1,14 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { BALANCED, openSingleOfficeReport, openWithAmounts } from './helpers';
 
-test('Reminds to back up, and Back up now saves a file', async ({ page }) => {
+test('The Saved badge says a backup is due, and backing up saves a file', async ({ page }) => {
   await openWithAmounts(page, BALANCED);
-  await expect(page.getByText('Time to back up your data')).toBeVisible();
-  await expect(page.getByText(/Last backup:\s*never/)).toBeVisible();
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Back up now' }).click();
-  expect((await download).suggestedFilename()).toMatch(/^deped-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const due = page.locator('[data-save-status="backup-due"]');
+  await expect(due).toContainText('Backup due');
+  await expect(due).toHaveAttribute('title', /Last backup: never/);
   await expect(page.getByText('Time to back up your data')).toHaveCount(0);
+  const download = page.waitForEvent('download');
+  await due.click();
+  expect((await download).suggestedFilename()).toMatch(/^deped-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  await expect(page.locator('[data-save-status="ok"]')).toContainText('backed up today');
 });
 
 test('Saving typed amounts can be undone', async ({ page }) => {

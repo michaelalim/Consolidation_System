@@ -33,7 +33,7 @@ test('Typing over an amount from the file keeps what is typed, key by key', asyn
   await page.locator('input[type=file]').first().setInputFiles('tests/e2e/fixtures/net-assets.xlsx');
   const ok = page.getByRole('button', { name: 'OK, continue' });
   if (await ok.isVisible().catch(() => false)) await ok.click();
-  await page.getByRole('button', { name: /Edit accounts & amounts/ }).click();
+  await page.getByRole('button', { name: /Show the rows of my file/ }).click();
 
   const box = page.getByLabel('FY 2026 amount for Changes in Accounting Policy');
   await box.click();

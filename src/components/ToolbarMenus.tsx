@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Printer, SlidersHorizontal, FileText, BookOpen, Layers } from 'lucide-react';
 import { StatementTextSizeControl } from './StatementTextSize';
+import { IS_FUNDS_APP } from '../appVariant';
 import { RowGuides, setRowGuides, useRowGuides } from '../utils/rowGuides';
 
 const ROW_GUIDE_CHOICES: { value: RowGuides; label: string }[] = [
@@ -82,7 +83,9 @@ const Check: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label:
 export const DisplayMenu: React.FC<{
   showZeroRows?: { checked: boolean; onChange: (v: boolean) => void };
   showUacs?: { checked: boolean; onChange: (v: boolean) => void };
-}> = ({ showZeroRows, showUacs }) => {
+  /** Region VI: show last year's column beside this year. */
+  showPrior?: { checked: boolean; onChange: (v: boolean) => void; year: string };
+}> = ({ showZeroRows, showUacs, showPrior }) => {
   const { isOpen, setIsOpen, ref } = useDropdown();
   return (
     <div ref={ref} className="relative inline-block">
@@ -94,20 +97,20 @@ export const DisplayMenu: React.FC<{
         className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
       >
         <SlidersHorizontal className="w-4 h-4 shrink-0 text-th-muted" />
-        <span>Display</span>
+        <span>{IS_FUNDS_APP ? 'Display' : 'View'}</span>
         <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
       {isOpen && (
         <div
           role="dialog"
-          aria-label="Display settings"
+          aria-label={IS_FUNDS_APP ? 'Display settings' : 'View settings'}
           className="anim-drop absolute left-0 mt-2 w-80 rounded-xl bg-th-surface border border-th-border-strong shadow-xl z-50 p-1.5 space-y-1"
         >
           {showZeroRows && (
             <Check
               checked={showZeroRows.checked}
               onChange={showZeroRows.onChange}
-              label="Show zero rows"
+              label={IS_FUNDS_APP ? 'Show zero rows' : 'Show ₱0 lines'}
               hint="Also list accounts with no amount"
             />
           )}
@@ -119,11 +122,21 @@ export const DisplayMenu: React.FC<{
               hint="Small code after each account name"
             />
           )}
+          {showPrior && (
+            <Check
+              checked={showPrior.checked}
+              onChange={showPrior.onChange}
+              label="Show last year beside it"
+              hint={`FY ${showPrior.year} column next to this year`}
+            />
+          )}
           <RowGuidesControl />
-          <div className="px-3 py-2.5 border-t border-th-border">
-            <StatementTextSizeControl view="fs_view" />
-            <p className="text-xs text-th-muted mt-1.5">Size of the statement on screen only.</p>
-          </div>
+          {IS_FUNDS_APP && (
+            <div className="px-3 py-2.5 border-t border-th-border">
+              <StatementTextSizeControl view="fs_view" />
+              <p className="text-xs text-th-muted mt-1.5">Size of the statement on screen only.</p>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -136,7 +149,9 @@ export const PrintMenu: React.FC<{
   onPrintOfficial: () => void;
   onPrintReading: () => void;
   onPrintAll?: () => void;
-}> = ({ officialLabel, onPrintOfficial, onPrintReading, onPrintAll }) => {
+  /** Region VI: what "This statement" means, e.g. "Statement of Financial Position · FY 2025". */
+  statementName?: string;
+}> = ({ officialLabel, onPrintOfficial, onPrintReading, onPrintAll, statementName }) => {
   const { isOpen, setIsOpen, ref } = useDropdown();
   const item = (
     icon: React.ReactNode,
@@ -181,17 +196,26 @@ export const PrintMenu: React.FC<{
         >
           {item(
             <FileText className="w-4 h-4 text-th-accent-text shrink-0 mt-0.5" />,
-            officialLabel,
-            'This statement on A4, ready to submit',
+            IS_FUNDS_APP ? officialLabel : 'This statement',
+            IS_FUNDS_APP ? 'This statement on A4, ready to submit' : `${statementName ?? 'The statement on screen'}, A4, ready to submit`,
             onPrintOfficial
           )}
+          {!IS_FUNDS_APP &&
+            onPrintAll &&
+            item(
+              <Layers className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />,
+              'All five statements',
+              'One document, detailed and condensed',
+              onPrintAll
+            )}
           {item(
             <BookOpen className="w-4 h-4 text-th-accent-text shrink-0 mt-0.5" />,
-            'Print for reading',
-            'Larger text for checking on paper, marked "Review copy"',
+            IS_FUNDS_APP ? 'Print for reading' : 'Large-print copy',
+            IS_FUNDS_APP ? 'Larger text for checking on paper, marked "Review copy"' : 'Bigger text for reviewing on paper, marked "Review copy"',
             onPrintReading
           )}
-          {onPrintAll &&
+          {IS_FUNDS_APP &&
+            onPrintAll &&
             item(
               <Layers className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />,
               'Print all statements',

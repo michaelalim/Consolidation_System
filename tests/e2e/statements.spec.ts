@@ -16,7 +16,7 @@ test('Balance Sheet totals add up', async ({ page }) => {
 test('Excel export: 8 sheets, and every formula gives the app\'s own figure', async ({ page }, testInfo) => {
   await openWithAmounts(page, BALANCED, { cash_bank_current_acct: 800_000, accumulated_surplus_deficit: 800_000 });
   await openSingleOfficeReport(page);
-  await page.getByRole('button', { name: /Export Excel/ }).first().click();
+  await page.getByRole('button', { name: /^Excel/ }).first().click();
   const download = page.waitForEvent('download');
   await page.locator('[role=menuitem]:visible').nth(1).click();
   const file = testInfo.outputPath('all.xlsx');
@@ -67,7 +67,7 @@ test('Print all statements lays out 8 pages, condensed after detailed', async ({
     };
   });
   await page.getByRole('button', { name: 'Print', exact: true }).first().click();
-  await page.getByRole('menuitem', { name: /Print all statements/ }).click();
+  await page.getByRole('menuitem', { name: /All five statements/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __pages?: string[] }).__pages?.length ?? 0)).toBe(8);
   const pages = await page.evaluate(() => (window as unknown as { __pages: string[] }).__pages);
   expect(pages.slice(0, 6)).toEqual([
@@ -83,7 +83,7 @@ test('Print all statements lays out 8 pages, condensed after detailed', async ({
 test('Asks before exporting a Balance Sheet that does not balance', async ({ page }) => {
   await openWithAmounts(page, { ...BALANCED, accumulated_surplus_deficit: 600_000 });
   await openSingleOfficeReport(page);
-  await page.getByRole('button', { name: /Export Excel/ }).first().click();
+  await page.getByRole('button', { name: /^Excel/ }).first().click();
   await page.locator('[role=menuitem]:visible').first().click();
   await expect(page.getByText('The Balance Sheet does not balance')).toBeVisible();
   await expect(page.getByText(/a difference of ₱45,000\.00/)).toBeVisible();
