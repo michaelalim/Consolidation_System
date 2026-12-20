@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { tw } from '../appVariant';
+import { IS_FUNDS_APP, tw } from '../appVariant';
 import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { singleOfficeHeaderLines } from '../utils/statementHeader';
@@ -19,6 +19,7 @@ import { accountBlockHover } from '../utils/accountBlocks';
 import { useStatementTextSize } from './StatementTextSize';
 import { EditNetAssetsBalanceModal } from './EditNetAssetsBalanceModal';
 import { CorrectionContext, CorrectableAmount, CorrectAmountDialog } from './CorrectAmounts';
+import { BreakDownDepreciationDialog } from './BreakDownDepreciationDialog';
 import { ConfirmModal } from './ConfirmModal';
 import { useLockedYears } from '../utils/lockedYears';
 import { arrangeStatementRows, isOtherReceivablesGroup, nextAccountBlock } from '../utils/statementRows';
@@ -60,6 +61,7 @@ import {
   AlertTriangle,
   Check,
   Pencil,
+  Split,
 } from 'lucide-react';
 
 interface DivisionalFSViewProps {
@@ -74,6 +76,8 @@ interface DivisionalFSViewProps {
   onSaveAmount?: (year: string, divisionId: string, lineItemId: string, amount: number) => void;
   /** Saves several amounts at once (with Undo); enables "Edit balances" on Net Assets/Equity. */
   onSaveBatchAmounts?: (year: string, divisionId: string, entries: { lineItemId: string; amount: number }[]) => void;
+  /** Adds an account (used when breaking down combined depreciation). Returns the new id. */
+  onAddLineItem?: (item: Omit<LineItemDefinition, 'id' | 'order'>, afterId?: string) => string;
   selectedStatement?: FinancialStatementType;
   onSelectStatement?: (stmt: FinancialStatementType) => void;
   /** Start in Condensed instead of Detailed (used when printing all statements). */
@@ -93,6 +97,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   aggregationStore,
   onSaveAmount,
   onSaveBatchAmounts,
+  onAddLineItem,
   selectedStatement: controlledStatement,
   onSelectStatement,
   initialCondensed,
@@ -106,10 +111,13 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   const [correctionMode, setCorrectionMode] = useState(false);
   const [askCorrectionMode, setAskCorrectionMode] = useState(false);
   const [correctingItemId, setCorrectingItemId] = useState<string | null>(null);
+  // Year whose combined (aggregated) depreciation is being broken down, if any
+  const [breakDownYear, setBreakDownYear] = useState<string | null>(null);
   // Correction mode never carries over to another office or year, and stops if the year is locked
   useEffect(() => {
     setCorrectionMode(false);
     setCorrectingItemId(null);
+    setBreakDownYear(null);
   }, [selectedDivisionId, selectedYear]);
   useEffect(() => {
     if (lockedYears.has(selectedYear)) setCorrectionMode(false);
@@ -233,6 +241,15 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
     showComparative &&
     Math.abs(reportPrior.values[AGGREGATED_ACCUMULATED_DEPRECIATION_ID] || 0) >= 0.005;
   const hasAggregatedDep = hasAggregatedDepCurr || hasAggregatedDepPrior;
+  // Breaking down combined depreciation: Region VI app only for now (the Fund Statements app is left as it is)
+  const saveBreakDown = IS_FUNDS_APP ? undefined : onSaveBatchAmounts;
+  // The year the "Break down" button on the red line opens (this year first, unless it is finished)
+  const breakDownTarget =
+    hasAggregatedDepCurr && !lockedYears.has(selectedYear)
+      ? selectedYear
+      : hasAggregatedDepPrior && !lockedYears.has(priorYear)
+      ? priorYear
+      : null;
 
   // Visibility helpers to remove zero balances and filter by search query
   const isItemVisible = (item: LineItemDefinition) => {
@@ -369,6 +386,16 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               <div className="text-[10pt] italic font-bold text-red-700">
                 Notice: Temporary combined depreciation — breakdown per PPE pending (excluded from Consolidated FS)
               </div>
+              {saveBreakDown && breakDownTarget && (
+                <button
+                  type="button"
+                  onClick={() => setBreakDownYear(breakDownTarget)}
+                  className="no-print mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 text-[10pt] not-italic font-bold rounded-md border border-red-700 text-red-700 bg-white hover:bg-red-50 cursor-pointer"
+                >
+                  <Split className="w-3.5 h-3.5" />
+                  Break down into PPE accounts…
+                </button>
+              )}
             </td>
             <td className="py-1 px-4 text-right tabular-nums text-red-700 font-bold align-top">
               <CorrectableAmount itemId={item.id}>{formatFSNumber(valCurr, item.isContra)}</CorrectableAmount>
@@ -596,6 +623,18 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
           savedAmount={dataStore[selectedYear]?.[selectedDivisionId]?.[correctingItemId ?? ''] ?? 0}
           onClose={() => setCorrectingItemId(null)}
           onSave={(itemId, amount) => onSaveBatchAmounts(selectedYear, selectedDivisionId, [{ lineItemId: itemId, amount }])}
+        />
+      )}
+      {saveBreakDown && (
+        <BreakDownDepreciationDialog
+          isOpen={breakDownYear !== null}
+          onClose={() => setBreakDownYear(null)}
+          officeName={currentDivision?.name || tw('This office')}
+          year={breakDownYear ?? selectedYear}
+          lineItems={lineItems}
+          saved={dataStore[breakDownYear ?? selectedYear]?.[selectedDivisionId] || {}}
+          onSave={(entries) => saveBreakDown(breakDownYear ?? selectedYear, selectedDivisionId, entries)}
+          onAddAccount={onAddLineItem}
         />
       )}
       {onSaveBatchAmounts && (
@@ -890,9 +929,33 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       {selectedStatement === 'position' && hasAggregatedDep && (
         <div className="no-print p-3.5 rounded-xl border border-red-300 dark:border-red-800 bg-red-50/90 dark:bg-red-950/40 text-red-900 dark:text-red-100 flex items-start gap-2.5 text-sm">
           <AlertTriangle className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
-          <div>
+          <div className="flex-1 min-w-0">
             <strong>Excluded from Consolidated Reports:</strong>{' '}
             {currentDivision?.name} uses a combined <strong>Aggregated Accumulated Depreciation</strong> balance until a per-PPE breakdown is provided.
+            {saveBreakDown && (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {[
+                  ...(hasAggregatedDepCurr ? [selectedYear] : []),
+                  ...(hasAggregatedDepPrior ? [priorYear] : []),
+                ].map((y) =>
+                  lockedYears.has(y) ? (
+                    <span key={y} className="text-sm text-red-800 dark:text-red-200">
+                      FY {y} is marked finished. Unlock it in Settings to break it down.
+                    </span>
+                  ) : (
+                    <button
+                      key={y}
+                      type="button"
+                      onClick={() => setBreakDownYear(y)}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg bg-red-700 hover:bg-red-800 text-white shadow-sm cursor-pointer"
+                    >
+                      <Split className="w-4 h-4" />
+                      Break down into PPE accounts (FY {y})
+                    </button>
+                  )
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -2342,14 +2342,21 @@ export default function App() {
   };
 
   // Handlers for Line Items
-  const handleAddLineItem = (itemData: Omit<LineItemDefinition, 'id' | 'order'>) => {
+  /** Adds an account; with afterId it goes right after that account. Returns the new id. */
+  const handleAddLineItem = (itemData: Omit<LineItemDefinition, 'id' | 'order'>, afterId?: string) => {
     const id = itemData.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    const anchor = afterId ? lineItems.find((i) => i.id === afterId) : undefined;
     const newItem: LineItemDefinition = {
       ...itemData,
       id: `${id}_${Date.now().toString().slice(-4)}`,
-      order: lineItems.length * 10 + 10,
+      order: anchor ? anchor.order + 0.01 : lineItems.length * 10 + 10,
     };
-    setLineItems((prev) => [...prev, newItem]);
+    setLineItems((prev) => {
+      const at = afterId ? prev.findIndex((i) => i.id === afterId) : -1;
+      if (at < 0) return [...prev, newItem];
+      return [...prev.slice(0, at + 1), newItem, ...prev.slice(at + 1)];
+    });
+    return newItem.id;
   };
 
   const handleUpdateLineItem = (
@@ -2770,6 +2777,7 @@ export default function App() {
                 aggregationStore={aggregationStore}
                 onSaveAmount={handleSaveAmount}
                 onSaveBatchAmounts={(y, d, entries) => handleSaveBatchAmounts(y, d, entries)}
+                onAddLineItem={handleAddLineItem}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}
                 onPrintAll={(condensed) => setPrintAll({ mode: 'divisional', condensed })}

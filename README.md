@@ -57,6 +57,7 @@ Picture steps are in the app under **How to Install**. You can also install it f
 - **Undo:** after saving, clearing, moving or deleting amounts, an **Undo** button shows for 20 seconds.
 - **Locked years:** **Settings → Finished years** locks a final year so it can't be changed by mistake.
 - **Fixing an amount on a report:** **Correct an amount…** (right of the section links) asks for a warning and a review before saving. On Net Assets / Equity, **Edit balances…** fixes the Balance at January 1.
+- **Combined depreciation:** when an office sends one *Aggregated Accumulated Depreciation* amount, the Balance Sheet shows it in red and the office is left out of the consolidated reports. **Break down into PPE accounts** (on the red line and in the notice above the report) spreads it over the right Accumulated Depreciation accounts; once nothing is left, the red line goes away and the office is counted again. For rare cases, **Add an account not in the list** adds a new Accumulated Depreciation account under the property account it belongs to. (Region VI app only for now.)
 - **Display ▾** above a statement: show zero rows, show UACS codes, **Row guides** (none, light lines or dotted lines, to follow a row across; off at first, never printed), and the statement's text size on screen.
 - **Print ▾:** **Print official copy** for submission, or **Print for reading** for a large-print copy marked "Review copy".
 - **Easier on the eyes:** **Text Size** and **Easy view** (bigger buttons, stronger contrast) are at the bottom of the left menu, with **Light / Dark**.
