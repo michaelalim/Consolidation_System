@@ -40,7 +40,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Type check and build
-        run: npm run lint && npm run build && npm run build:funds
+        run: npm run lint && npm run build && npm run build:funds && node desktop/check-main.cjs
 
       # A failed test stops here, so no installers are made from broken code.
       - name: Run the tests
