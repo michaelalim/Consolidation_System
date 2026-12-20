@@ -3,6 +3,7 @@ import { getComparativeYear } from '../utils/yearUtils';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
 import { singleOfficeHeaderLines } from '../utils/statementHeader';
 import { StatementAccountPicker } from './StatementAccountPicker';
+import { LineNoteMark, LineNoteProvider } from './LineNotes';
 import { RepeatedAccountPanel } from './RepeatedAccountPanel';
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { FinancialDataStore, LineItemDefinition, StatementType } from '../types/fs';
@@ -287,6 +288,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
         item.name
       )}
       <UacsCode code={item.uacs} show={showUacs} />
+      <LineNoteMark itemId={item.id} name={item.name} />
       {movedRowsUnder(item.id).map((r) => {
         const sameName = r.aliasKey
           ? rows.filter((o) => o.included && o.aliasKey === r.aliasKey).length
@@ -1013,7 +1015,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     );
   };
 
+  // Notes go with the newest year in this file, for this office; they show on the report after saving
+  const noteYear = orderedColumns[0]?.target.targetYear || selectedYear;
+
   return (
+    <LineNoteProvider year={noteYear} scope={divisionId} reportName={divisionName || 'This office'}>
     <div className="space-y-3.5">
       {browsing &&
         fileRowsByItemId.get(browsing.itemId)?.some((r) => !browsing.rowId || r.rowId === browsing.rowId) && (
@@ -2575,11 +2581,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     return (
                       <React.Fragment key={`${sectionKey}-in-${grp}`}>
                         <tr>
-                          <td className="pt-1.5 pb-0.5 pl-12 font-semibold">{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           {orderedColumns.map(({ colKey }) => (
                             <td
                               key={colKey}
-                              className="pt-1.5 pb-0.5 px-4 text-right font-semibold tabular-nums"
+                              className="pt-1.5 pb-0.5 px-4 text-right tabular-nums"
                             >
                               {formatFSNumber(sumItemsNet(grpItems, reportsByColKey[colKey]))}
                             </td>
@@ -2654,11 +2660,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     return (
                       <React.Fragment key={`${sectionKey}-out-${grp}`}>
                         <tr>
-                          <td className="pt-1.5 pb-0.5 pl-12 font-semibold">{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           {orderedColumns.map(({ colKey }) => (
                             <td
                               key={colKey}
-                              className="pt-1.5 pb-0.5 px-4 text-right font-semibold tabular-nums"
+                              className="pt-1.5 pb-0.5 px-4 text-right tabular-nums"
                             >
                               {formatFSNumber(sumItemsNet(grpItems, reportsByColKey[colKey]))}
                             </td>
@@ -3867,5 +3873,6 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
         )}
       </div>
     </div>
+    </LineNoteProvider>
   );
 };

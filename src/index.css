@@ -1454,3 +1454,21 @@ html[data-app='funds'][data-easy-view='on']:not(.dark) {
 html.dark[data-app='funds'][data-easy-view='on'] {
   --t-accent-text: #a6ece3;
 }
+
+/* Notes on accounts (LineNotes.tsx): the "add a note" button shows when pointing at a row */
+.line-note-add {
+  opacity: 0;
+}
+tr:hover .line-note-add,
+.line-note-add:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .line-note-add {
+    opacity: 0.6;
+  }
+}
+/* A row with a note keeps its amounts level with the account name */
+tr:has([data-line-note]) > td {
+  vertical-align: top;
+}
