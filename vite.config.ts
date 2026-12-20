@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
   // Version shown in the app: desktop/package.json "version" (Region VI) or "fundsVersion" (funds)
   const desktopPkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'desktop/package.json'), 'utf8'));
   const appVersion: string = (funds ? desktopPkg.fundsVersion : desktopPkg.version) || '';
-  const appTitle = funds ? 'DepEd Regional Office VI Fund Statements' : 'DepEd Region VI Financial Statement System';
+  const appTitle = funds ? 'DepEd Regional Office (RO) Consolidation App' : 'DepEd Regional Consolidation App';
   const appDescription = funds
     ? 'Financial statements of each fund of DepEd Regional Office VI (Regular, Provident, RELC, Trust), and the Regional Office consolidated across its funds.'
     : 'Consolidated Detailed Statement of Financial Position and Divisional Financial Statements manager for DepEd Regional Office VI and its Schools Division Offices.';
@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml: (html: string) =>
           funds
             ? html
-                .replaceAll('DepEd Region VI Financial Statement System', appTitle)
+                .replaceAll('DepEd Regional Consolidation App', appTitle)
                 .replace('href="/apple-touch-icon.png"', 'href="/funds/apple-touch-icon.png"')
                 .replace('content="DepEd RO6 FS"', 'content="DepEd RO6 Funds"')
                 .replaceAll(

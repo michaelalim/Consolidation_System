@@ -1,5 +1,8 @@
+import { selectOnFocus } from '../utils/selectOnFocus';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLeaveConfirm } from './LeaveConfirm';
+import { IS_FUNDS_APP } from '../appVariant';
 import { Pencil, X, Lock } from 'lucide-react';
 import { NetAssetsSummary } from '../utils/netAssetsCalculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
@@ -55,13 +58,16 @@ export const EditNetAssetsBalanceModal: React.FC<Props> = ({
   const isFirstYear = Number(year) <= EARLIEST_YEAR;
   const [input, setInput] = useState('');
   const [method, setMethod] = useState<'opening' | 'prior_errors'>('opening');
+  const typedChange =
+    isOpen && Math.abs(Math.round(parseNumberInput(input) * 100) / 100 - Math.round(summary.january1Balance * 100) / 100) >= 0.005;
+  const leave = useLeaveConfirm(!IS_FUNDS_APP && typedChange, onClose, 'The balance you typed will be lost.');
 
   useEffect(() => {
     if (!isOpen) return;
     setInput(formatAccounting(summary.january1Balance, false));
     setMethod('opening');
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') leave.requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -149,7 +155,7 @@ export const EditNetAssetsBalanceModal: React.FC<Props> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={leave.requestClose}
             className="text-th-muted hover:text-th-text p-1.5 rounded-lg cursor-pointer"
             aria-label="Close"
           >
@@ -181,7 +187,7 @@ export const EditNetAssetsBalanceModal: React.FC<Props> = ({
               inputMode="decimal"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onFocus={(e) => e.target.select()}
+              onFocus={selectOnFocus}
               autoFocus
               className="w-full px-3.5 py-2.5 text-lg font-mono font-bold tabular-nums text-right bg-th-input border-2 border-th-border-strong focus:border-th-accent rounded-xl text-th-text focus:outline-hidden"
             />
@@ -234,7 +240,7 @@ export const EditNetAssetsBalanceModal: React.FC<Props> = ({
         <div className="px-6 py-4 bg-th-subtle border-t border-th-border flex items-center justify-end gap-3">
           <button
             type="button"
-            onClick={onClose}
+            onClick={leave.requestClose}
             className="px-5 py-2.5 text-base font-bold text-th-text bg-th-surface border-2 border-th-border-strong rounded-xl hover:bg-th-subtle-hover cursor-pointer"
           >
             Cancel
@@ -252,6 +258,7 @@ export const EditNetAssetsBalanceModal: React.FC<Props> = ({
           </button>
         </div>
       </div>
+      {leave.node}
     </div>,
     document.body
   );

@@ -5,7 +5,7 @@ const { execFileSync, execSync } = require('child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_INDEX = path.join(ROOT_DIR, 'dist', 'index.html');
-const APP_TITLE = 'DepEd Region VI Financial Statements';
+const APP_TITLE = 'DepEd Regional Consolidation App';
 
 function ensureBuiltDist() {
   if (!fs.existsSync(DIST_INDEX)) {

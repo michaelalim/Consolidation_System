@@ -65,16 +65,16 @@ jobs:
           <!-- build-id: $RUN_ID (the app reads this to tell whether an update is available) -->
           ## Download the app
 
-          **Financial Statements version $REGION_VERSION** · **Fund Statements version $FUNDS_VERSION**
+          **Regional Consolidation App version $REGION_VERSION** · **Regional Office (RO) Consolidation App version $FUNDS_VERSION**
 
           There are two apps. Download the one for your work:
 
-          - **Financial Statements** (\`DepEd-RO6-Financial-Statements-…\`): Region VI, made of the Regional Office and the Schools Division Offices.
-          - **Fund Statements** (\`DepEd-RO6-Fund-Statements-…\`): the Regional Office's own funds (Regular, Provident, RELC, Trust).
+          - **Regional Consolidation App** (\`DepEd-RO6-Financial-Statements-…\`): Region VI, made of the Regional Office and the Schools Division Offices.
+          - **Regional Office (RO) Consolidation App** (\`DepEd-RO6-Fund-Statements-…\`): the Regional Office's own funds (Regular, Provident, RELC, Trust).
 
           **Which file should I download?**
 
-          | Your computer | Financial Statements app | Fund Statements app |
+          | Your computer | Regional Consolidation App | Regional Office (RO) Consolidation App |
           | --- | --- | --- |
           | **Windows PC** (most users) | \`DepEd-RO6-Financial-Statements-Windows-Setup-….exe\` | \`DepEd-RO6-Fund-Statements-Windows-Setup-….exe\` |
           | Windows PC where you can't install programs | \`DepEd-RO6-Financial-Statements-Windows-Portable-….exe\` | \`DepEd-RO6-Fund-Statements-Windows-Portable-….exe\` |
@@ -99,7 +99,7 @@ jobs:
           - Your data is saved on your own computer only. It is never uploaded.
           - To update, download and install the newest file from this page. Your saved data stays.
           NOTES
-          gh release create "$DRAFT_TAG" --draft --target "$GITHUB_SHA" --title "DepEd RO6 Financial Statements (building)" --notes-file notes.md
+          gh release create "$DRAFT_TAG" --draft --target "$GITHUB_SHA" --title "DepEd RO6 Consolidation Apps (building)" --notes-file notes.md
 
   build-windows:
     name: Build Windows Installer (.exe, ${{ matrix.app }})
@@ -188,7 +188,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FINAL_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
-          TITLE: ${{ startsWith(github.ref, 'refs/tags/v') && format('DepEd RO6 Financial Statements {0}', github.ref_name) || 'DepEd RO6 Financial Statements — Latest Desktop Installer' }}
+          TITLE: ${{ startsWith(github.ref, 'refs/tags/v') && format('DepEd RO6 Consolidation Apps {0}', github.ref_name) || 'DepEd RO6 Consolidation Apps — Latest Desktop Installers' }}
         run: gh release edit "$DRAFT_TAG" --tag "$FINAL_TAG" --title "$TITLE" --draft=false --latest
 
       # Optional (needs the UPDATES_REPO variable and an UPDATES_TOKEN secret that can write

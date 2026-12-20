@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { selectOnFocus } from '../utils/selectOnFocus';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Split, X } from 'lucide-react';
+import { AlertTriangle, Plus, Split, X } from 'lucide-react';
 import { LineItemDefinition } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
@@ -55,6 +56,9 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [newCostId, setNewCostId] = useState('');
+  // Closing with amounts typed asks first, so nothing typed is lost by a stray Esc or ✕
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const closeRef = useRef<() => void>(() => {});
 
   const combinedRaw = saved[AGGREGATED_ACCUMULATED_DEPRECIATION_ID] || 0;
   const combined = Math.abs(combinedRaw);
@@ -110,8 +114,9 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
     setAdding(false);
     setNewName('');
     setNewCostId('');
+    setConfirmLeave(false);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -119,6 +124,15 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
   }, [isOpen, year]);
 
   if (!isOpen) return null;
+
+  const typedSomething =
+    Object.values(inputs).some((v) => Math.abs(parseNumberInput(v || '')) >= 0.005) || newAccounts.length > 0;
+  const requestClose = () => {
+    if (confirmLeave) setConfirmLeave(false); // Esc on the question goes back to typing
+    else if (typedSomething) setConfirmLeave(true);
+    else onClose();
+  };
+  closeRef.current = requestClose;
 
   const addOf = (id: string) => round2(Math.abs(parseNumberInput(inputs[id] || '')));
   const placed = round2(
@@ -152,7 +166,7 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
         aria-label={label}
         value={inputs[id] ?? ''}
         onChange={(e) => setInputs((prev) => ({ ...prev, [id]: e.target.value }))}
-        onFocus={(e) => e.target.select()}
+        onFocus={selectOnFocus}
         className="w-44 px-3 py-2 text-base font-mono font-bold tabular-nums text-right bg-th-input border-2 border-th-border-strong focus:border-th-accent rounded-lg text-th-text focus:outline-hidden"
       />
       {!done && left > 0 && (
@@ -232,7 +246,7 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="text-th-muted hover:text-th-text p-1.5 rounded-lg cursor-pointer"
             aria-label="Close"
           >
@@ -433,7 +447,7 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
           </p>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="px-5 py-2.5 text-base font-bold text-th-text bg-th-surface border-2 border-th-border-strong rounded-xl hover:bg-th-subtle-hover cursor-pointer"
           >
             Cancel
@@ -448,6 +462,49 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
           </button>
         </div>
       </div>
+      {confirmLeave && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 anim-overlay">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="leave-breakdown-title"
+            aria-describedby="leave-breakdown-text"
+            className="anim-pop w-full max-w-md bg-th-surface rounded-2xl shadow-2xl border-2 border-amber-500/70 p-6"
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="min-w-0">
+                <h4 id="leave-breakdown-title" className="text-lg font-bold text-th-text">
+                  Close without saving?
+                </h4>
+                <p id="leave-breakdown-text" className="mt-1 text-base text-th-muted">
+                  The amounts you typed in this breakdown will be lost.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmLeave(false);
+                  onClose();
+                }}
+                className="px-4 py-2.5 text-base font-bold text-red-700 dark:text-red-300 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+              >
+                Close and lose them
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setConfirmLeave(false)}
+                className="px-5 py-2.5 text-base font-bold rounded-xl bg-th-accent hover:bg-th-accent-hover text-th-accent-fg shadow-sm cursor-pointer"
+              >
+                Keep typing
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>,
     document.body
   );

@@ -1,13 +1,14 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageSquarePlus, StickyNote, X } from 'lucide-react';
+import { MessageSquarePlus, Pencil, StickyNote, X } from 'lucide-react';
 import { IS_FUNDS_APP } from '../appVariant';
 import { LineNote, saveLineNote, useLineNotes } from '../utils/lineNotes';
 
 /**
  * Notes on an account of a report (screen only). The report wraps its statement in
  * <LineNoteProvider>; each account name is followed by <LineNoteMark>. Pointing at an
- * account shows a small note button; a saved note shows in amber under the account.
+ * account shows a small note button; a saved note shows as an amber "Note" tag whose text
+ * appears on pointing or clicking.
  * Region VI app only for now.
  */
 interface Ctx {
@@ -67,25 +68,94 @@ export const LineNoteMark: React.FC<{ itemId: string; name: string }> = ({ itemI
       </button>
     );
   }
+  return <SavedNote itemId={itemId} name={name} text={note.text} onEdit={() => ctx.open(itemId, name)} />;
+};
+
+/**
+ * A saved note stays out of the way: an amber "Note" tag beside the account name. Pointing at
+ * it shows the note in a small box over the statement; clicking keeps the box open. The box
+ * floats, so the rows never move.
+ */
+const SavedNote: React.FC<{ itemId: string; name: string; text: string; onEdit: () => void }> = ({
+  itemId,
+  name,
+  text,
+  onEdit,
+}) => {
+  const [hover, setHover] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const show = pinned || hover;
+
+  // A pinned box closes with a click elsewhere or Escape
+  useEffect(() => {
+    if (!pinned) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setPinned(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPinned(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pinned]);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  const enter = () => {
+    window.clearTimeout(closeTimer.current);
+    setHover(true);
+  };
+  // A short pause lets the pointer travel from the tag into the box
+  const leave = () => {
+    closeTimer.current = window.setTimeout(() => setHover(false), 200);
+  };
+
   return (
-    <>
+    <span ref={wrapRef} className="no-print relative inline-block align-middle ml-1.5" onMouseEnter={enter} onMouseLeave={leave}>
       <button
         type="button"
-        onClick={() => ctx.open(itemId, name)}
-        title="Edit this note (not printed)"
-        aria-label={`Edit the note on ${name}`}
-        className="no-print ml-1.5 inline-flex align-middle p-0.5 rounded text-amber-700 hover:bg-amber-100 cursor-pointer"
+        onClick={() => setPinned((p) => !p)}
+        aria-expanded={show}
+        aria-label={`Show the note on ${name}`}
+        className={`inline-flex items-center gap-1 px-1.5 py-px rounded-md border font-sans text-[9pt] font-bold not-italic leading-tight cursor-pointer ${
+          show
+            ? 'bg-amber-200 border-amber-500 text-amber-950'
+            : 'bg-amber-100 border-amber-400 text-amber-900 hover:bg-amber-200'
+        }`}
       >
-        <StickyNote className="w-4 h-4" />
+        <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
+        Note
       </button>
-      <div
-        className="no-print mt-0.5 mb-1 px-2 py-1 rounded-md border border-amber-300 bg-amber-50 text-amber-950 text-[10pt] leading-snug whitespace-pre-wrap break-words font-sans font-normal not-italic text-left"
-        data-line-note={itemId}
-      >
-        <span className="font-bold">Note: </span>
-        {note.text}
-      </div>
-    </>
+      {show && (
+        <span
+          role="note"
+          data-line-note={itemId}
+          className="absolute left-0 top-full mt-1 z-30 block w-[22rem] max-w-[70vw] p-3 rounded-lg border border-amber-400 bg-amber-50 text-amber-950 shadow-lg font-sans text-[10.5pt] font-normal not-italic leading-snug text-left whitespace-pre-wrap break-words"
+        >
+          {text}
+          <span className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setPinned(false);
+                setHover(false);
+                onEdit();
+              }}
+              aria-label={`Edit the note on ${name}`}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10pt] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+              Edit note
+            </button>
+          </span>
+        </span>
+      )}
+    </span>
   );
 };
 
@@ -151,7 +221,7 @@ const LineNoteDialog: React.FC<{
               className="mt-2 w-full px-3.5 py-2.5 text-base bg-th-input border-2 border-th-border-strong focus:border-th-accent rounded-xl text-th-text focus:outline-hidden resize-y"
             />
             <p className="mt-1.5 text-sm text-th-muted">
-              Shown on screen under this account only. It is not printed and not put in Excel.
+              Shown on screen only, when you point at or click the Note tag. It is not printed and not put in Excel.
             </p>
           </div>
           <button

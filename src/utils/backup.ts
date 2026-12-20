@@ -22,8 +22,10 @@ export const BACKUP_APP_ID: string = IS_FUNDS_APP ? FUNDS_BACKUP_ID : REGION_BAC
 const PERSONAL_KEYS = new Set([
   'deped_ro6_theme_mode_v4',
   'deped_ro6_text_scale_v1',
-  'deped_ro6_easy_view_v1',
+  'deped_ro6_easy_view_v1', // the old Easy view setting (removed); kept out of backups
   'deped_ro6_row_guides_v1',
+  'deped_ro6_report_last_seen_v1',
+  'deped_ro6_recently_opened_v1',
   'deped_ro6_fs_view_text_size_v1',
   'deped_ro6_upload_review_text_size_v1',
   'deped_ro6_color_theme_v2',
@@ -41,6 +43,7 @@ const PERSONAL_KEYS = new Set([
   'deped_ro6_starting_data_applied_v1',
   'deped_ro6_tour_done_v1',
   'deped_ro6_last_backup_v1',
+  'deped_ro6_last_file_backup_v1',
   'deped_ro6_backup_reminder_snooze_v1',
   'deped_ro6_update_notice_dismissed_v1',
 ]);
@@ -88,10 +91,57 @@ export function hasSavedAmounts(): boolean {
   }
 }
 
+/** When a backup FILE was last saved (Back up data, or "Back up now" on closing the desktop app). */
+const KEY_LAST_FILE_BACKUP = 'deped_ro6_last_file_backup_v1';
+
+function recordFileBackup(at: string) {
+  try {
+    localStorage.setItem(KEY_LAST_FILE_BACKUP, at);
+  } catch {
+    /* not important */
+  }
+}
+
+/** Amounts changed since the last backup file (from the change history). */
+function changesSinceFileBackup(): { changes: number; lastFileBackup: string | null } {
+  let lastFileBackup: string | null = null;
+  try {
+    lastFileBackup = localStorage.getItem(KEY_LAST_FILE_BACKUP);
+  } catch {
+    /* ignore */
+  }
+  let changes = 0;
+  try {
+    const log = JSON.parse(localStorage.getItem('deped_ro6_change_log_v1') || '[]') as { t: string; lines: unknown[] }[];
+    (Array.isArray(log) ? log : []).forEach((a) => {
+      if (!lastFileBackup || a.t > lastFileBackup) changes += Array.isArray(a.lines) ? a.lines.length : 0;
+    });
+  } catch {
+    /* ignore */
+  }
+  return { changes, lastFileBackup };
+}
+
 /** Lets the desktop app build the same backup file for its automatic backups. */
 export function installDesktopBackupHook() {
-  (window as unknown as { __depedCreateBackup?: () => string }).__depedCreateBackup = () =>
-    JSON.stringify({ ...createBackup(), hasAmounts: hasSavedAmounts() });
+  const w = window as unknown as {
+    __depedCreateBackup?: () => string;
+    __depedClosePrompt?: () => string;
+    __depedFileBackupSaved?: (at: string) => void;
+  };
+  w.__depedCreateBackup = () => JSON.stringify({ ...createBackup(), hasAmounts: hasSavedAmounts() });
+  // Region VI desktop app: on closing, ask "Back up before closing?" when amounts changed
+  // since the last backup file.
+  if (!IS_FUNDS_APP) {
+    w.__depedClosePrompt = () => {
+      const { changes, lastFileBackup } = changesSinceFileBackup();
+      return JSON.stringify({ ask: hasSavedAmounts() && changes > 0, changes, lastFileBackup });
+    };
+    w.__depedFileBackupSaved = (at: string) => {
+      recordFileBackup(at);
+      recordBackupMade({ at, kind: 'file' });
+    };
+  }
 }
 
 const KEY_DATA = 'deped_ro6_fs_data_v1';
@@ -169,6 +219,7 @@ export function downloadBackup(): string {
   a.remove();
   announceDownload(name);
   recordBackupMade({ at: backup.createdAt, kind: 'file' });
+  recordFileBackup(backup.createdAt);
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   return name;
 }
@@ -185,8 +236,8 @@ export function parseBackup(text: string): AppBackup {
   if (b && (b.app === REGION_BACKUP_ID || b.app === FUNDS_BACKUP_ID) && b.app !== BACKUP_APP_ID) {
     throw new Error(
       b.app === FUNDS_BACKUP_ID
-        ? 'This backup is from the Fund Statements app. Open it there instead.'
-        : 'This backup is from the Region VI Financial Statements app. Open it there instead.'
+        ? 'This backup is from the Regional Office (RO) Consolidation App. Open it there instead.'
+        : 'This backup is from the Regional Consolidation App. Open it there instead.'
     );
   }
   if (!b || b.app !== BACKUP_APP_ID || !b.data || typeof b.data !== 'object') {

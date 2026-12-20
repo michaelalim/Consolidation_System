@@ -1,7 +1,7 @@
 {
   "name": "deped-ro6-fs-desktop",
-  "version": "1.3.0",
-  "fundsVersion": "1.0.0",
+  "version": "1.4.0",
+  "fundsVersion": "1.0.1",
   "description": "Standalone desktop Application (.exe / .app) packager for DepEd Region VI Financial Statement System",
   "main": "main.cjs",
   "private": true,
@@ -70,12 +70,12 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "DepEd Region VI Financial Statements",
+      "shortcutName": "DepEd Regional Consolidation App",
       "artifactName": "DepEd-RO6-Financial-Statements-Windows-Setup-${version}.${ext}",
       "installerIcon": "icons/icon.ico",
       "uninstallerIcon": "icons/icon.ico",
       "installerHeaderIcon": "icons/icon.ico",
-      "uninstallDisplayName": "DepEd Region VI Financial Statements"
+      "uninstallDisplayName": "DepEd Regional Consolidation App"
     },
     "portable": {
       "artifactName": "DepEd-RO6-Financial-Statements-Windows-Portable-${version}.${ext}"
@@ -96,7 +96,7 @@
     },
     "dmg": {
       "artifactName": "DepEd-RO6-Financial-Statements-Mac-${version}.${ext}",
-      "title": "DepEd Region VI Financial Statements"
+      "title": "DepEd Regional Consolidation App"
     },
     "linux": {
       "icon": "icons/icon.png",

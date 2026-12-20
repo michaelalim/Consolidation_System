@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, net, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -27,7 +27,7 @@ const IS_FUNDS = (process.env.DEPED_APP_VARIANT || packageVariant) === 'funds';
 const APP = IS_FUNDS
   ? {
       name: 'DepEd Regional Office VI Fund Statements',
-      title: 'DepEd Regional Office VI Fund Statements',
+      title: 'DepEd Regional Office (RO) Consolidation App',
       host: 'deped-ro6-funds.local',
       backupFolder: 'DepEd Fund Statements Backups',
       backupPrefix: 'DepEd-Funds-backup-',
@@ -35,7 +35,7 @@ const APP = IS_FUNDS
     }
   : {
       name: 'DepEd Region VI Financial Statements',
-      title: 'DepEd Region VI Financial Statement System',
+      title: 'DepEd Regional Consolidation App',
       host: 'deped-ro6.local',
       backupFolder: 'DepEd FS Backups',
       backupPrefix: 'DepEd-FS-backup-',
@@ -104,15 +104,26 @@ function createMainWindow() {
 
   // Automatic backups: when the window closes, and every 30 minutes while it is open.
   let backupDoneBeforeClose = false;
+  let closing = false;
   win.on('close', (event) => {
     if (backupDoneBeforeClose) return;
     event.preventDefault();
-    const giveUp = new Promise((resolve) => setTimeout(resolve, 4000));
-    Promise.race([writeAutoBackup(win), giveUp])
-      .catch(() => {})
-      .finally(() => {
-        backupDoneBeforeClose = true;
-        if (!win.isDestroyed()) win.close();
+    if (closing) return;
+    closing = true;
+    askBackupBeforeClose(win)
+      .catch(() => true)
+      .then((goOn) => {
+        if (!goOn) {
+          closing = false;
+          return;
+        }
+        const giveUp = new Promise((resolve) => setTimeout(resolve, 4000));
+        return Promise.race([writeAutoBackup(win), giveUp])
+          .catch(() => {})
+          .finally(() => {
+            backupDoneBeforeClose = true;
+            if (!win.isDestroyed()) win.close();
+          });
       });
   });
   const timer = setInterval(() => {
@@ -176,6 +187,50 @@ async function writeAutoBackup(win) {
   if (!win.isDestroyed()) {
     win.webContents.send('auto-backup-saved', { path: filePath, folder, at: new Date().toISOString() });
   }
+}
+
+// Region VI app: "Back up before closing?" when amounts changed since the last backup file.
+// Resolves true to go on closing, false to keep the app open.
+async function askBackupBeforeClose(win) {
+  if (IS_FUNDS || win.isDestroyed()) return true;
+  const raw = await win.webContents.executeJavaScript(
+    'typeof window.__depedClosePrompt === "function" ? window.__depedClosePrompt() : null',
+    true
+  );
+  if (typeof raw !== 'string') return true;
+  const info = JSON.parse(raw);
+  if (!info || !info.ask) return true;
+  const when = info.lastFileBackup
+    ? `Your last backup file was saved on ${new Date(info.lastFileBackup).toLocaleString()}.`
+    : 'No backup file has been saved on this computer yet.';
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: APP.title,
+    message: 'Back up before closing?',
+    detail:
+      `${info.changes} amount${info.changes === 1 ? ' was' : 's were'} changed since then. ${when}\n\n` +
+      'A backup file can be kept on a flash drive or a shared folder, in case this computer breaks.',
+    buttons: ['Back up now', 'Close without backup', 'Cancel'],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+  });
+  if (response === 2) return false;
+  if (response === 1) return true;
+  const json = await win.webContents.executeJavaScript('window.__depedCreateBackup()', true);
+  const backup = JSON.parse(json);
+  delete backup.hasAmounts;
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: 'Save backup file',
+    defaultPath: path.join(app.getPath('documents'), `deped-backup-${localDateStamp()}.json`),
+    filters: [{ name: 'Backup file', extensions: ['json'] }],
+  });
+  if (canceled || !filePath) return false;
+  await fs.promises.writeFile(filePath, JSON.stringify(backup), 'utf8');
+  await win.webContents
+    .executeJavaScript(`window.__depedFileBackupSaved && window.__depedFileBackupSaved(${JSON.stringify(backup.createdAt)})`, true)
+    .catch(() => {});
+  return true;
 }
 
 app.setName(APP.name);

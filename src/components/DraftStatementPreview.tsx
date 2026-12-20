@@ -1,3 +1,5 @@
+import { IS_FUNDS_APP } from '../appVariant';
+import { selectOnFocus } from '../utils/selectOnFocus';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getComparativeYear } from '../utils/yearUtils';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
@@ -171,7 +173,20 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     val: number,
     contra?: boolean
   ): React.ReactNode => {
-    const shown = formatFSNumber(val, contra);
+    const diff = savedDiff(item.id, colKey, val);
+    const plain = formatFSNumber(val, contra);
+    // An amount that differs from the one already saved in the app is marked (screen only); nothing is changed
+    const shown: React.ReactNode = diff ? (
+      <span
+        data-saved-diff={item.id}
+        title={`Different from the app: FY ${diff.year} has ${formatFSNumber(diff.saved, contra)} saved for this account. This file has ${plain}.`}
+        className="saved-diff"
+      >
+        {plain}
+      </span>
+    ) : (
+      plain
+    );
     if (!getAmountSource || !onEditAmount) return shown;
     const key = `${item.id}::${colKey}`;
     if (editingCell === key) {
@@ -184,7 +199,8 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
           autoFocus
           value={editText}
           onChange={(e) => setEditText(e.target.value)}
-          onFocus={(e) => e.target.select()}
+          onFocus={selectOnFocus}
+          inputMode="decimal"
           onKeyDown={(e) => {
             if (e.key === 'Enter') commit();
             if (e.key === 'Escape') setEditingCell(null);
@@ -504,6 +520,29 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
             : target.targetYear,
       }));
   }, [enabledTargets]);
+
+  // Years in this file that already have amounts saved in the app for this office: the file's
+  // amounts are compared with them, and differences are marked on the statement
+  const savedYearByColKey = useMemo(() => {
+    const map = new Map<string, string>();
+    if (IS_FUNDS_APP || !dataStore) return map;
+    orderedColumns.forEach(({ target, colKey }) => {
+      const saved = dataStore[target.targetYear]?.[divisionId];
+      if (saved && Object.values(saved).some((v) => typeof v === 'number' && Math.abs(v) >= 0.005)) {
+        map.set(colKey, target.targetYear);
+      }
+    });
+    return map;
+  }, [dataStore, divisionId, orderedColumns]);
+  const savedDiff = (itemId: string, colKey: string, fileValue: number) => {
+    const year = savedYearByColKey.get(colKey);
+    if (!year) return null;
+    const saved = dataStore?.[year]?.[divisionId]?.[itemId] || 0;
+    const contra = itemById.get(itemId)?.isContra;
+    const a = contra ? Math.abs(fileValue) : fileValue;
+    const b = contra ? Math.abs(saved) : saved;
+    return Math.abs(a - b) >= 0.005 ? { year, saved: b } : null;
+  };
 
   // Build temporary FinancialDataStore from included + matched rows and calculate reports
   const reportsByColKey = useMemo(() => {
@@ -1015,12 +1054,43 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     );
   };
 
+  // How many amounts of each year differ from what the app already has (shown above the statement)
+  const savedDiffSummary = (() => {
+    const out: { year: string; count: number }[] = [];
+    savedYearByColKey.forEach((year, colKey) => {
+      let count = 0;
+      encodableItems.forEach((item) => {
+        if (savedDiff(item.id, colKey, reportsByColKey[colKey]?.values[item.id] || 0)) count++;
+      });
+      if (count) out.push({ year, count });
+    });
+    return out;
+  })();
+
   // Notes go with the newest year in this file, for this office; they show on the report after saving
   const noteYear = orderedColumns[0]?.target.targetYear || selectedYear;
 
   return (
     <LineNoteProvider year={noteYear} scope={divisionId} reportName={divisionName || 'This office'}>
     <div className="space-y-3.5">
+      {savedDiffSummary.length > 0 && (
+        <div role="status" className="print:hidden flex items-start gap-3 px-4 py-3 rounded-xl border-2 border-violet-400/70 bg-violet-50 dark:bg-violet-950/40 text-base text-th-text">
+          <span className="saved-diff mt-0.5 shrink-0 font-mono text-sm">1,000.00</span>
+          <p className="min-w-0">
+            {savedDiffSummary.map((d, i) => (
+              <React.Fragment key={d.year}>
+                {i > 0 && ' '}
+                <strong>
+                  {d.count} {d.count === 1 ? 'amount' : 'amounts'} for FY {d.year}
+                </strong>{' '}
+                {d.count === 1 ? 'is' : 'are'} different from what is already saved in the app.
+              </React.Fragment>
+            ))}{' '}
+            They are marked like the box on the left. Point at one to see both amounts. Nothing is changed by this
+            mark.
+          </p>
+        </div>
+      )}
       {browsing &&
         fileRowsByItemId.get(browsing.itemId)?.some((r) => !browsing.rowId || r.rowId === browsing.rowId) && (
         <StatementAccountPicker
@@ -2538,7 +2608,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   </tr>
 
                   {/* Cash Inflows */}
-                  <tr>
+                  <tr data-cf-sub="">
                     <td colSpan={detailedColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
                       Cash Inflows
                     </td>
@@ -2549,8 +2619,8 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     if (grp === 'Financing Cash Inflows') {
                       return (
                         <React.Fragment key={`${sectionKey}-in-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id} data-block={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-block={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
@@ -2565,8 +2635,8 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     if (isDirectLeafGroup(grp, grpItems)) {
                       return (
                         <React.Fragment key={`${sectionKey}-in-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id} data-block={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-block={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
@@ -2580,7 +2650,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     }
                     return (
                       <React.Fragment key={`${sectionKey}-in-${grp}`}>
-                        <tr>
+                        <tr data-cf-gap="">
                           <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           {orderedColumns.map(({ colKey }) => (
                             <td
@@ -2617,7 +2687,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   </tr>
 
                   {/* Cash Outflows */}
-                  <tr>
+                  <tr data-cf-sub="">
                     <td colSpan={detailedColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
                       Cash Outflows
                     </td>
@@ -2628,8 +2698,8 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     if (grp === 'Financing Cash Outflows') {
                       return (
                         <React.Fragment key={`${sectionKey}-out-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id} data-block={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-block={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
@@ -2644,8 +2714,8 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     if (isDirectLeafGroup(grp, grpItems)) {
                       return (
                         <React.Fragment key={`${sectionKey}-out-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id} data-block={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-block={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12">{nameWithIssue(item)}</td>
                               {orderedColumns.map(({ colKey }) => (
                                 <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
@@ -2659,7 +2729,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     }
                     return (
                       <React.Fragment key={`${sectionKey}-out-${grp}`}>
-                        <tr>
+                        <tr data-cf-gap="">
                           <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           {orderedColumns.map(({ colKey }) => (
                             <td

@@ -4,7 +4,10 @@
 const pkg = require('./package.json');
 const base = pkg.build;
 
+// NAME stays as it was: it sets the install folder and the Mac app name, so updates land in place.
 const NAME = 'DepEd Regional Office VI Fund Statements';
+// The name people see on shortcuts, in Apps & features, and on the Mac disk image
+const TITLE = 'DepEd Regional Office (RO) Consolidation App';
 
 module.exports = {
   ...base,
@@ -21,8 +24,8 @@ module.exports = {
   linux: { ...base.linux, icon: 'icons-funds/icon.png' },
   nsis: {
     ...base.nsis,
-    shortcutName: NAME,
-    uninstallDisplayName: NAME,
+    shortcutName: TITLE,
+    uninstallDisplayName: TITLE,
     installerIcon: 'icons-funds/icon.ico',
     uninstallerIcon: 'icons-funds/icon.ico',
     installerHeaderIcon: 'icons-funds/icon.ico',
@@ -34,7 +37,7 @@ module.exports = {
   },
   dmg: {
     ...base.dmg,
-    title: NAME,
+    title: TITLE,
     artifactName: 'DepEd-RO6-Fund-Statements-Mac-${version}.${ext}',
   },
 };

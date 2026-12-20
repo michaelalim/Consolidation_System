@@ -63,3 +63,18 @@ export function useLineNotes(year: string, scope: string): Record<string, LineNo
   }, [year, scope]);
   return notes;
 }
+
+/** Every note, for the Notes page. */
+export function useAllLineNotes(): Store {
+  const [all, setAll] = useState<Store>(read);
+  useEffect(() => {
+    const sync = () => setAll(read());
+    window.addEventListener(EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  return all;
+}
