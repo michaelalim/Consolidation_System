@@ -35,7 +35,7 @@ const APP = IS_FUNDS
     }
   : {
       name: 'DepEd Region VI Financial Statements',
-      title: APP.title,
+      title: 'DepEd Region VI Financial Statement System',
       host: 'deped-ro6.local',
       backupFolder: 'DepEd FS Backups',
       backupPrefix: 'DepEd-FS-backup-',
