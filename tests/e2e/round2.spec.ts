@@ -98,3 +98,49 @@ test('Desktop close prompt knows when amounts changed since the last backup file
   const after = await page.evaluate(() => JSON.parse((window as any).__depedClosePrompt()));
   expect(after.ask).toBe(false);
 });
+
+test('Offices follow the official order, even when an older saved list had another order', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('deped_ro6_tour_done_v1', '1'));
+  await page.goto('/');
+  await page.evaluate(() => {
+    const old = ['ro-vi', 'iloilo-div', 'iloilo-city-div', 'passi-city-div', 'guimaras-div', 'antique-div', 'aklan-div', 'capiz-div', 'roxas-div'];
+    localStorage.setItem(
+      'deped_ro6_divisions_v1',
+      JSON.stringify([
+        ...old.map((id) => ({ id, name: id, isDefault: true })),
+        { id: 'added-office', name: 'Added Office', isDefault: false },
+      ])
+    );
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  const order = await page.evaluate(() => {
+    // The app saves the list again in its new order
+    return JSON.parse(localStorage.getItem('deped_ro6_divisions_v1') || '[]').map((d: { id: string }) => d.id);
+  });
+  expect(order).toEqual([
+    'ro-vi',
+    'iloilo-div',
+    'iloilo-city-div',
+    'passi-city-div',
+    'aklan-div',
+    'antique-div',
+    'capiz-div',
+    'roxas-div',
+    'guimaras-div',
+    'added-office',
+  ]);
+});
+
+test('A new install starts with the official data', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('deped_ro6_tour_done_v1', '1'));
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  const counts = await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem('deped_ro6_fs_data_v1') || '{}');
+    return Object.fromEntries(Object.entries(store).map(([y, offices]) => [y, Object.keys(offices as object).length]));
+  });
+  expect(counts).toMatchObject({ '2024': 9, '2025': 9 });
+  // The change history of the computer it came from is not brought along
+  expect(await page.evaluate(() => localStorage.getItem('deped_ro6_change_log_v1'))).toBeNull();
+});

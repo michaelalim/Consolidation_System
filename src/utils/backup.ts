@@ -1,3 +1,4 @@
+import { INITIAL_DIVISIONS } from '../data/defaultDivisions';
 /**
  * Back up / Restore / starting data.
  *
@@ -154,6 +155,7 @@ const KEY_ADDED_YEARS = 'deped_ro6_added_years_v1';
 const KEY_DATA_KEEP_MARKER = 'deped_ro6_default_data_removed_v1';
 const KEY_STARTING_APPLIED = 'deped_ro6_starting_data_applied_v1';
 /** Notes shared by all offices: merged by adding entries that are missing. */
+const OFFICIAL_ORDER = INITIAL_DIVISIONS.map((d) => d.id);
 const SHARED_NOTE_KEYS = ['deped_ro6_condensed_notes_v1', 'deped_ro6_scbaa_consolidated_notes_v1'];
 const isAliasKey = (k: string) => k.startsWith(PREFIX) && k.endsWith('_excel_aliases_v1');
 
@@ -266,7 +268,14 @@ export function summarizeBackup(backup: AppBackup): BackupOfficeSummary[] {
   });
   return Array.from(byOffice.values())
     .map((s) => ({ ...s, years: s.years.sort() }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      // Same order as the office list (built-in offices in the official order)
+      const rank = (id: string) => {
+        const i = OFFICIAL_ORDER.indexOf(id);
+        return i < 0 ? OFFICIAL_ORDER.length : i;
+      };
+      return rank(a.id) - rank(b.id) || a.name.localeCompare(b.name);
+    });
 }
 
 /** Number of remembered Excel matches in the backup. */

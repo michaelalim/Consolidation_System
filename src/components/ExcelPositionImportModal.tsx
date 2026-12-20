@@ -2784,6 +2784,30 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   itemByIdRef.current = itemById;
   const manualAmountTextByKeyRef = useRef(manualAmountTextByKey);
   manualAmountTextByKeyRef.current = manualAmountTextByKey;
+  // Each row gets only its own typed text, so typing in a box from the file keeps what was typed
+  // (and the cursor) instead of reformatting the amount after every key. A row's map stays the
+  // same object while its text is unchanged, so the other rows don't redraw.
+  const rowTextCache = useRef<Map<string, Record<string, string>>>(new Map());
+  const typedTextByRowId = useMemo(() => {
+    const fresh = new Map<string, Record<string, string>>();
+    Object.entries(manualAmountTextByKey).forEach(([key, text]) => {
+      const rowId = key.slice(0, key.indexOf('::'));
+      const m = fresh.get(rowId) || {};
+      m[key] = text;
+      fresh.set(rowId, m);
+    });
+    const out = new Map<string, Record<string, string>>();
+    fresh.forEach((m, rowId) => {
+      const prev = rowTextCache.current.get(rowId);
+      const same =
+        prev &&
+        Object.keys(prev).length === Object.keys(m).length &&
+        Object.keys(m).every((k) => prev[k] === m[k]);
+      out.set(rowId, same ? prev! : m);
+    });
+    rowTextCache.current = out;
+    return out;
+  }, [manualAmountTextByKey]);
 
   const handleToggleRowInclude = useCallback(
     (rowId: string) => {
@@ -7204,7 +7228,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                                     : EMPTY_DB_COMPARISON_MAP
                                 }
                                 manualAmountTextByKey={
-                                  isManualRow ? manualAmountTextByKey : EMPTY_MANUAL_TEXT_MAP
+                                  typedTextByRowId.get(row.rowId) || EMPTY_MANUAL_TEXT_MAP
                                 }
                                 onToggleInclude={handleToggleRowInclude}
                                 onRemoveManualRow={handleRemoveManualRow}

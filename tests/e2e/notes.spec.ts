@@ -32,15 +32,32 @@ test('A note can be added to an account of one office, and is not printed', asyn
   await expect(page.getByText('Department of Education').first()).toBeVisible();
   await expect(page.locator('[data-line-note="accounts_receivable"]')).toHaveCount(0);
   const consRow = page.locator('.fs-paper tr', { hasText: 'Accounts Receivable' }).first();
+  // …and shows that an office has a note on this account
+  const officeTag = consRow.getByRole('button', { name: 'Show the office notes on Accounts Receivable' });
+  await expect(officeTag).toHaveText('1 office note');
+  await officeTag.hover();
+  const officeNotes = page.locator('[data-office-notes="accounts_receivable"]');
+  await expect(officeNotes).toContainText('Iloilo City Division');
+  await expect(officeNotes).toContainText('Confirmed with the accountant.');
+  await page.emulateMedia({ media: 'print' });
+  await expect(officeTag).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await page.mouse.move(0, 0);
+  await expect(officeNotes).toHaveCount(0);
   await consRow.hover();
   await consRow.getByRole('button', { name: 'Add a note to Accounts Receivable' }).click();
   await page.getByRole('dialog').getByLabel('Note').fill('Check the Iloilo City figure.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save note' }).click();
   await page.getByRole('button', { name: 'Show the note on Accounts Receivable' }).hover();
   await expect(page.locator('[data-line-note="accounts_receivable"]')).toContainText('Check the Iloilo City figure.');
+  // Both show side by side; "Open report" goes to the office's report
+  await expect(officeTag).toBeVisible();
+  await page.mouse.move(0, 0);
+  await officeTag.click();
+  await page.locator('[data-office-notes="accounts_receivable"]').getByRole('button', { name: 'Open report' }).click();
+  await expect(page.getByRole('button', { name: 'Show the note on Accounts Receivable' })).toBeVisible();
 
   // Back on the office report: its own note, which can be deleted
-  await openSingleOfficeReport(page);
   await tag.click();
   await expect(note).toContainText('Confirmed with the accountant.');
   await page.getByRole('button', { name: 'Edit the note on Accounts Receivable' }).click();

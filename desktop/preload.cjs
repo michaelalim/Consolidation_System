@@ -26,6 +26,15 @@ contextBridge.exposeInMainWorld('depedDesktop', {
   backupFolderPath() {
     return ipcRenderer.invoke('backup-folder-path');
   },
+  backupFolderInfo() {
+    return ipcRenderer.invoke('backup-folder-info');
+  },
+  chooseBackupFolder() {
+    return ipcRenderer.invoke('choose-backup-folder');
+  },
+  resetBackupFolder() {
+    return ipcRenderer.invoke('reset-backup-folder');
+  },
   appVersion() {
     return ipcRenderer.invoke('app-version');
   },

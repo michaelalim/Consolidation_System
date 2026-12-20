@@ -21,7 +21,7 @@ Last updated: 2026-12-20.
 - [ ] **Update notice for the desktop app:** to switch it on, create the public updates project and the `UPDATES_REPO` variable + `UPDATES_TOKEN` secret (steps in README → Who can download). Until then the app can't see new versions because this project is private.
 - [ ] **Account list in its own file (not done):** the 400 KB account list is needed the moment the app starts, so splitting it out would not make the app open faster. Revisit only if start-up feels slow.
 
-- [ ] **Official data:** once the backup feature is in the installers, the user sends a backup; commit it as `data/starting-data.json` and rebuild.
+- [x] **Official data:** committed as `data/starting-data.json` (backup of 2026-12-20: FY 2024 and FY 2025, all nine offices, 12 notes). Replace it the same way when a newer official backup is ready.
 - [ ] **Test the installers on a real Windows PC and Mac:** app opens, DepEd icon looks right, Mac first-open steps match what macOS shows.
 - [ ] **New version number:** change `"version"` in `desktop/package.json`, and the file names near the top of `src/components/HowToInstallView.tsx`.
 - [ ] **Windows build is slow (~11 min)**, mostly the Portable .exe. Drop it if nobody needs it.
