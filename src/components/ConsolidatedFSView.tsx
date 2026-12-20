@@ -7,6 +7,8 @@ import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountColla
 import { useCondensedNotes } from '../hooks/useCondensedNotes';
 import { Division, LineItemDefinition, FinancialDataStore } from '../types/fs';
 import { calculateReport, getExcludedAggregatedDepDivisionIds } from '../utils/calculations';
+import { LineNoteMark, LineNoteProvider } from './LineNotes';
+import { CONSOLIDATED_SCOPE } from '../utils/lineNotes';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
 import { accountBlockHover } from '../utils/accountBlocks';
@@ -307,7 +309,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
       rows.push(
         <tr key={item.id} data-block={block}>
           <td className={`py-0.5 ${indentClass}`}>
-            <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
+            <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} />
           </td>
           <td className="py-0.5 px-4 text-right tabular-nums">
             {formatFSNumber(valCurr, item.isContra)}
@@ -386,6 +388,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   };
 
   return (
+    <LineNoteProvider year={selectedYear} scope={CONSOLIDATED_SCOPE} reportName={W.consolidated}>
     <div className="w-full space-y-5">
       {balanceGuard.modal}
       <div className="@container w-full space-y-5">
@@ -1115,7 +1118,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                                         </button>
                                       )}
                                       <div className="min-w-0">
-                                        <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
+                                        <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} />
                                       </div>
                                     </div>
                                   </td>
@@ -1280,7 +1283,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                             {!isCondensed &&
                               trFromItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
-                                  <td className="py-0.5 pl-12 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                                  <td className="py-0.5 pl-12 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
                                     {formatFSNumber(reportCurrent.values[item.id] || 0)}
                                   </td>
@@ -1317,7 +1320,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                             {!isCondensed &&
                               trToItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
-                                  <td className="py-0.5 pl-12 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                                  <td className="py-0.5 pl-12 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
                                     {formatFSNumber(reportCurrent.values[item.id] || 0)}
                                   </td>
@@ -1386,7 +1389,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                                 </tr>
                                 {visSg.map((item) => (
                                   <tr key={item.id}>
-                                    <td className="py-0.5 pl-18 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                                    <td className="py-0.5 pl-18 align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                                     <td className="py-0.5 px-4 text-right tabular-nums align-top">
                                       {formatFSNumber(reportCurrent.values[item.id] || 0)}
                                     </td>
@@ -1429,7 +1432,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                       <>
                         {lossItems.filter(isItemVisible).map((item) => (
                           <tr key={item.id}>
-                            <td className="pt-1.5 pb-0.5 pl-6 font-bold align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                            <td className="pt-1.5 pb-0.5 pl-6 font-bold align-top"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                             <td className="pt-1.5 pb-0.5 px-4 text-right font-bold tabular-nums align-top">
                               {reportCurrent.values[item.id]
                                 ? formatFSNumber(-Math.abs(reportCurrent.values[item.id]))
@@ -1628,7 +1631,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1647,7 +1650,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1664,13 +1667,13 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     return (
                       <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
                         <tr>
-                          <td className="pt-1.5 pb-0.5 pl-12 font-semibold">{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
                               {formatFSNumber(reportCurrent.values[item.id] || 0)}
                             </td>
@@ -1709,7 +1712,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1728,7 +1731,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                         <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
                               </td>
@@ -1745,13 +1748,13 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     return (
                       <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
                         <tr>
-                          <td className="pt-1.5 pb-0.5 pl-12 font-semibold">{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
                               {formatFSNumber(reportCurrent.values[item.id] || 0)}
                             </td>
@@ -3015,7 +3018,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                           return (
                             <tr key={item.id}>
                               <td className="py-0.5 pl-20">
-                                <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
+                                <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} />
                               </td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(valCurr)}
@@ -3053,5 +3056,6 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
         </div>
       </div>
     </div>
+    </LineNoteProvider>
   );
 };

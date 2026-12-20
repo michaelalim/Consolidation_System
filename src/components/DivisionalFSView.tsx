@@ -20,6 +20,7 @@ import { useStatementTextSize } from './StatementTextSize';
 import { EditNetAssetsBalanceModal } from './EditNetAssetsBalanceModal';
 import { CorrectionContext, CorrectableAmount, CorrectAmountDialog } from './CorrectAmounts';
 import { BreakDownDepreciationDialog } from './BreakDownDepreciationDialog';
+import { LineNoteMark, LineNoteProvider } from './LineNotes';
 import { ConfirmModal } from './ConfirmModal';
 import { useLockedYears } from '../utils/lockedYears';
 import { arrangeStatementRows, isOtherReceivablesGroup, nextAccountBlock } from '../utils/statementRows';
@@ -382,7 +383,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         rows.push(
           <tr key={item.id} className="text-red-700 font-bold">
             <td className={`py-1 ${indentClass} text-red-700 font-bold`}>
-              <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
+              <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></div>
               <div className="text-[10pt] italic font-bold text-red-700">
                 Notice: Temporary combined depreciation — breakdown per PPE pending (excluded from Consolidated FS)
               </div>
@@ -428,7 +429,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
       rows.push(
         <tr key={item.id} data-block={block}>
           <td className={`py-0.5 ${indentClass}`}>
-            <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
+            <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} />
           </td>
           <td className="py-0.5 px-4 text-right tabular-nums">
             <CorrectableAmount itemId={item.id}>{formatFSNumber(valCurr, item.isContra)}</CorrectableAmount>
@@ -600,6 +601,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
 
   return (
     <CorrectionContext.Provider value={correctionContext}>
+    <LineNoteProvider year={selectedYear} scope={selectedDivisionId} reportName={currentDivision?.name || tw('This office')}>
     <div className="w-full space-y-5">
       {balanceGuard.modal}
       <ConfirmModal
@@ -1507,7 +1509,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                         </button>
                                       )}
                                       <div className="min-w-0">
-                                        <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
+                                        <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                       </div>
                                     </div>
@@ -1674,7 +1676,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                               trFromItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
                                   <td className="py-0.5 pl-12 align-top">
-                                    <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
+                                    <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                   </td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1714,7 +1716,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                               trToItems.filter(isItemVisible).map((item) => (
                                 <tr key={item.id}>
                                   <td className="py-0.5 pl-12 align-top">
-                                    <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
+                                    <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></div>
                                     {renderNoPrintAggregationDetail(item.id)}
                                   </td>
                                   <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1786,7 +1788,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                                 {visSg.map((item) => (
                                   <tr key={item.id}>
                                     <td className="py-0.5 pl-18 align-top">
-                                      <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
+                                      <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></div>
                                       {renderNoPrintAggregationDetail(item.id)}
                                     </td>
                                     <td className="py-0.5 px-4 text-right tabular-nums align-top">
@@ -1832,7 +1834,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         {lossItems.filter(isItemVisible).map((item) => (
                           <tr key={item.id}>
                             <td className="pt-1.5 pb-0.5 pl-6 font-bold align-top">
-                              <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></div>
+                              <div><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></div>
                               {renderNoPrintAggregationDetail(item.id)}
                             </td>
                             <td className="pt-1.5 pb-0.5 px-4 text-right font-bold tabular-nums align-top">
@@ -2033,7 +2035,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                               </td>
@@ -2052,7 +2054,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                               </td>
@@ -2069,13 +2071,13 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     return (
                       <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                         <tr>
-                          <td className="pt-1.5 pb-0.5 pl-12 font-semibold">{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
                               <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                             </td>
@@ -2114,7 +2116,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                               </td>
@@ -2133,7 +2135,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                         <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                           {vis.map((item) => (
                             <tr key={item.id}>
-                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                              <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                               </td>
@@ -2150,13 +2152,13 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     return (
                       <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                         <tr>
-                          <td className="pt-1.5 pb-0.5 pl-12 font-semibold">{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
                         {vis.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span></td>
+                            <td className="py-0.5 pl-20"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                             <td className="py-0.5 px-4 text-right tabular-nums">
                               <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
                             </td>
@@ -3545,7 +3547,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                           return (
                             <tr key={item.id}>
                               <td className="py-0.5 pl-20">
-                                <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span>
+                                <span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} />
                               </td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(valCurr)}</CorrectableAmount>
@@ -3583,6 +3585,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         </div>
       </div>
     </div>
+    </LineNoteProvider>
     </CorrectionContext.Provider>
   );
 };
