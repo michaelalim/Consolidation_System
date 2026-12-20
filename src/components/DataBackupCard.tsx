@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { tw } from '../appVariant';
+import { IS_FUNDS_APP, tw } from '../appVariant';
 import { createPortal } from 'react-dom';
-import { Check, DatabaseBackup, Download, FolderOpen, Landmark, Upload, X } from 'lucide-react';
+import { Check, DatabaseBackup, Download, FolderCog, FolderOpen, Landmark, Upload, X } from 'lucide-react';
 import { desktopBridge } from '../utils/desktopBridge';
 import { describeAge } from './BackupReminder';
 import {
@@ -35,11 +35,31 @@ export const DataBackupCard: React.FC = () => {
 
   const [lastBackup, setLastBackup] = useState(getLastBackup);
   const [autoFolder, setAutoFolder] = useState<string | null>(null);
+  const [folderIsDefault, setFolderIsDefault] = useState(true);
   const bridge = desktopBridge();
+  // Region VI desktop app: the backup folder can be changed (for example to a shared drive)
+  const canChangeFolder = !IS_FUNDS_APP && Boolean(bridge?.chooseBackupFolder);
+  const chooseFolder = async () => {
+    const chosen = await bridge?.chooseBackupFolder?.().catch(() => null);
+    if (!chosen) return;
+    setAutoFolder(chosen);
+    setFolderIsDefault(false);
+    setError(null);
+    setMessage(`Backups will now be saved in ${chosen}.`);
+  };
+  const useDefaultFolder = async () => {
+    const folder = await bridge?.resetBackupFolder?.().catch(() => null);
+    if (!folder) return;
+    setAutoFolder(folder);
+    setFolderIsDefault(true);
+    setError(null);
+    setMessage(`Backups will be saved in ${folder} again.`);
+  };
   useEffect(() => {
     const onChange = () => setLastBackup(getLastBackup());
     window.addEventListener(BACKUP_CHANGED_EVENT, onChange);
     bridge?.backupFolderPath?.().then(setAutoFolder).catch(() => {});
+    bridge?.backupFolderInfo?.().then((info) => setFolderIsDefault(info.isDefault)).catch(() => {});
     return () => window.removeEventListener(BACKUP_CHANGED_EVENT, onChange);
   }, [bridge]);
 
@@ -140,6 +160,32 @@ export const DataBackupCard: React.FC = () => {
             <FolderOpen className="w-4 h-4" />
             Open backup folder
           </button>
+          {canChangeFolder && (
+            <>
+              <button
+                type="button"
+                onClick={chooseFolder}
+                className={`${btn} border border-th-border-strong bg-th-surface text-th-text hover:bg-th-subtle-hover`}
+              >
+                <FolderCog className="w-4 h-4" />
+                Change backup folder
+              </button>
+              {!folderIsDefault && (
+                <button
+                  type="button"
+                  onClick={useDefaultFolder}
+                  className={`${btn} text-th-text underline underline-offset-2 hover:bg-th-subtle-hover`}
+                >
+                  Use the Documents folder again
+                </button>
+              )}
+              <span className="basis-full">
+                {folderIsDefault
+                  ? 'You can choose another folder, such as a shared drive or a USB stick. Back up data saves its file there too.'
+                  : 'Chosen folder. Back up data saves its file here too. If the folder cannot be reached, the usual place is used.'}
+              </span>
+            </>
+          )}
         </div>
       )}
       {(message || error) && (

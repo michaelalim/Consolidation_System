@@ -230,6 +230,10 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     );
   };
 
+  // Net Assets/Equity lines: clickable like the other statements (Region VI app only for now)
+  const naCell = (item: { id: string; name: string }, colKey: string, val: number): React.ReactNode =>
+    IS_FUNDS_APP ? formatFSNumber(val) : amountCell(item, colKey, val);
+
   // Account names can be clicked to browse the accounts and move that line of the file to another one
   const [browsing, setBrowsing] = useState<{ itemId: string; anchor: HTMLElement; rowId?: string } | null>(null);
   // The repeated account whose rows are being separated
@@ -3249,7 +3253,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   <td className="py-0.5 pl-12">Changes in Accounting Policy</td>
                   {orderedColumns.map(({ colKey }) => (
                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                      {formatFSNumber(netAssetsSummaryByColKey[colKey].changesInAccountingPolicy)}
+                      {naCell({ id: 'na-adj-accounting-policy', name: 'Changes in Accounting Policy' }, colKey, netAssetsSummaryByColKey[colKey].changesInAccountingPolicy)}
                     </td>
                   ))}
                 </tr>
@@ -3257,7 +3261,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   <td className="py-0.5 pl-12">Prior period errors</td>
                   {orderedColumns.map(({ colKey }) => (
                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                      {formatFSNumber(netAssetsSummaryByColKey[colKey].priorPeriodErrors)}
+                      {naCell({ id: 'na-adj-prior-period-errors', name: 'Prior period errors' }, colKey, netAssetsSummaryByColKey[colKey].priorPeriodErrors)}
                     </td>
                   ))}
                 </tr>
@@ -3265,7 +3269,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   <td className="py-0.5 pl-12">Other Adjustments</td>
                   {orderedColumns.map(({ colKey }) => (
                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                      {formatFSNumber(netAssetsSummaryByColKey[colKey].otherAdjustments)}
+                      {naCell({ id: 'na-adj-other-adjustments', name: 'Other Adjustments' }, colKey, netAssetsSummaryByColKey[colKey].otherAdjustments)}
                     </td>
                   ))}
                 </tr>
@@ -3295,7 +3299,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   <td className="py-0.5 pl-12">Surplus/(Deficit) for the Period</td>
                   {orderedColumns.map(({ colKey }) => (
                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                      {formatFSNumber(netAssetsSummaryByColKey[colKey].surplusDeficitForPeriod)}
+                      {naCell({ id: 'na-cy-surplus-deficit', name: 'Surplus/(Deficit) for the Period' }, colKey, netAssetsSummaryByColKey[colKey].surplusDeficitForPeriod)}
                     </td>
                   ))}
                 </tr>
@@ -3305,7 +3309,9 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   </td>
                   {orderedColumns.map(({ colKey }) => (
                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                      {formatFSNumber(netAssetsSummaryByColKey[colKey].netRevenueAdjustment)}
+                      {naCell({ id: 'na-cy-net-revenue-adj', name: 'Adjustment of net revenue recognized directly in net assets/equity' },
+                        colKey,
+                        netAssetsSummaryByColKey[colKey].netRevenueAdjustment)}
                     </td>
                   ))}
                 </tr>
@@ -3313,7 +3319,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                   <td className="py-0.5 pl-12">Others</td>
                   {orderedColumns.map(({ colKey }) => (
                     <td key={colKey} className="py-0.5 px-4 text-right tabular-nums">
-                      {formatFSNumber(netAssetsSummaryByColKey[colKey].others)}
+                      {naCell({ id: 'na-cy-others', name: 'Others' }, colKey, netAssetsSummaryByColKey[colKey].others)}
                     </td>
                   ))}
                 </tr>

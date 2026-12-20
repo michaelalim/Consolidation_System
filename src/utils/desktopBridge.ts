@@ -20,6 +20,10 @@ export interface DesktopBridge {
   onAutoBackupSaved?: (cb: (info: DesktopAutoBackupInfo) => void) => () => void;
   openBackupFolder?: () => Promise<void>;
   backupFolderPath?: () => Promise<string>;
+  /** Added with the backup folder setting. */
+  backupFolderInfo?: () => Promise<{ path: string; isDefault: boolean; defaultPath: string }>;
+  chooseBackupFolder?: () => Promise<string | null>;
+  resetBackupFolder?: () => Promise<string>;
   appVersion?: () => Promise<string>;
 }
 

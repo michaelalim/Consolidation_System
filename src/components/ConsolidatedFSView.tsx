@@ -58,6 +58,8 @@ interface ConsolidatedFSViewProps {
   onPrintAll?: (condensed: boolean) => void;
   /** Opens Encode & Upload Data (shown when there is nothing to report yet). */
   onGoToEntry?: () => void;
+  /** Opens one office's report (from an office's note on an account). */
+  onOpenOfficeReport?: (officeId: string) => void;
 }
 
 export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
@@ -70,6 +72,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
   initialCondensed,
   onPrintAll,
   onGoToEntry,
+  onOpenOfficeReport,
 }) => {
   const [statementZoom] = useStatementTextSize('fs_view');
   // Default: Remove zero balance items as requested
@@ -383,12 +386,24 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
     });
   };
 
+  // Office names, so the offices' own notes can be shown beside the consolidated accounts
+  const officeNamesForNotes = useMemo(
+    () => Object.fromEntries(divisions.map((d) => [d.id, d.name])),
+    [divisions]
+  );
+
   const handleExportWholeConsolidatedExcel = () => {
     exportWholeDivisionToA4Excel(getExcelExportBaseParams());
   };
 
   return (
-    <LineNoteProvider year={selectedYear} scope={CONSOLIDATED_SCOPE} reportName={W.consolidated}>
+    <LineNoteProvider
+      year={selectedYear}
+      scope={CONSOLIDATED_SCOPE}
+      reportName={W.consolidated}
+      officeNames={officeNamesForNotes}
+      onOpenOffice={onOpenOfficeReport}
+    >
     <div className="w-full space-y-5">
       {balanceGuard.modal}
       <div className="@container w-full space-y-5">

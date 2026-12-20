@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageSquarePlus, Pencil, StickyNote, X } from 'lucide-react';
+import { Building2, MessageSquarePlus, Pencil, StickyNote, X } from 'lucide-react';
 import { IS_FUNDS_APP } from '../appVariant';
-import { LineNote, saveLineNote, useLineNotes } from '../utils/lineNotes';
+import { CONSOLIDATED_SCOPE, LineNote, saveLineNote, useAllLineNotes, useLineNotes } from '../utils/lineNotes';
 
 /**
  * Notes on an account of a report (screen only). The report wraps its statement in
@@ -11,9 +11,17 @@ import { LineNote, saveLineNote, useLineNotes } from '../utils/lineNotes';
  * appears on pointing or clicking.
  * Region VI app only for now.
  */
+interface OfficeNote {
+  officeId: string;
+  officeName: string;
+  text: string;
+}
 interface Ctx {
   notes: Record<string, LineNote>;
   open: (itemId: string, name: string) => void;
+  /** Consolidated report only: the offices' own notes on each account. */
+  officeNotes?: Record<string, OfficeNote[]>;
+  onOpenOffice?: (officeId: string) => void;
 }
 const LineNoteContext = createContext<Ctx | null>(null);
 
@@ -23,17 +31,38 @@ interface ProviderProps {
   scope: string;
   /** Shown in the note window, for example "Iloilo City Division". */
   reportName: string;
+  /** Consolidated report: office names, to show the offices' own notes beside its accounts. */
+  officeNames?: Record<string, string>;
+  /** Consolidated report: opens one office's report. */
+  onOpenOffice?: (officeId: string) => void;
   children: React.ReactNode;
 }
 
 export const LineNoteProvider: React.FC<ProviderProps> = (props) =>
   IS_FUNDS_APP ? <>{props.children}</> : <RegionLineNoteProvider {...props} />;
 
-const RegionLineNoteProvider: React.FC<ProviderProps> = ({ year, scope, reportName, children }) => {
+const RegionLineNoteProvider: React.FC<ProviderProps> = ({ year, scope, reportName, officeNames, onOpenOffice, children }) => {
   const notes = useLineNotes(year, scope);
+  const all = useAllLineNotes();
   const [editing, setEditing] = useState<{ itemId: string; name: string } | null>(null);
+  // On the consolidated report, gather each account's notes from the offices' own reports
+  let officeNotes: Record<string, OfficeNote[]> | undefined;
+  if (officeNames && scope === CONSOLIDATED_SCOPE) {
+    officeNotes = {};
+    Object.entries(all[year] || {}).forEach(([officeId, perItem]) => {
+      if (officeId === CONSOLIDATED_SCOPE || !(officeId in officeNames)) return;
+      Object.entries(perItem || {}).forEach(([itemId, n]) => {
+        (officeNotes![itemId] ||= []).push({ officeId, officeName: officeNames[officeId], text: n.text });
+      });
+    });
+    // Same order as the office list
+    const rank = Object.keys(officeNames);
+    Object.values(officeNotes).forEach((list) => list.sort((a, b) => rank.indexOf(a.officeId) - rank.indexOf(b.officeId)));
+  }
   return (
-    <LineNoteContext.Provider value={{ notes, open: (itemId, name) => setEditing({ itemId, name }) }}>
+    <LineNoteContext.Provider
+      value={{ notes, open: (itemId, name) => setEditing({ itemId, name }), officeNotes, onOpenOffice }}
+    >
       {children}
       {editing && (
         <LineNoteDialog
@@ -54,6 +83,19 @@ const RegionLineNoteProvider: React.FC<ProviderProps> = ({ year, scope, reportNa
 export const LineNoteMark: React.FC<{ itemId: string; name: string }> = ({ itemId, name }) => {
   const ctx = useContext(LineNoteContext);
   if (!ctx) return null;
+  const fromOffices = ctx.officeNotes?.[itemId];
+  // The consolidated report's own note (or its add button) stays beside the offices' notes
+  return (
+    <>
+      {fromOffices && fromOffices.length > 0 && (
+        <OfficeNotesTag itemId={itemId} name={name} notes={fromOffices} onOpenOffice={ctx.onOpenOffice} />
+      )}
+      <OwnNoteMark itemId={itemId} name={name} ctx={ctx} />
+    </>
+  );
+};
+
+const OwnNoteMark: React.FC<{ itemId: string; name: string; ctx: Ctx }> = ({ itemId, name, ctx }) => {
   const note = ctx.notes[itemId];
   if (!note) {
     return (
@@ -76,6 +118,113 @@ export const LineNoteMark: React.FC<{ itemId: string; name: string }> = ({ itemI
  * it shows the note in a small box over the statement; clicking keeps the box open. The box
  * floats, so the rows never move.
  */
+function useNotePopover() {
+  const [hover, setHover] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!pinned) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setPinned(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPinned(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pinned]);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  return {
+    show: pinned || hover,
+    wrapRef,
+    togglePin: () => setPinned((p) => !p),
+    close: () => {
+      setPinned(false);
+      setHover(false);
+    },
+    enter: () => {
+      window.clearTimeout(closeTimer.current);
+      setHover(true);
+    },
+    leave: () => {
+      closeTimer.current = window.setTimeout(() => setHover(false), 200);
+    },
+  };
+}
+
+/**
+ * Consolidated report: the offices wrote notes on this account in their own reports. A quiet
+ * blue tag ("2 office notes"); pointing at or clicking it lists them. Not printed.
+ */
+const OfficeNotesTag: React.FC<{
+  itemId: string;
+  name: string;
+  notes: OfficeNote[];
+  onOpenOffice?: (officeId: string) => void;
+}> = ({ itemId, name, notes, onOpenOffice }) => {
+  const pop = useNotePopover();
+  const label = notes.length === 1 ? '1 office note' : `${notes.length} office notes`;
+  return (
+    <span
+      ref={pop.wrapRef}
+      className="no-print relative inline-block align-middle ml-1.5"
+      onMouseEnter={pop.enter}
+      onMouseLeave={pop.leave}
+    >
+      <button
+        type="button"
+        onClick={pop.togglePin}
+        aria-expanded={pop.show}
+        aria-label={`Show the office notes on ${name}`}
+        className={`inline-flex items-center gap-1 px-1.5 py-px rounded-md border font-sans text-[9pt] font-bold not-italic leading-tight cursor-pointer ${
+          pop.show
+            ? 'bg-sky-200 border-sky-500 text-sky-950'
+            : 'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100'
+        }`}
+      >
+        <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+        {label}
+      </button>
+      {pop.show && (
+        <span
+          role="note"
+          data-office-notes={itemId}
+          className="absolute left-0 top-full mt-1 z-30 block w-[24rem] max-w-[70vw] p-3 rounded-lg border border-sky-400 bg-sky-50 text-sky-950 shadow-lg font-sans text-[10.5pt] font-normal not-italic leading-snug text-left"
+        >
+          <span className="block text-[9.5pt] font-bold uppercase tracking-wide text-sky-800 mb-1.5">
+            Notes in the offices' own reports
+          </span>
+          {notes.map((n) => (
+            <span key={n.officeId} className="block py-1.5 border-t border-sky-200 first-of-type:border-t-0">
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-bold">{n.officeName}</span>
+                {onOpenOffice && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pop.close();
+                      onOpenOffice(n.officeId);
+                    }}
+                    className="shrink-0 px-2 py-0.5 rounded-md text-[9.5pt] font-bold text-sky-900 hover:bg-sky-100 cursor-pointer"
+                  >
+                    Open report
+                  </button>
+                )}
+              </span>
+              <span className="block whitespace-pre-wrap break-words">{n.text}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+};
+
 const SavedNote: React.FC<{ itemId: string; name: string; text: string; onEdit: () => void }> = ({
   itemId,
   name,

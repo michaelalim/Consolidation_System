@@ -36,7 +36,7 @@ import {
   getSubgroupMetaKey,
   getSubsectionMetaKey,
 } from './utils/hierarchyMeta';
-import { INITIAL_DIVISIONS } from './data/defaultDivisions';
+import { INITIAL_DIVISIONS, inOfficialOrder } from './data/defaultDivisions';
 import {
   DEFAULT_LINE_ITEMS,
   DEFAULT_PERFORMANCE_LINE_ITEMS,
@@ -180,7 +180,7 @@ export default function App() {
         const parsed: Division[] = JSON.parse(saved);
         const validIds = new Set(INITIAL_DIVISIONS.map((d) => d.id));
         const cleaned = parsed.filter((d) => validIds.has(d.id) || !d.isDefault);
-        return cleaned.length > 0 ? cleaned : INITIAL_DIVISIONS;
+        return cleaned.length > 0 ? inOfficialOrder(cleaned) : INITIAL_DIVISIONS;
       }
     } catch {
       // fallback
@@ -2849,6 +2849,10 @@ export default function App() {
                 onSelectStatement={setSelectedStatement}
                 onPrintAll={(condensed) => setPrintAll({ mode: 'consolidated', condensed })}
                 onGoToEntry={() => setActiveTab('entry')}
+                onOpenOfficeReport={(officeId) => {
+                  setSelectedDivisionId(officeId);
+                  setActiveTab('divisional');
+                }}
               />
             )}
 

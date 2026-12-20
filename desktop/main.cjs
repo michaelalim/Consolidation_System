@@ -72,6 +72,16 @@ function createMainWindow() {
 
   // Tell the page when a download (Excel export, backup) is saved, and where.
   win.webContents.session.on('will-download', (_event, item) => {
+    // "Back up data" files go straight into the chosen backup folder, when one was chosen
+    const custom = customBackupFolder();
+    if (custom && /^deped(-funds)?-backup-.*\.json$/.test(item.getFilename())) {
+      try {
+        fs.mkdirSync(custom, { recursive: true });
+        item.setSavePath(path.join(custom, item.getFilename()));
+      } catch {
+        // folder not reachable (a removed USB stick): the usual place is used
+      }
+    }
     item.once('done', (_e, state) => {
       const savePath = item.getSavePath();
       if (state === 'completed' && savePath) downloadedFiles.add(savePath);
@@ -146,8 +156,31 @@ const AUTO_BACKUP_KEEP = 10;
 const AUTO_BACKUP_PATTERN = new RegExp(`^${APP.backupPrefix}\\d{4}-\\d{2}-\\d{2}\\.json$`);
 let lastBackupData = null;
 
-function backupFolder() {
+function defaultBackupFolder() {
   return path.join(app.getPath('documents'), APP.backupFolder);
+}
+
+// The backup folder can be changed in Settings (saved in this app's own settings file).
+function backupSettingsFile() {
+  return path.join(app.getPath('userData'), 'backup-settings.json');
+}
+function customBackupFolder() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(backupSettingsFile(), 'utf8'));
+    return typeof saved.folder === 'string' && saved.folder ? saved.folder : null;
+  } catch {
+    return null;
+  }
+}
+function setCustomBackupFolder(folder) {
+  fs.mkdirSync(path.dirname(backupSettingsFile()), { recursive: true });
+  if (folder) fs.writeFileSync(backupSettingsFile(), JSON.stringify({ folder }), 'utf8');
+  else fs.rmSync(backupSettingsFile(), { force: true });
+  lastBackupData = null; // write a fresh automatic backup into the new folder next time
+}
+
+function backupFolder() {
+  return customBackupFolder() || defaultBackupFolder();
 }
 
 function localDateStamp(d = new Date()) {
@@ -222,7 +255,7 @@ async function askBackupBeforeClose(win) {
   delete backup.hasAmounts;
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: 'Save backup file',
-    defaultPath: path.join(app.getPath('documents'), `deped-backup-${localDateStamp()}.json`),
+    defaultPath: path.join(backupFolder(), `deped-backup-${localDateStamp()}.json`),
     filters: [{ name: 'Backup file', extensions: ['json'] }],
   });
   if (canceled || !filePath) return false;
@@ -251,6 +284,26 @@ ipcMain.handle('open-backup-folder', async () => {
   await shell.openPath(folder);
 });
 ipcMain.handle('backup-folder-path', () => backupFolder());
+ipcMain.handle('backup-folder-info', () => ({
+  path: backupFolder(),
+  isDefault: !customBackupFolder(),
+  defaultPath: defaultBackupFolder(),
+}));
+ipcMain.handle('choose-backup-folder', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    title: 'Choose the backup folder',
+    defaultPath: backupFolder(),
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (canceled || !filePaths[0]) return null;
+  setCustomBackupFolder(filePaths[0]);
+  return backupFolder();
+});
+ipcMain.handle('reset-backup-folder', () => {
+  setCustomBackupFolder(null);
+  return backupFolder();
+});
 ipcMain.handle('app-version', () => app.getVersion());
 
 app.whenReady().then(() => {
