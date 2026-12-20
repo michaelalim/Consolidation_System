@@ -84,6 +84,8 @@ interface DraftStatementPreviewProps {
   onEditAmount?: (lineItemId: string, targetId: string, rawInput: string, accountName: string) => void;
   /** Moves a line of the file to another account, picked from the account's name on the statement. */
   onChangeAccount?: (rowId: string, lineItemId: string) => void;
+  /** Leaves a line of the file out of the upload (from the account list on the statement). */
+  onRemoveRow?: (rowId: string) => void;
   /** Lines whose chosen account will be used again on later uploads (kept when the upload is saved). */
   rememberByRowId?: Record<string, boolean>;
   onRememberChange?: (rowId: string, remember?: boolean) => void;
@@ -145,6 +147,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   getAmountSource,
   onEditAmount,
   onChangeAccount,
+  onRemoveRow,
   rememberByRowId,
   onRememberChange,
   auditMarkersByColKey,
@@ -1025,6 +1028,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
             const row = rows.find((r) => r.rowId === rowId);
             if (row) moveRow(row, toId);
           }}
+          onRemove={onRemoveRow}
           onClose={() => setBrowsing(null)}
         />
       )}

@@ -7029,6 +7029,13 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     getAmountSource={getStatementAmountSource}
                     onEditAmount={handleEditStatementAmount}
                     onChangeAccount={handleSelectRowLineItem}
+                    onRemoveRow={
+                      IS_FUNDS_APP
+                        ? undefined
+                        : (rowId) => {
+                            if (rows.find((r) => r.rowId === rowId)?.included) handleToggleRowInclude(rowId);
+                          }
+                    }
                     breakDownYears={breakDownYears}
                     onBreakDown={setBreakDownTargetId}
                     rememberByRowId={rememberAliasMap}
