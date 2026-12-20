@@ -1,10 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLeaveConfirm } from './LeaveConfirm';
+import { UnusualAmountsAsk } from './UnusualAmountsAsk';
 import { Lock, Save, Search, X } from 'lucide-react';
 import type { FinancialDataStore, LineItemDefinition } from '../types/fs';
 import { calculateReport } from '../utils/calculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import { setUnsavedWork } from '../utils/saveStatus';
+import { IS_FUNDS_APP } from '../appVariant';
+import { priorAttrs, unusualVsPrior } from '../utils/unusualAmount';
 
 interface TypeAmountsModalProps {
   statementName: string;
@@ -40,6 +44,10 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
   onClose,
 }) => {
   const saved = dataStore[year]?.[officeId] || {};
+  // Region VI: last year's amounts, to catch an extra or missing digit
+  const priorYear = String(Number(year) - 1);
+  const prior: Record<string, number> = IS_FUNDS_APP ? {} : dataStore[priorYear]?.[officeId] || {};
+  const [unusualAsk, setUnusualAsk] = useState<{ name: string; note: string }[] | null>(null);
   const [text, setText] = useState<Record<string, string>>({});
   const [query, setQuery] = useState('');
   const [onlyFilled, setOnlyFilled] = useState(false);
@@ -92,17 +100,27 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, showBalanceCheck, dataStore, year, officeId, allLineItems]);
 
-  // Esc closes; if something was typed, ask first so it isn't lost by accident.
+  // Esc, ✕ or Cancel: if something was typed, ask first so it isn't lost by accident.
+  const leave = useLeaveConfirm(changedIds.length > 0, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (changedIds.length === 0 || window.confirm('Close without saving your changes?')) onClose();
+      if (e.key === 'Escape') leave.requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [changedIds.length, onClose]);
+  }, [leave.requestClose]);
 
-  const handleSave = () => {
+  const handleSave = (checked = false) => {
+    if (!checked && !IS_FUNDS_APP) {
+      const odd = changedIds
+        .map((id) => ({ id, note: unusualVsPrior(valueOf(id), prior[id], priorYear) }))
+        .filter((x): x is { id: string; note: string } => Boolean(x.note))
+        .map((x) => ({ name: items.find((i) => i.id === x.id)?.name || x.id, note: x.note }));
+      if (odd.length > 0) {
+        setUnusualAsk(odd);
+        return;
+      }
+    }
     const entries: { lineItemId: string; amount: number }[] = [];
     const removed: string[] = [];
     changedIds.forEach((id) => {
@@ -132,7 +150,7 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={leave.requestClose}
             aria-label="Close"
             className="p-2 rounded-lg text-th-muted hover:text-th-text hover:bg-th-subtle-hover cursor-pointer"
           >
@@ -190,6 +208,7 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
                           value={v}
                           disabled={isLocked}
                           inputMode="decimal"
+                          {...priorAttrs(prior[i.id], priorYear)}
                           onChange={(e) => setText((p) => ({ ...p, [i.id]: e.target.value }))}
                           onBlur={() =>
                             setText((p) => {
@@ -238,7 +257,7 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={onClose}
+              onClick={leave.requestClose}
               className="min-h-[42px] px-4 rounded-lg border border-th-border-strong bg-th-surface text-sm font-bold text-th-text cursor-pointer"
             >
               Cancel
@@ -246,7 +265,7 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
             <button
               type="button"
               disabled={isLocked || changedIds.length === 0}
-              onClick={handleSave}
+              onClick={() => handleSave()}
               className="inline-flex items-center gap-2 min-h-[42px] px-5 rounded-lg bg-th-accent text-th-accent-fg text-sm font-bold hover:bg-th-accent-hover disabled:opacity-50 cursor-pointer"
             >
               <Save className="w-4 h-4" />
@@ -255,6 +274,17 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
           </div>
         </div>
       </div>
+      {leave.node}
+      {unusualAsk && (
+        <UnusualAmountsAsk
+          items={unusualAsk}
+          onBack={() => setUnusualAsk(null)}
+          onSave={() => {
+            setUnusualAsk(null);
+            handleSave(true);
+          }}
+        />
+      )}
     </div>,
     document.body
   );

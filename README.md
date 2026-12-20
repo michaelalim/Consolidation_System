@@ -1,13 +1,13 @@
-# DepEd Region VI Financial Statement System
+# DepEd Region VI Consolidation Apps
 
 Apps for encoding, checking, combining and printing financial statements. They work offline, and all data stays on your own computer. There are two, installed separately:
 
 | App | What it combines | Installer files |
 | --- | --- | --- |
-| **Financial Statements** | Region VI: the Regional Office and the Schools Division Offices | `DepEd-RO6-Financial-Statements-…` |
-| **Fund Statements** | Regional Office VI's own funds: Regular, Provident, RELC and Trust (more can be added in **Settings → Funds**) | `DepEd-RO6-Fund-Statements-…` |
+| **Regional Consolidation App** | Region VI: the Regional Office and the Schools Division Offices | `DepEd-RO6-Financial-Statements-…` |
+| **Regional Office (RO) Consolidation App** | Regional Office VI's own funds: Regular, Provident, RELC and Trust (more can be added in **Settings → Funds**) | `DepEd-RO6-Fund-Statements-…` |
 
-Both look and work the same. In the Fund Statements app, "office" becomes "fund": **Single Fund Report**, **Regional Office Consolidated** (headed like the Regional Office's own statements, "All Funds"), and **Compare Funds Table**. Each fund's statements name the fund where "All Funds" normally goes. The two apps keep separate data and separate backups.
+Both look and work the same. In the Regional Office (RO) Consolidation App, "office" becomes "fund": **Single Fund Report**, **Regional Office Consolidated** (headed like the Regional Office's own statements, "All Funds"), and **Compare Funds Table**. Each fund's statements name the fund where "All Funds" normally goes. The two apps keep separate data and separate backups.
 
 ---
 
@@ -57,12 +57,23 @@ Picture steps are in the app under **How to Install**. You can also install it f
 - **Undo:** after saving, clearing, moving or deleting amounts, an **Undo** button shows for 20 seconds.
 - **Locked years:** **Settings → Finished years** locks a final year so it can't be changed by mistake.
 - **Fixing an amount on a report:** **Correct an amount…** (right of the section links) asks for a warning and a review before saving. On Net Assets / Equity, **Edit balances…** fixes the Balance at January 1.
-- **Notes on accounts:** on the Single Office Report, the consolidated report and the Review Uploaded Excel File statement, point at an account and click the small note button to add a note for that office (or the consolidated report) and year. Notes show in amber under the account on screen only; they are not printed or put in Excel, and they are kept in backups. A note added while reviewing an upload belongs to that office and the newest year in the file, so it shows on the Single Office Report once saved. Click the note icon to edit or delete. (Region VI app only.)
+- **Notes on accounts:** on the Single Office Report, the consolidated report and the Review Uploaded Excel File statement, point at an account and click the small note button to add a note for that office (or the consolidated report) and year. A saved note shows as a small amber **Note** tag beside the account; point at it or click it to read the note (the rows never move). Notes are not printed or put in Excel, and they are kept in backups. A note added while reviewing an upload belongs to that office and the newest year in the file. The **Notes** page lists every note (office, year, account, note) with a button to open its report. (Region VI app only.)
+- **Status Board helpers:** **Copy list of offices not done** copies a plain list of the offices still missing a statement or with a check to look at, ready to paste into a message. When every office is complete, the board offers to **lock the year**. (Region VI app only.)
+- **On the Single Office Report:** a line tells how many amounts of that year changed since the report was last opened on this computer (with **See what changed**), and a note appears when the earlier-year column is empty, with how to fill it. (Region VI app only.)
+- **Keyboard shortcuts:** press **?** or click **Keyboard shortcuts** at the bottom of the left menu. Alt + 1 to 5 picks a statement, Alt + ↓ / ↑ moves to the next or previous office, Ctrl + P prints. (Region VI app only.)
+- **Data Health Check** (Settings): one button looks for an old backup, amounts saved for a removed office, a Balance Sheet that does not balance, and depreciation still to be broken down, and says what to do for each. It changes nothing. (Region VI app only.)
+- **Close without saving?** Every window where amounts are typed (Type amounts, Correct an amount, Break down depreciation, Edit balances, the upload review) asks before closing with Esc, ✕ or Cancel when something typed would be lost. (The Budget vs. Actual table keeps its own draft, so it does not ask.) (Region VI app only, except Type amounts in both apps.)
+- **Amount as you type:** a small box under any amount box shows the amount with commas and in words ("Seven million … and 23/100"), and warns when it is 10 times bigger or smaller than the same account last year. Saving such an amount in Type amounts asks "Please check this amount" first; Correct an amount shows the same note before confirming. (Region VI app only.)
+- **Same Excel file twice:** uploading a file whose content was already saved asks "This file was uploaded before" (which office, when), with Cancel or Review it again. (Region VI app only.)
+- **Upload review marks differences:** when a file's earlier-year column differs from amounts already saved in the app, those amounts are marked (violet) with a note on what is saved. Nothing is changed by the mark. (Region VI app only.)
+- **Recently opened** on the Encode page: the last three office / year / statement picks, one click to go back. (Region VI app only.)
+- **Back up before closing?** (desktop app): when amounts changed since the last backup file, closing asks Back up now / Close without backup / Cancel. The automatic backup to Documents still happens as before. (Region VI app only.)
+- **Cash Flows spacing** follows the official form: a blank line before each group, and the first group right under "Cash Inflows".
 - **Leaving a line out of an upload:** in the upload review, click an account name on the statement and choose **Leave this line out of the upload** (Region VI app). Tick it again in **Edit accounts & amounts** to bring it back.
 - **Combined depreciation:** when an office sends one *Aggregated Accumulated Depreciation* amount, the Balance Sheet shows it in red and the office is left out of the consolidated reports. **Break down into PPE accounts** (in the upload review before saving, or on the red line and in the notice above the Single Office Report) spreads it over the right Accumulated Depreciation accounts; once nothing is left, the red line goes away and the office is counted again. For rare cases, **Add an account not in the list** adds a new Accumulated Depreciation account under the property account it belongs to. (Region VI app only for now.)
 - **Display ▾** above a statement: show zero rows, show UACS codes, **Row guides** (none, light lines or dotted lines, to follow a row across; off at first, never printed), and the statement's text size on screen.
 - **Print ▾:** **Print official copy** for submission, or **Print for reading** for a large-print copy marked "Review copy".
-- **Easier on the eyes:** **Text Size** and **Easy view** (bigger buttons, stronger contrast) are at the bottom of the left menu, with **Light / Dark**.
+- **Easier on the eyes:** **Text Size** is at the bottom of the left menu, with **Light / Dark**.
 - **New fiscal year:** open the **Fiscal year** picker and choose **+ Add FY …**.
 - **Updates:** when a new version is out, **Settings** shows a dot. Install the new file over the old one; your data stays.
 
@@ -85,15 +96,17 @@ npm run dev          # http://localhost:3000
 | `npm test` | Browser tests in `tests/e2e/` (build first; first time: `npx playwright install chromium`) |
 | `npm run desktop:start` | Open the app in an Electron window |
 | `npm run desktop:win` / `desktop:mac` | Build installers into `desktop/release/` |
-| `npm run dev:funds`, `build:funds`, `desktop:win:funds`, `desktop:mac:funds` | The same for the Fund Statements app |
+| `npm run dev:funds`, `build:funds`, `desktop:win:funds`, `desktop:mac:funds` | The same for the Regional Office (RO) Consolidation App |
 
-**Two apps, one code base:** `vite --mode funds` builds the Fund Statements app into `dist-funds/`. The differences (wording, default funds, headings, Excel detection, backup and data folders) are switched by `IS_FUNDS_APP` in `src/appVariant.ts`; `tw()` there turns "office" wording into "fund" wording. The desktop installer settings for it are in `desktop/electron-builder.funds.cjs`.
+**Two apps, one code base:** `vite --mode funds` builds the Regional Office (RO) Consolidation App into `dist-funds/`. The differences (wording, default funds, headings, Excel detection, backup and data folders) are switched by `IS_FUNDS_APP` in `src/appVariant.ts`; `tw()` there turns "office" wording into "fund" wording. The desktop installer settings for it are in `desktop/electron-builder.funds.cjs`.
 
-**New installers:** GitHub builds both apps (Windows and Mac) onto one download page. Run **Actions → Build Desktop Installers** on `main`, or push a version tag such as `v1.1.0`. It takes about 15 minutes; the tests run first and no installers are made if any fails. The new download page replaces the old one only when both Windows and Mac files are ready. **Version numbers** live in `desktop/package.json`: `"version"` for the Financial Statements app and `"fundsVersion"` for the Fund Statements app. Raise the version with every merge and rebuild: the middle number for new features (1.1.0 → 1.2.0), the last number for fixes only (1.1.0 → 1.1.1). The version shows in the installer file names, on the download page, in **Settings → Check for updates** and at the bottom of **About**.
+**New installers:** GitHub builds both apps (Windows and Mac) onto one download page. Run **Actions → Build Desktop Installers** on `main`, or push a version tag such as `v1.1.0`. It takes about 15 minutes; the tests run first and no installers are made if any fails. The new download page replaces the old one only when both Windows and Mac files are ready. **Version numbers** live in `desktop/package.json`: `"version"` for the Regional Consolidation App and `"fundsVersion"` for the Regional Office (RO) Consolidation App. Raise the version with every merge and rebuild: the middle number for new features (1.1.0 → 1.2.0), the last number for fixes only (1.1.0 → 1.1.1). The version shows in the installer file names, on the download page, in **Settings → Check for updates** and at the bottom of **About**.
+
+**App names:** the apps show as **Regional Consolidation App** and **Regional Office (RO) Consolidation App** (window titles, shortcuts, Apps & features, disk image). The installer file names, the install folder, the Mac app name in Applications, the saved-data folder and the backup folders keep their earlier names, so updates install over the old copy and keep its data.
 
 **Who can download:** this project is private, so only people signed in to GitHub with access can download or see updates. To make update notices work, create a public project and set the `UPDATES_REPO` variable and `UPDATES_TOKEN` secret (Contents: read and write on that project only) under **Settings → Secrets and variables → Actions**.
 
-**Official starting data:** put a combined backup in `data/starting-data.json` (Fund Statements app: `data/starting-data-funds.json`; see `data/README.md`) and rebuild; new installs start with it.
+**Official starting data:** put a combined backup in `data/starting-data.json` (Regional Office (RO) Consolidation App: `data/starting-data-funds.json`; see `data/README.md`) and rebuild; new installs start with it.
 
 **App icon:** replace `desktop/icons/deped-logo-source.png`, then run `pip install pillow` and `python3 desktop/icons/make-icons.py`.
 

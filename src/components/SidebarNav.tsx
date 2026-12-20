@@ -1,6 +1,8 @@
 import React from 'react';
-import { W } from '../appVariant';
+import { W, IS_FUNDS_APP } from '../appVariant';
 import {
+  Keyboard,
+  StickyNote,
   PenSquare,
   FileText,
   Building2,
@@ -18,7 +20,6 @@ import {
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { useTheme } from '../context/ThemeContext';
-import { setEasyView, useEasyView } from '../utils/easyView';
 import { TextScaleMode } from '../types/theme';
 
 export const STATEMENT_CARDS: {
@@ -64,6 +65,8 @@ interface SidebarNavProps {
   onTabChange: (tab: ActiveTab) => void;
   isMobileOpen: boolean;
   onCloseMobile: () => void;
+  /** Opens the list of keyboard shortcuts (Region VI app). */
+  onShowShortcuts?: () => void;
 }
 
 /**
@@ -104,6 +107,11 @@ export const PAGE_INFO: Record<
     description: 'Big changes from last year',
     icon: TrendingUp,
   },
+  notes: {
+    label: 'Notes',
+    description: 'Every note on an account',
+    icon: StickyNote,
+  },
   options: {
     label: 'Settings',
     description: `${W.Units}, accounts and data`,
@@ -123,7 +131,7 @@ export const PAGE_INFO: Record<
 
 const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
   { heading: 'Enter data', items: ['entry'] },
-  { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix', 'status', 'changes'] },
+  { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix', 'status', 'changes', ...(IS_FUNDS_APP ? [] : (['notes'] as ActiveTab[]))] },
   { heading: 'Help', items: ['install'] },
 ];
 
@@ -139,9 +147,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onTabChange,
   isMobileOpen,
   onCloseMobile,
+  onShowShortcuts,
 }) => {
   const { isDark, setMode, textScale, setTextScale } = useTheme();
-  const easyView = useEasyView();
 
   const sidebarBody = (
     <div className="app-rail flex flex-col h-full bg-th-primary text-th-primary-fg border-r border-white/10 select-none">
@@ -294,19 +302,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               );
             })}
           </div>
-          <label
-            title="Stronger contrast, bigger buttons and boxes, thick outlines, no animations"
-            className="mt-2 flex items-center gap-2.5 min-h-[40px] px-2.5 rounded-lg bg-black/25 border border-white/10 text-sm font-bold text-th-primary-fg cursor-pointer select-none"
-          >
-            <input
-              type="checkbox"
-              checked={easyView}
-              onChange={(e) => setEasyView(e.target.checked)}
-              className="w-[18px] h-[18px] shrink-0 cursor-pointer accent-th-accent"
-            />
-            Easy view
-            <span className="ml-auto text-xs font-semibold text-th-primary-fg/60">bigger, clearer</span>
-          </label>
         </div>
 
         {/* User guide, always within reach */}
@@ -332,6 +327,20 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               </span>
             </span>
           </button>
+          {onShowShortcuts && (
+            <button
+              type="button"
+              onClick={() => {
+                onShowShortcuts();
+                onCloseMobile();
+              }}
+              className="mt-1 w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left text-th-primary-fg/80 hover:bg-white/10 hover:text-th-primary-fg cursor-pointer"
+            >
+              <Keyboard className="w-5 h-5 shrink-0 text-th-primary-fg/65" />
+              <span className="text-sm font-semibold">Keyboard shortcuts</span>
+              <kbd className="ml-auto px-1.5 rounded border border-white/25 text-xs font-bold">?</kbd>
+            </button>
+          )}
         </div>
       </div>
     </div>

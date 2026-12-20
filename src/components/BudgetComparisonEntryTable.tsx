@@ -1,3 +1,4 @@
+import { selectOnFocus } from '../utils/selectOnFocus';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { budgetDraftHeaderLines } from '../utils/statementHeader';
 import { BudgetComparisonDraft, FinancialDataStore } from '../types/fs';
@@ -628,7 +629,7 @@ export const BudgetComparisonEntryTable: React.FC<BudgetComparisonEntryTableProp
                     inputMode="decimal"
                     value={cell[col]}
                     onChange={(e) => handleCellChange(row.id, col, e.target.value)}
-                    onFocus={(e) => e.target.select()}
+                    onFocus={selectOnFocus}
                     onBlur={() => handleCellBlur(row.id, col)}
                     onPaste={(e) => handleGridPaste(e, row.id, col)}
                     onKeyDown={(e) => handleNumericKeyDown(e, row.id, col)}

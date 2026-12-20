@@ -77,7 +77,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
                 About &amp; User Guide
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-th-text leading-tight mt-0.5">
-                {IS_FUNDS_APP ? W.appName : 'DepEd Region VI Financial Statement System'}
+                {W.appName}
               </h1>
               <p className="mt-1.5 text-sm sm:text-base text-th-muted max-w-3xl leading-relaxed">
                 {tw('Store, check, combine and print the financial statements of Regional Office VI and all Schools Division Offices. Follow the picture steps below.')}

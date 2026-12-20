@@ -49,7 +49,12 @@ import { BENCHMARK_FINANCIAL_DATA } from './data/benchmarkData';
 import { buildCrossStatementAuditReport } from './utils/auditChecks';
 import { YEAR_RANGE, getDefaultFiscalYear } from './utils/yearUtils';
 import { ActiveTab } from './components/Navbar';
-import { SidebarNav, PAGE_INFO } from './components/SidebarNav';
+import { SidebarNav, PAGE_INFO, STATEMENT_CARDS } from './components/SidebarNav';
+import { ShortcutsCard } from './components/ShortcutsCard';
+import { AmountReadout } from './components/AmountReadout';
+import { rememberRecent } from './components/RecentlyOpened';
+import { NotesView } from './components/NotesView';
+import { CONSOLIDATED_SCOPE } from './utils/lineNotes';
 import { TopContextBar } from './components/TopContextBar';
 import { StatementSwitcherBar } from './components/StatementSwitcherBar';
 import { AccountingAuditDrawer } from './components/AccountingAuditDrawer';
@@ -1937,6 +1942,46 @@ export default function App() {
   // Transfer notification toast state
   const [transferToastMessage, setTransferToastMessage] = useState<string | null>(null);
 
+  // Keyboard shortcuts (Region VI app): see ShortcutsCard for the list
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const shortcutState = useRef({ activeTab, divisions, selectedDivisionId });
+  shortcutState.current = { activeTab, divisions, selectedDivisionId };
+  // Region VI: remember the last few office / year / statement picks for "Recently opened"
+  useEffect(() => {
+    if (IS_FUNDS_APP || (activeTab !== 'entry' && activeTab !== 'divisional')) return;
+    rememberRecent({ officeId: selectedDivisionId, year: selectedYear, statement: selectedStatement });
+  }, [activeTab, selectedDivisionId, selectedYear, selectedStatement]);
+
+  useEffect(() => {
+    if (IS_FUNDS_APP) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      // Leave shortcuts alone while a window is open (it has its own keys)
+      if (document.querySelector('[role=dialog][aria-modal=true]')) return;
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+      const { activeTab: tab, divisions: offices, selectedDivisionId: officeId } = shortcutState.current;
+      if (e.key === '?' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setShowShortcuts(true);
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        window.print();
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-5]$/.test(e.code)) {
+        e.preventDefault();
+        setSelectedStatement(STATEMENT_CARDS[Number(e.code.slice(5)) - 1].id);
+        if (tab !== 'divisional' && tab !== 'consolidated' && tab !== 'entry') setActiveTab('divisional');
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && offices.length) {
+        e.preventDefault();
+        const i = offices.findIndex((d) => d.id === officeId);
+        const next = (i + (e.key === 'ArrowDown' ? 1 : -1) + offices.length) % offices.length;
+        setSelectedDivisionId(offices[next].id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // "Print all statements" (detailed and condensed versions): lay them out off-screen, open the print window, then tidy up
   const [printAll, setPrintAll] = useState<{ mode: 'divisional' | 'consolidated'; condensed: boolean } | null>(null);
   useEffect(() => {
@@ -2613,7 +2658,10 @@ export default function App() {
         onTabChange={(tab) => setActiveTab(tab)}
         isMobileOpen={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
+        onShowShortcuts={IS_FUNDS_APP ? undefined : () => setShowShortcuts(true)}
       />
+      {showShortcuts && <ShortcutsCard onClose={() => setShowShortcuts(false)} />}
+      {!IS_FUNDS_APP && <AmountReadout />}
 
       {/* Right Column: Top Context Bar + Main Workspace + Audit Drawer + Footer */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
@@ -2721,6 +2769,8 @@ export default function App() {
                       ? `${currentEntityName} · FY ${selectedYear}`
                       : activeTab === 'install'
                       ? W.appName
+                      : activeTab === 'notes'
+                      ? `${W.groupName} · All years`
                       : `${W.groupName} · FY ${selectedYear}`
                   }
                   title={PAGE_INFO[activeTab].label}
@@ -2745,6 +2795,7 @@ export default function App() {
                 selectedDivisionId={selectedDivisionId}
                 onSelectDivision={setSelectedDivisionId}
                 selectedYear={selectedYear}
+                onSelectYear={setSelectedYear}
                 dataStore={dataStore}
                 aggregationStore={aggregationStore}
                 onSaveBatchAmounts={handleSaveBatchAmounts}
@@ -2783,6 +2834,7 @@ export default function App() {
                 onSelectStatement={setSelectedStatement}
                 onPrintAll={(condensed) => setPrintAll({ mode: 'divisional', condensed })}
                 onGoToEntry={() => setActiveTab('entry')}
+                onOpenHistory={() => handleNavigateToOptions('history')}
               />
             )}
 
@@ -2838,6 +2890,23 @@ export default function App() {
               />
             )}
 
+            {activeTab === 'notes' && (
+              <NotesView
+                divisions={divisions}
+                lineItems={lineItems}
+                onOpen={(scope, year, statement) => {
+                  setSelectedYear(year);
+                  setSelectedStatement(statement);
+                  if (scope === CONSOLIDATED_SCOPE) {
+                    setActiveTab('consolidated');
+                  } else {
+                    setSelectedDivisionId(scope);
+                    setActiveTab('divisional');
+                  }
+                }}
+              />
+            )}
+
             {activeTab === 'options' && (
               <OptionsView
                 initialSubTab={optionsSubTab}
@@ -2861,6 +2930,12 @@ export default function App() {
                 onTransferDivisionData={handleTransferDivisionData}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}
+                onOpenReport={(officeId, year, statement) => {
+                  setSelectedDivisionId(officeId);
+                  setSelectedYear(year);
+                  setSelectedStatement(statement);
+                  setActiveTab('divisional');
+                }}
               />
             )}
 
@@ -2895,7 +2970,7 @@ export default function App() {
         <footer className="bg-th-surface border-t border-th-border py-5 text-sm text-th-muted no-print mt-auto transition-colors">
           <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="font-medium">
-              Commission on Audit (COA) · Region VI Western Visayas · {IS_FUNDS_APP ? 'Regional Office Fund Statements' : 'Financial Statement System'}
+              Commission on Audit (COA) · Region VI Western Visayas · {IS_FUNDS_APP ? 'Regional Office (RO) Consolidation App' : 'Regional Consolidation App'}
             </div>
             <div className="flex items-center gap-3 font-medium">
               <span>All Funds</span>

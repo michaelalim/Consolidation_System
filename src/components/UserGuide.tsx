@@ -248,21 +248,20 @@ const GOOD_TO_KNOW: React.ReactNode[] = [
     finished year in <Strong>Settings → Finished years</Strong> so it cannot be changed by accident.
   </>,
   <>
-    Text too small? Click <Strong>A+</Strong> or <Strong>A++</Strong> at the bottom of the left menu. Tick{' '}
-    <Strong>Easy view</Strong> there for bigger buttons, stronger colours and no animations.
+    Text too small? Click <Strong>A+</Strong> or <Strong>A++</Strong> at the bottom of the left menu.
   </>,
   <>
     Every <Strong>?</Strong> button in the app shows a short tip about that part of the page.
   </>,
   IS_FUNDS_APP ? (
     <>
-      This is the <Strong>Fund Statements</Strong> app, for the funds of Regional Office VI (Regular, Provident,
+      This is the <Strong>Regional Office (RO) Consolidation App</Strong>, for the funds of Regional Office VI (Regular, Provident,
       RELC, Trust). Add another fund in <Strong>Settings → Funds</Strong>. The{' '}
-      <Strong>Financial Statements</Strong> app, for Region VI, is a separate app with its own data.
+      <Strong>Regional Consolidation App</Strong>, for Region VI, is a separate app with its own data.
     </>
   ) : (
     <>
-      The <Strong>Fund Statements</Strong> app, for the funds of Regional Office VI, is a separate app with its
+      The <Strong>Regional Office (RO) Consolidation App</Strong>, for the funds of Regional Office VI, is a separate app with its
       own data. Both are on the download page.
     </>
   ),

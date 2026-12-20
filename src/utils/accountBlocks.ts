@@ -10,14 +10,17 @@ const clearHighlight = (root: Element) =>
  */
 export const accountBlockHover = {
   onMouseOver: (e: MouseEvent<HTMLElement>) => {
-    const row = (e.target as Element).closest<HTMLElement>('tr[data-block]');
+    // An account's rows share a data-block; any other account line (it has an .fs-name)
+    // lights up on its own.
+    const tr = (e.target as Element).closest<HTMLElement>('tr');
+    const row = tr && (tr.hasAttribute('data-block') || tr.querySelector('.fs-name')) ? tr : null;
     if (row?.hasAttribute('data-block-hover')) return;
     clearHighlight(e.currentTarget);
     if (!row) return;
-    const block = row.dataset.block!;
-    const rows = Array.from(
-      e.currentTarget.querySelectorAll(`tr[data-block="${CSS.escape(block)}"]`)
-    );
+    const block = row.dataset.block;
+    const rows = block
+      ? Array.from(e.currentTarget.querySelectorAll(`tr[data-block="${CSS.escape(block)}"]`))
+      : [row];
     // Mark the top and bottom rows so the highlight is drawn as one framed block.
     rows.forEach((r, i) => {
       const edge = rows.length === 1 ? 'only' : i === 0 ? 'first' : i === rows.length - 1 ? 'last' : 'mid';

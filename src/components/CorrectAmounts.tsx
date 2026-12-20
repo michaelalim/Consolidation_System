@@ -1,5 +1,9 @@
+import { selectOnFocus } from '../utils/selectOnFocus';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { priorAttrs, unusualVsPrior } from '../utils/unusualAmount';
+import { useLeaveConfirm } from './LeaveConfirm';
+import { IS_FUNDS_APP } from '../appVariant';
 import { AlertTriangle, X } from 'lucide-react';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 
@@ -39,20 +43,24 @@ interface DialogProps {
   year: string;
   /** The amount saved now for this account (0 when nothing is saved). */
   savedAmount: number;
+  /** Region VI: the same account's amount for the year before, to catch an extra or missing digit. */
+  priorAmount?: number;
   onClose: () => void;
   onSave: (itemId: string, amount: number) => void;
 }
 
-export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, year, savedAmount, onClose, onSave }) => {
+export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, year, savedAmount, priorAmount, onClose, onSave }) => {
   const [input, setInput] = useState('');
   const [reviewing, setReviewing] = useState(false);
+  const typedChange = Boolean(item) && Math.abs(Math.round(parseNumberInput(input) * 100) / 100 - savedAmount) >= 0.005;
+  const leave = useLeaveConfirm(!IS_FUNDS_APP && typedChange, onClose, 'The amount you typed will be lost.');
 
   useEffect(() => {
     if (!item) return;
     setInput(formatAccounting(savedAmount, false));
     setReviewing(false);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') leave.requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -65,6 +73,8 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
   const newAmount = Math.round(parseNumberInput(input) * 100) / 100;
   const unchanged = Math.abs(newAmount - savedAmount) < 0.005;
   const money = (n: number) => `₱ ${formatAccounting(n, false)}`;
+  const priorYear = String(Number(year) - 1);
+  const unusual = IS_FUNDS_APP ? null : unusualVsPrior(newAmount, priorAmount, priorYear);
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs anim-overlay">
@@ -100,9 +110,10 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
                     id="correct-amount-input"
                     type="text"
                     inputMode="decimal"
+                    {...(IS_FUNDS_APP ? {} : priorAttrs(priorAmount, priorYear))}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    onFocus={(e) => e.target.select()}
+                    onFocus={selectOnFocus}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !unchanged) {
                         e.preventDefault();
@@ -128,6 +139,11 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
                   <span className="text-th-muted">Difference</span>
                   <span className="font-mono font-bold tabular-nums text-th-text">{money(newAmount - savedAmount)}</span>
                 </div>
+                {unusual && (
+                  <p data-unusual-amount="" className="pt-2 text-sm font-bold text-amber-800 dark:text-amber-200 leading-relaxed">
+                    Please check: {unusual}
+                  </p>
+                )}
                 <p className="pt-2 text-sm text-th-muted leading-relaxed">
                   This replaces the saved amount and changes every total and statement that uses it. You can undo it right after saving.
                 </p>
@@ -136,7 +152,7 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={leave.requestClose}
             className="text-th-muted hover:text-th-text p-1.5 rounded-lg cursor-pointer"
             aria-label="Close"
           >
@@ -147,7 +163,7 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
         <div className="px-6 py-4 bg-th-subtle border-t border-th-border flex items-center justify-end gap-3">
           <button
             type="button"
-            onClick={() => (reviewing ? setReviewing(false) : onClose())}
+            onClick={() => (reviewing ? setReviewing(false) : leave.requestClose())}
             className="px-5 py-2.5 text-base font-bold text-th-text bg-th-surface border-2 border-th-border-strong rounded-xl hover:bg-th-subtle-hover cursor-pointer"
           >
             {reviewing ? 'Back' : 'Cancel'}
@@ -175,6 +191,7 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
           )}
         </div>
       </div>
+      {leave.node}
     </div>,
     document.body
   );

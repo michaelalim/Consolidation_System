@@ -16,6 +16,7 @@ import { calculateReport } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
 import { accountBlockHover } from '../utils/accountBlocks';
+import { ReportUpdates } from './ReportUpdates';
 import { useStatementTextSize } from './StatementTextSize';
 import { EditNetAssetsBalanceModal } from './EditNetAssetsBalanceModal';
 import { CorrectionContext, CorrectableAmount, CorrectAmountDialog } from './CorrectAmounts';
@@ -87,6 +88,8 @@ interface DivisionalFSViewProps {
   onPrintAll?: (condensed: boolean) => void;
   /** Opens Encode & Upload Data (shown when there is nothing to report yet). */
   onGoToEntry?: () => void;
+  /** Opens Settings → Change history. */
+  onOpenHistory?: () => void;
 }
 
 export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
@@ -104,6 +107,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
   initialCondensed,
   onPrintAll,
   onGoToEntry,
+  onSelectYear,
+  onOpenHistory,
 }) => {
   const [statementZoom] = useStatementTextSize('fs_view');
   const [editingNaBalance, setEditingNaBalance] = useState(false);
@@ -623,6 +628,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
           officeName={currentDivision?.name || tw('This office')}
           year={selectedYear}
           savedAmount={dataStore[selectedYear]?.[selectedDivisionId]?.[correctingItemId ?? ''] ?? 0}
+          priorAmount={dataStore[String(Number(selectedYear) - 1)]?.[selectedDivisionId]?.[correctingItemId ?? '']}
           onClose={() => setCorrectingItemId(null)}
           onSave={(itemId, amount) => onSaveBatchAmounts(selectedYear, selectedDivisionId, [{ lineItemId: itemId, amount }])}
         />
@@ -997,6 +1003,22 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
           </button>
         </div>
       )}
+      <ReportUpdates
+        dataStore={dataStore}
+        year={selectedYear}
+        priorYear={priorYear}
+        officeId={selectedDivisionId}
+        officeName={currentDivision?.name || tw('this office')}
+        onOpenHistory={onOpenHistory}
+        onEncodePriorYear={
+          onGoToEntry && onSelectYear
+            ? () => {
+                onSelectYear(priorYear);
+                onGoToEntry();
+              }
+            : undefined
+        }
+      />
       <div {...accountBlockHover} key={`${selectedStatement}-${isCondensed}`} style={{ '--fs-view-zoom': statementZoom } as React.CSSProperties} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
         <div className="fs-review-label">Review copy – not for submission</div>
         {/* Document Header */}
@@ -2022,7 +2044,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                       {title}
                     </td>
                   </tr>
-                  <tr>
+                  <tr data-cf-sub="">
                     <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
                       Cash Inflows
                     </td>
@@ -2033,8 +2055,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     if (grp === 'Financing Cash Inflows') {
                       return (
                         <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
@@ -2052,8 +2074,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     if (isDirectLeafGroup(grp, grpItems)) {
                       return (
                         <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
@@ -2070,7 +2092,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     }
                     return (
                       <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
-                        <tr>
+                        <tr data-cf-gap="">
                           <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
@@ -2103,7 +2125,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     )}
                   </tr>
 
-                  <tr>
+                  <tr data-cf-sub="">
                     <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
                       Cash Outflows
                     </td>
@@ -2114,8 +2136,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     if (grp === 'Financing Cash Outflows') {
                       return (
                         <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
@@ -2133,8 +2155,8 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     if (isDirectLeafGroup(grp, grpItems)) {
                       return (
                         <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 <CorrectableAmount itemId={item.id}>{formatFSNumber(reportCurrent.values[item.id] || 0)}</CorrectableAmount>
@@ -2151,7 +2173,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     }
                     return (
                       <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
-                        <tr>
+                        <tr data-cf-gap="">
                           <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}

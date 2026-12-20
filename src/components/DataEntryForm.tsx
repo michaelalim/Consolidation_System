@@ -1,3 +1,4 @@
+import { IS_FUNDS_APP } from '../appVariant';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   BudgetComparisonDraft,
@@ -50,7 +51,9 @@ const TYPE_STATEMENT_NAMES: Record<FinancialStatementType, string> = {
   net_assets: 'Net Assets / Equity',
   budget_comparison: 'Budget vs. Actual',
 };
+import { RecentlyOpened } from './RecentlyOpened';
 import { ExcelPositionImportModal, MultiStatementSaveItem } from './ExcelPositionImportModal';
+import { fileFingerprint, findUploadedFile, rememberUploadedFile, type UploadedFileRecord } from '../utils/uploadedFiles';
 import { TipsButton } from './TipsButton';
 import { calculateCashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
@@ -108,6 +111,8 @@ interface DataEntryFormProps {
   selectedDivisionId: string;
   onSelectDivision?: (divisionId: string) => void;
   selectedYear: string;
+  /** Region VI: lets "Recently opened" switch the year. */
+  onSelectYear?: (year: string) => void;
   dataStore: FinancialDataStore;
   aggregationStore?: AggregationMetadataStore;
   onSaveBatchAmounts: (
@@ -147,6 +152,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   selectedDivisionId,
   onSelectDivision,
   selectedYear,
+  onSelectYear,
   dataStore,
   aggregationStore,
   onSaveBatchAmounts,
@@ -247,11 +253,17 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
     isOpen: boolean;
     workbook: XLSX.WorkBook | null;
     fileName: string;
+    hash?: string;
   }>({
     isOpen: false,
     workbook: null,
     fileName: '',
   });
+  // Region VI: the same Excel file (same content) was already saved once.
+  const [sameFileAsk, setSameFileAsk] = useState<{
+    record: UploadedFileRecord;
+    open: () => void;
+  } | null>(null);
 
   useEffect(() => {
     setTopFeedbackMsg(null);
@@ -671,12 +683,21 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         return;
       }
 
-      // Open the smart Year-Header & Misspelling-Tolerant Review Importer for all financial statements
-      setPositionImportModal({
-        isOpen: true,
-        workbook,
-        fileName: file.name,
-      });
+      const hash = IS_FUNDS_APP ? '' : await fileFingerprint(buffer);
+      const open = () =>
+        setPositionImportModal({
+          isOpen: true,
+          workbook,
+          fileName: file.name,
+          hash,
+        });
+      const already = IS_FUNDS_APP ? undefined : findUploadedFile(hash);
+      if (already) {
+        setSameFileAsk({ record: already, open });
+      } else {
+        // Open the smart Year-Header & Misspelling-Tolerant Review Importer for all financial statements
+        open();
+      }
     } catch (err) {
       console.error('Failed to parse uploaded file:', err);
       setUploadFeedback({ message: 'Failed to read file. Please upload a valid .xlsx, .xls, or .csv file.', isError: true });
@@ -938,6 +959,17 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           onChange={handleFileUpload}
           className="hidden"
         />
+      {!IS_FUNDS_APP && onSelectYear && (
+        <RecentlyOpened
+          divisions={divisions}
+          current={{ officeId: selectedDivisionId, year: selectedYear, statement: selectedStatement }}
+          onPick={(p) => {
+            onSelectDivision?.(p.officeId);
+            onSelectYear(p.year);
+            setSelectedStatement(p.statement);
+          }}
+        />
+      )}
       {selectedStatement === 'budget_comparison' ? (
         <div className="space-y-4">
           {uploadFeedback && (
@@ -1579,6 +1611,54 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         onCancel={() => setPendingConfirmJan1_2024(null)}
       />
 
+      {sameFileAsk && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4 no-print">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="same-file-title"
+            className="w-full max-w-md rounded-xl border border-th-border bg-th-surface p-5 shadow-2xl"
+          >
+            <h2 id="same-file-title" className="text-lg font-bold text-th-text">
+              This file was uploaded before
+            </h2>
+            <p className="mt-2 text-base text-th-text leading-relaxed">
+              The same file{sameFileAsk.record.fileName ? ` (${sameFileAsk.record.fileName})` : ''} was already
+              saved for <strong>{sameFileAsk.record.officeName}</strong> on{' '}
+              {new Date(sameFileAsk.record.savedAt).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+              .
+            </p>
+            <p className="mt-2 text-sm text-th-muted">
+              Opening it again is fine if you mean to. Nothing is saved until you press Save in the review.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setSameFileAsk(null)}
+                className="px-4 py-2 rounded-lg border border-th-border text-th-text font-semibold hover:bg-th-hover"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const go = sameFileAsk.open;
+                  setSameFileAsk(null);
+                  go();
+                }}
+                className="px-4 py-2 rounded-lg bg-th-accent text-white font-semibold hover:opacity-90"
+              >
+                Review it again
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Smart Multi-Sheet Financial Statement Excel/CSV Preview & Mapping Modal */}
       <ExcelPositionImportModal
         isOpen={positionImportModal.isOpen}
@@ -1644,6 +1724,14 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           setTimeout(() => setUploadFeedback(null), 8000);
         }}
         onSaveYearsDirectly={(savesByYear, unmatchedToStage, targetStatement, targetDivisionId) => {
+          if (!IS_FUNDS_APP && positionImportModal.hash) {
+            const officeId = targetDivisionId || selectedDivisionId;
+            rememberUploadedFile({
+              hash: positionImportModal.hash,
+              fileName: positionImportModal.fileName,
+              officeName: divisions.find((d) => d.id === officeId)?.name || officeId,
+            });
+          }
           const effectiveDivisionId = targetDivisionId || selectedDivisionId;
           const effectiveDivName =
             divisions.find((d) => d.id === effectiveDivisionId)?.name ||
@@ -1698,6 +1786,14 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           }
         }}
         onSaveMultiStatementWorkbook={(items: MultiStatementSaveItem[], unmatchedByStatement, targetDivisionId) => {
+          if (!IS_FUNDS_APP && positionImportModal.hash) {
+            const officeId = targetDivisionId || selectedDivisionId;
+            rememberUploadedFile({
+              hash: positionImportModal.hash,
+              fileName: positionImportModal.fileName,
+              officeName: divisions.find((d) => d.id === officeId)?.name || officeId,
+            });
+          }
           const effectiveDivisionId = targetDivisionId || selectedDivisionId;
           const effectiveDivName =
             divisions.find((d) => d.id === effectiveDivisionId)?.name ||

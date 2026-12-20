@@ -18,4 +18,4 @@ Put the team's official backup here as **`starting-data.json`**, then rebuild th
 
 Anyone who gets the installer also gets this data, so only put data here that every user may see.
 
-**Fund Statements app:** its official starting data goes in `data/starting-data-funds.json` (a backup made in the Fund Statements app). The two apps never read each other's file.
+**Regional Office (RO) Consolidation App:** its official starting data goes in `data/starting-data-funds.json` (a backup made in the Regional Office (RO) Consolidation App). The two apps never read each other's file.

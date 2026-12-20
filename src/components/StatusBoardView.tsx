@@ -1,13 +1,13 @@
-import React, { useMemo } from 'react';
-import { tw } from '../appVariant';
-import { CheckCircle2, AlertTriangle, Minus, Lock, Printer, ClipboardCheck } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { IS_FUNDS_APP, tw } from '../appVariant';
+import { CheckCircle2, AlertTriangle, Minus, Lock, Printer, ClipboardCheck, Copy } from 'lucide-react';
 import type { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
 import { STATEMENT_CARDS } from './SidebarNav';
 import { BUDGET_COMPARISON_ALL_STORAGE_KEYS } from '../data/budgetComparisonLineItems';
 import { buildCrossStatementAuditReport, type AuditCheckItem } from '../utils/auditChecks';
 import { getComparativeYear } from '../utils/yearUtils';
-import { useLockedYears } from '../utils/lockedYears';
+import { setYearLocked, useLockedYears } from '../utils/lockedYears';
 
 type CellStatus = 'done' | 'check' | 'missing';
 
@@ -102,6 +102,34 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
   const completeOffices = rows.filter((r) => r.doneCount === total).length;
   const startedOffices = rows.filter((r) => r.doneCount > 0 || Object.values(r.status).some((s) => s !== 'missing')).length;
 
+  // Plain list of the offices still to finish, to paste into a message or email
+  const notDone = rows.filter((r) => r.doneCount < total);
+  const missingText = useMemo(() => {
+    const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const lines = notDone.map(({ office, status }, i) => {
+      const missing = STATEMENT_CARDS.filter((c) => status[c.id] === 'missing').map((c) => c.friendlyTitle);
+      const toCheck = STATEMENT_CARDS.filter((c) => status[c.id] === 'check').map((c) => c.friendlyTitle);
+      const parts = [
+        missing.length ? `not yet submitted: ${missing.join(', ')}` : '',
+        toCheck.length ? `to be checked: ${toCheck.join(', ')}` : '',
+      ].filter(Boolean);
+      return `${i + 1}. ${office.name}: ${parts.join('; ')}`;
+    });
+    return `${tw('Offices')} not yet complete for FY ${selectedYear} (as of ${today}):\n${lines.join('\n')}`;
+  }, [notDone, selectedYear]);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copyMissing = async () => {
+    try {
+      await navigator.clipboard.writeText(missingText);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+  };
+
+  // Every office complete and every check matching: time to lock the year
+  const readyToLock = !IS_FUNDS_APP && !isLocked && divisions.length > 0 && completeOffices === divisions.length;
+
   const cellClass: Record<CellStatus, string> = {
     done: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40',
     check: 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/50',
@@ -132,14 +160,72 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="no-print inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg border border-th-border-strong bg-th-surface hover:bg-th-subtle-hover text-base font-bold text-th-text cursor-pointer"
-        >
-          <Printer className="w-4 h-4" /> Print checklist
-        </button>
+        <div className="no-print flex flex-wrap items-center gap-2">
+          {!IS_FUNDS_APP && notDone.length > 0 && (
+            <button
+              type="button"
+              onClick={copyMissing}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg border border-th-border-strong bg-th-surface hover:bg-th-subtle-hover text-base font-bold text-th-text cursor-pointer"
+            >
+              <Copy className="w-4 h-4" /> {copyState === 'copied' ? 'Copied' : 'Copy list of offices not done'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg border border-th-border-strong bg-th-surface hover:bg-th-subtle-hover text-base font-bold text-th-text cursor-pointer"
+          >
+            <Printer className="w-4 h-4" /> Print checklist
+          </button>
+        </div>
       </div>
+
+      {copyState === 'copied' && (
+        <p role="status" className="no-print px-1 text-base text-th-muted">
+          The list of {notDone.length} {notDone.length === 1 ? 'office' : 'offices'} is copied. Paste it into a message or
+          email (Ctrl+V).
+        </p>
+      )}
+      {copyState === 'failed' && (
+        <div className="no-print bg-th-surface border border-th-border rounded-2xl p-4">
+          <label htmlFor="missing-list" className="block text-base font-bold text-th-text">
+            Copying was blocked. Select the text below and copy it (Ctrl+C):
+          </label>
+          <textarea
+            id="missing-list"
+            readOnly
+            value={missingText}
+            rows={Math.min(10, notDone.length + 2)}
+            onFocus={(e) => e.currentTarget.select()}
+            className="mt-2 w-full px-3 py-2 text-base bg-th-input border-2 border-th-border-strong rounded-xl text-th-text"
+          />
+        </div>
+      )}
+
+      {readyToLock && (
+        <div
+          role="status"
+          className="no-print flex flex-wrap items-center gap-4 justify-between bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500/60 rounded-2xl p-5"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <CheckCircle2 className="w-6 h-6 shrink-0 text-emerald-700 dark:text-emerald-300" />
+            <div className="min-w-0">
+              <p className="text-lg font-bold text-th-text">Every office is complete for FY {selectedYear}.</p>
+              <p className="text-base text-th-muted">
+                Lock the year so its amounts cannot be changed by accident. You can unlock it later in Settings →
+                Finished years.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setYearLocked(selectedYear, true)}
+            className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-base font-bold cursor-pointer"
+          >
+            <Lock className="w-4 h-4" /> Lock FY {selectedYear}
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-th-muted px-1">
         <span className="inline-flex items-center gap-1.5">

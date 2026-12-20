@@ -98,7 +98,9 @@ test('Combined depreciation can be broken down in the upload review, before savi
     });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('deped_ro6_fs_data_v1') || '{}'));
   expect(saved['2026'][OFFICE].acc_dep_aggregated_ppe ?? 0).toBe(0);
-  expect(saved['2025'][OFFICE].acc_dep_aggregated_ppe ?? 0).toBe(0);
+  expect(saved['2025'][OFFICE].acc_dep_aggregated_ppe ?? 0).toBe(0);  // The file is remembered, so uploading it again asks first
+  const files = await page.evaluate(() => JSON.parse(localStorage.getItem('deped_ro6_uploaded_files_v1') || '[]'));
+  expect(files[0]).toMatchObject({ fileName: 'combined-depreciation.xlsx' });
 });
 
 test('A line can be left out from the upload review statement', async ({ page }) => {
@@ -111,4 +113,49 @@ test('A line can be left out from the upload review statement', async ({ page })
   await page.getByRole('button', { name: 'Leave this line out of the upload' }).click();
   await expect(page.locator('[data-statement-account="acc_dep_aggregated_ppe"]')).toHaveCount(0);
   await expect(page.getByText('Notice: Temporary combined depreciation')).toHaveCount(0);
+});
+
+test('Breakdown: typing carries on after switching windows, and closing asks first', async ({ page }) => {
+  await openWithAmounts(page, COMBINED);
+  await openSingleOfficeReport(page);
+  await page.getByRole('button', { name: `Break down into PPE accounts (FY ${YEAR})` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Break down the combined depreciation' });
+  const box = dialog.getByLabel('Buildings', { exact: true });
+  await box.click();
+  await page.keyboard.type('7555');
+  // Alt+Tab away and back: the window loses and regains focus, and so does the box
+  await box.evaluate((el: HTMLInputElement) => {
+    window.dispatchEvent(new Event('blur'));
+    el.blur();
+    window.dispatchEvent(new Event('focus'));
+    el.focus();
+  });
+  await page.keyboard.type('845.23');
+  await expect(box).toHaveValue('7555845.23');
+
+  // Esc with amounts typed asks first; "Keep typing" goes back
+  await page.keyboard.press('Escape');
+  const ask = page.getByRole('alertdialog', { name: 'Close without saving?' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Keep typing' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(box).toHaveValue(/7,?555,?845\.23/);
+  // The ✕ asks too; closing loses the amounts
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await ask.getByRole('button', { name: 'Close and lose them' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('Upload review marks amounts that differ from the ones already saved, without changing them', async ({ page }) => {
+  // FY 2025 already saved with a different Buildings amount
+  await openWithAmounts(page, {}, { ppe_buildings: 450_000, ppe_school_buildings: 300_000 });
+  await page.locator('nav button:visible', { hasText: 'Encode & Upload Data' }).first().click();
+  await page.locator('input[type=file]').first().setInputFiles('tests/e2e/fixtures/combined-depreciation.xlsx');
+  await page.getByRole('button', { name: 'OK, continue' }).click();
+  await expect(page.getByText(/amounts? for FY 2025\s+(is|are) different from what is already saved/)).toBeVisible();
+  const marked = page.locator('[data-saved-diff="ppe_buildings"]');
+  await expect(marked).toHaveCount(1);
+  await expect(marked).toHaveAttribute('title', /FY 2025 has 450,000\.00 saved/);
+  await expect(marked).toContainText('500,000.00');
+  await expect(page.locator('[data-saved-diff="ppe_school_buildings"]')).toHaveCount(0);
 });

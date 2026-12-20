@@ -45,8 +45,8 @@ export const W: Words = IS_FUNDS_APP
       compareHint: 'See every fund side by side',
       statusHint: 'Which funds are done',
       brandTitle: 'DepEd RO VI',
-      brandSubtitle: 'Fund Statements',
-      appName: 'DepEd Regional Office VI Fund Statements',
+      brandSubtitle: 'RO Consolidation',
+      appName: 'DepEd Regional Office (RO) Consolidation App',
       consolidatedCovers: 'every fund of Regional Office VI',
     }
   : {
@@ -63,8 +63,8 @@ export const W: Words = IS_FUNDS_APP
       compareHint: 'See every office side by side',
       statusHint: 'Which offices are done',
       brandTitle: 'DepEd Region VI',
-      brandSubtitle: 'Financial Statements',
-      appName: 'DepEd Region VI Financial Statements',
+      brandSubtitle: 'Regional Consolidation',
+      appName: 'DepEd Regional Consolidation App',
       consolidatedCovers: 'every office (Regional Office VI and all Schools Division Offices)',
     };
 

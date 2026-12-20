@@ -9,6 +9,7 @@ export type ActiveTab =
   | 'matrix'
   | 'status'
   | 'changes'
+  | 'notes'
   | 'options'
   | 'about'
   | 'install';

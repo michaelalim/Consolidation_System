@@ -10,13 +10,15 @@ import { DisplayOptionsCard } from './DisplayOptionsCard';
 import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
-import { Database, Building2, Sliders, Settings, Check, ArrowLeftRight, History, Download, ClipboardCopy, Terminal, FolderDown } from 'lucide-react';
+import { Database, Building2, Sliders, Settings, Check, ArrowLeftRight, History, Download, ClipboardCopy, Terminal, FolderDown, Stethoscope } from 'lucide-react';
+import { IS_FUNDS_APP } from '../appVariant';
+import { HealthCheckView } from './HealthCheckView';
 import { ConfirmModal } from './ConfirmModal';
 import { TipsButton } from './TipsButton';
 import { WindowsInstallSteps } from './HowToInstallView';
 import { ChangeHistoryView } from './ChangeHistoryView';
 
-export type OptionsSubTab = 'databank' | 'divisions' | 'lineItems' | 'transfer' | 'history' | 'download';
+export type OptionsSubTab = 'databank' | 'divisions' | 'lineItems' | 'transfer' | 'history' | 'health' | 'download';
 
 interface OptionsViewProps {
   initialSubTab?: OptionsSubTab;
@@ -46,6 +48,8 @@ interface OptionsViewProps {
   ) => void;
   selectedStatement?: FinancialStatementType;
   onSelectStatement?: (stmt: FinancialStatementType) => void;
+  /** Opens one office's report (Data Health Check). */
+  onOpenReport?: (officeId: string, year: string, statement: FinancialStatementType) => void;
 }
 
 export const OptionsView: React.FC<OptionsViewProps> = ({
@@ -70,6 +74,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   onTransferDivisionData,
   selectedStatement,
   onSelectStatement,
+  onOpenReport,
 }) => {
   const [subTab, setSubTab] = useState<OptionsSubTab>(initialSubTab);
 
@@ -190,6 +195,21 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             <span>Change History</span>
           </button>
 
+          {!IS_FUNDS_APP && onOpenReport && (
+            <button
+              type="button"
+              onClick={() => setSubTab('health')}
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
+                subTab === 'health'
+                  ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
+                  : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
+              }`}
+            >
+              <Stethoscope className="w-4 h-4" />
+              <span>Data Health Check</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setSubTab('download')}
@@ -251,6 +271,16 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             initialFromDivId="iloilo-div"
             initialToDivId="iloilo-city-div"
             initialYear="2024"
+          />
+        )}
+
+        {subTab === 'health' && onOpenReport && (
+          <HealthCheckView
+            divisions={divisions}
+            lineItems={lineItems}
+            dataStore={dataStore}
+            onOpenReport={onOpenReport}
+            onOpenTab={setSubTab}
           />
         )}
 

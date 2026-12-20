@@ -1,3 +1,5 @@
+import { selectOnFocus } from '../utils/selectOnFocus';
+import { useLeaveConfirm } from './LeaveConfirm';
 import React, { useState, useEffect, useMemo, useCallback, useDeferredValue, useRef } from 'react';
 import { IS_FUNDS_APP, tw } from '../appVariant';
 import { budgetDraftHeaderLines } from '../utils/statementHeader';
@@ -1064,6 +1066,12 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     loadSavedPositionAliases(statementType)
   );
   const [rows, setRows] = useState<ExtractedPositionRow[]>([]);
+  // Close or Cancel while a file is being reviewed (not yet saved) asks first
+  const leave = useLeaveConfirm(
+    !IS_FUNDS_APP && rows.length > 0,
+    onClose,
+    'This file is not saved yet. Your checks and changes in this review will be lost.'
+  );
   const [rememberAliasMap, setRememberAliasMap] = useState<Record<string, boolean>>({});
   const [filterMode, setFilterMode] = useState<'all' | 'attention' | 'duplicates' | 'matched' | 'skipped'>('all');
   const [rowSearchQuery, setRowSearchQuery] = useState<string>('');
@@ -4365,13 +4373,14 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={leave.requestClose}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong transition-colors cursor-pointer shrink-0"
               aria-label="Close import review"
             >
               <X className="w-4 h-4" />
               <span className="hidden sm:inline">Close</span>
             </button>
+            {leave.node}
           </div>
         </div>
 
@@ -5095,7 +5104,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                                       onChange={(e) =>
                                         handleUpdateBudgetRowAmount(bRow.id, col, e.target.value)
                                       }
-                                      onFocus={(e) => e.target.select()}
+                                      onFocus={selectOnFocus}
                                       onBlur={() => handleBlurBudgetRowAmount(bRow.id, col)}
                                       onKeyDown={(e) =>
                                         handleBudgetNumericKeyDown(e, bRow.id, col)
@@ -7343,7 +7352,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               <div className="flex items-center gap-2.5 shrink-0">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={leave.requestClose}
                   className="px-4 py-2.5 min-h-[42px] text-sm font-bold text-th-text bg-th-surface hover:bg-th-subtle-hover border border-th-border-strong rounded-xl cursor-pointer transition-colors"
                 >
                   Cancel

@@ -1618,7 +1618,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                       {title}
                     </td>
                   </tr>
-                  <tr>
+                  <tr data-cf-sub="">
                     <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
                       Cash Inflows
                     </td>
@@ -1629,8 +1629,8 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     if (grp === 'Financing Cash Inflows') {
                       return (
                         <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
@@ -1648,8 +1648,8 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     if (isDirectLeafGroup(grp, grpItems)) {
                       return (
                         <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
@@ -1666,7 +1666,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     }
                     return (
                       <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
-                        <tr>
+                        <tr data-cf-gap="">
                           <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
@@ -1699,7 +1699,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     )}
                   </tr>
 
-                  <tr>
+                  <tr data-cf-sub="">
                     <td colSpan={cfColSpan} className="pt-1 pb-0.5 pl-6 font-bold">
                       Cash Outflows
                     </td>
@@ -1710,8 +1710,8 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     if (grp === 'Financing Cash Outflows') {
                       return (
                         <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
@@ -1729,8 +1729,8 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     if (isDirectLeafGroup(grp, grpItems)) {
                       return (
                         <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
-                          {vis.map((item) => (
-                            <tr key={item.id}>
+                          {vis.map((item, ii) => (
+                            <tr key={item.id} data-cf-gap={ii === 0 ? '' : undefined}>
                               <td className="py-0.5 pl-12"><span className="fs-name">{item.name}<UacsCode code={item.uacs} show={showUacs} /></span><LineNoteMark itemId={item.id} name={item.name} /></td>
                               <td className="py-0.5 px-4 text-right tabular-nums">
                                 {formatFSNumber(reportCurrent.values[item.id] || 0)}
@@ -1747,7 +1747,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     }
                     return (
                       <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
-                        <tr>
+                        <tr data-cf-gap="">
                           <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
