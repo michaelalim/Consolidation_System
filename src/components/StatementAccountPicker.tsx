@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Search, X } from 'lucide-react';
+import { Check, Search, Trash2, X } from 'lucide-react';
 import { LineItemDefinition } from '../types/fs';
 import { ExtractedPositionRow } from '../utils/excelImportPosition';
 import { matchLineItemForgiving } from './SearchableLineItemSelect';
@@ -14,6 +14,8 @@ interface StatementAccountPickerProps {
   /** Accounts that already have a line from the file. */
   usedItemIds: Set<string>;
   onPick: (rowId: string, lineItemId: string) => void;
+  /** Leaves this line of the file out of the upload (shown only when given). */
+  onRemove?: (rowId: string) => void;
   onClose: () => void;
 }
 
@@ -33,6 +35,7 @@ export const StatementAccountPicker: React.FC<StatementAccountPickerProps> = ({
   rows,
   usedItemIds,
   onPick,
+  onRemove,
   onClose,
 }) => {
   const [query, setQuery] = useState('');
@@ -232,6 +235,25 @@ export const StatementAccountPicker: React.FC<StatementAccountPickerProps> = ({
           );
         })}
       </div>
+
+      {onRemove && (
+        <div className="p-3 border-t border-th-border bg-th-subtle shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              onRemove(rowId);
+              onClose();
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-bold rounded-lg border-2 border-red-700 text-red-700 dark:text-red-300 dark:border-red-400 bg-th-surface hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+            Leave this line out of the upload
+          </button>
+          <span className="text-xs text-th-muted">
+            The statement may stop balancing. To bring it back, tick it again in Edit accounts &amp; amounts.
+          </span>
+        </div>
+      )}
     </div>,
     document.body
   );

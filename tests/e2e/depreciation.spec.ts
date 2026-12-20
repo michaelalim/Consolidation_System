@@ -100,3 +100,15 @@ test('Combined depreciation can be broken down in the upload review, before savi
   expect(saved['2026'][OFFICE].acc_dep_aggregated_ppe ?? 0).toBe(0);
   expect(saved['2025'][OFFICE].acc_dep_aggregated_ppe ?? 0).toBe(0);
 });
+
+test('A line can be left out from the upload review statement', async ({ page }) => {
+  await openWithAmounts(page, {});
+  await page.locator('nav button:visible', { hasText: 'Encode & Upload Data' }).first().click();
+  await page.locator('input[type=file]').first().setInputFiles('tests/e2e/fixtures/combined-depreciation.xlsx');
+  await page.getByRole('button', { name: 'OK, continue' }).click();
+
+  await page.locator('[data-statement-account="acc_dep_aggregated_ppe"]').click();
+  await page.getByRole('button', { name: 'Leave this line out of the upload' }).click();
+  await expect(page.locator('[data-statement-account="acc_dep_aggregated_ppe"]')).toHaveCount(0);
+  await expect(page.getByText('Notice: Temporary combined depreciation')).toHaveCount(0);
+});
