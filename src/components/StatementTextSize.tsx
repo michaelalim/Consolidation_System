@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { IS_FUNDS_APP } from '../appVariant';
 
 /**
  * Text size for the statement paper only, separate from the app-wide text size in the left
@@ -22,6 +23,8 @@ const OPTIONS: { zoom: number; label: string; title: string }[] = [
 const EVENT = 'deped-statement-text-size';
 
 function read(view: StatementTextSizeView): number {
+  // Region VI: one text size for everything (the left menu), so statements use the standard size.
+  if (!IS_FUNDS_APP) return 1;
   try {
     const n = Number(localStorage.getItem(STORAGE_KEYS[view]));
     if (OPTIONS.some((o) => o.zoom === n)) return n;
@@ -60,6 +63,7 @@ export function useStatementTextSize(view: StatementTextSizeView): [number, (zoo
 
 export function StatementTextSizeControl({ view }: { view: StatementTextSizeView }) {
   const [zoom, setZoom] = useStatementTextSize(view);
+  if (!IS_FUNDS_APP) return null;
   return (
     <div
       role="group"

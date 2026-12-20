@@ -722,6 +722,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                   : undefined
               }
               showUacs={canShowUacs ? { checked: isUacsOn, onChange: setShowUacs } : undefined}
+              showPrior={IS_FUNDS_APP ? undefined : { checked: showComparative, onChange: setShowComparative, year: priorYear }}
             />
 
             <TipsButton heading="Report Controls">
@@ -729,7 +730,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 Switch between <strong className="text-th-text">Detailed</strong> (every account) and <strong className="text-th-text">Condensed</strong> (main group totals only).
               </p>
               <p>
-                Click <strong className="text-th-text">Print Official Copy</strong> to print cleanly on A4 paper without on-screen menus.
+                Click <strong className="text-th-text">Print</strong> and choose this statement, all five, or a large-print copy.
               </p>
             </TipsButton>
 
@@ -750,6 +751,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
               officialLabel="Print official copy"
               onPrintOfficial={handlePrint}
               onPrintReading={handlePrintReview}
+              statementName={`${currentDivision?.name || 'This office'} · FY ${selectedYear}`}
               onPrintAll={onPrintAll ? () => balanceGuard.guard(() => onPrintAll(isCondensed), 'printout') : undefined}
             />
             </div>

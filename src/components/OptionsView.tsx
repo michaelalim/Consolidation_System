@@ -121,6 +121,16 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           </div>
         </div>
 
+        {!IS_FUNDS_APP ? (
+          <RegionSettingsGroups
+            subTab={subTab}
+            onSubTab={setSubTab}
+            officeCount={divisions.length}
+            accountCount={lineItems.length}
+            showHealth={!!onOpenReport}
+          />
+        ) : (
+        <>
         <div className="mt-4 space-y-3">
           <UpdateCheckCard />
           <DataBackupCard />
@@ -223,6 +233,8 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             <span>How to Install</span>
           </button>
         </div>
+        </>
+        )}
       </div>
 
       {/* Options Body */}
@@ -547,3 +559,110 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
     </div>
   );
 };
+
+type SettingsGroup = 'data' | 'accounts' | 'offices';
+
+const GROUP_OF: Record<OptionsSubTab, SettingsGroup> = {
+  databank: 'data',
+  history: 'data',
+  health: 'data',
+  transfer: 'data',
+  download: 'data',
+  lineItems: 'accounts',
+  divisions: 'offices',
+};
+
+const GROUPS: { id: SettingsGroup; title: string; hint: string; first: OptionsSubTab; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'data', title: 'Your data', hint: 'Back up · Restore · Backup folder · Official data · Data Bank · Change history · Health check', first: 'databank', icon: Database },
+  { id: 'accounts', title: 'Accounts', hint: 'Accounts list · What the statements list', first: 'lineItems', icon: Sliders },
+  { id: 'offices', title: 'Offices & years', hint: 'Offices · Finished (locked) years', first: 'divisions', icon: Building2 },
+];
+
+/** Region VI Settings: three groups instead of many tabs. */
+function RegionSettingsGroups({
+  subTab,
+  onSubTab,
+  officeCount,
+  accountCount,
+  showHealth,
+}: {
+  subTab: OptionsSubTab;
+  onSubTab: (t: OptionsSubTab) => void;
+  officeCount: number;
+  accountCount: number;
+  showHealth: boolean;
+}) {
+  const group = GROUP_OF[subTab];
+  const dataTabs: { id: OptionsSubTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: 'databank', label: 'Data Bank', icon: Database },
+    { id: 'history', label: 'Change history', icon: History },
+    ...(showHealth ? [{ id: 'health' as OptionsSubTab, label: 'Health check', icon: Stethoscope }] : []),
+    { id: 'transfer', label: 'Move or copy data', icon: ArrowLeftRight },
+  ];
+  return (
+    <div className="mt-4 space-y-4">
+      <UpdateCheckCard />
+      <div role="tablist" aria-label="Settings groups" className="grid gap-2.5 md:grid-cols-3">
+        {GROUPS.map((g) => {
+          const active = group === g.id;
+          const Icon = g.icon;
+          const count = g.id === 'accounts' ? ` (${accountCount})` : g.id === 'offices' ? ` (${officeCount})` : '';
+          return (
+            <button
+              key={g.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onSubTab(g.first)}
+              className={`min-h-[72px] px-4 py-3 rounded-xl text-left border-2 flex items-start gap-3 cursor-pointer transition-colors ${
+                active
+                  ? 'border-th-accent bg-th-accent-soft'
+                  : 'border-th-border bg-th-subtle hover:bg-th-subtle-hover'
+              }`}
+            >
+              <Icon className="w-5 h-5 shrink-0 mt-0.5 text-th-accent-text" />
+              <span className="min-w-0">
+                <span className="block text-base font-bold text-th-text">
+                  {g.title}
+                  {count}
+                </span>
+                <span className="block text-sm text-th-muted leading-snug mt-0.5">{g.hint}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {group === 'data' && (
+        <div className="space-y-3">
+          <DataBackupCard />
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Your data">
+            {dataTabs.map((t) => {
+              const Icon = t.icon;
+              const active = subTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onSubTab(t.id)}
+                  className={`min-h-[44px] px-4 py-1.5 rounded-lg text-sm font-bold inline-flex items-center gap-2 border cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
+                      : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {group === 'accounts' && <DisplayOptionsCard />}
+      {group === 'offices' && <FinishedYearsCard />}
+    </div>
+  );
+}

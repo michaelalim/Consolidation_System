@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { consolidatedHeaderLines } from '../utils/statementHeader';
-import { W, tw } from '../appVariant';
+import { W, tw, IS_FUNDS_APP } from '../appVariant';
 import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
@@ -468,6 +468,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                   : undefined
               }
               showUacs={canShowUacs ? { checked: isUacsOn, onChange: setShowUacs } : undefined}
+              showPrior={IS_FUNDS_APP ? undefined : { checked: showComparative, onChange: setShowComparative, year: priorYear }}
             />
 
             <TipsButton heading={W.consolidated}>
@@ -495,6 +496,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
               officialLabel="Print regional copy"
               onPrintOfficial={handlePrint}
               onPrintReading={handlePrintReview}
+              statementName={`${W.consolidated} · FY ${selectedYear}`}
               onPrintAll={onPrintAll ? () => balanceGuard.guard(() => onPrintAll(isCondensed), 'printout') : undefined}
             />
             </div>

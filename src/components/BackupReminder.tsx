@@ -8,6 +8,7 @@ import {
   recordBackupMade,
 } from '../utils/backup';
 import { desktopBridge } from '../utils/desktopBridge';
+import { IS_FUNDS_APP } from '../appVariant';
 
 const SNOOZE_KEY = 'deped_ro6_backup_reminder_snooze_v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,7 +24,7 @@ export const describeAge = (iso: string): string => {
   return `${days} days ago`;
 };
 
-const shouldRemind = (): { show: boolean; lastAt: string | null } => {
+export const shouldRemind = (): { show: boolean; lastAt: string | null } => {
   const last = getLastBackup();
   if (!hasSavedAmounts()) return { show: false, lastAt: last?.at ?? null };
   let snoozedUntil = 0;
@@ -60,7 +61,8 @@ export const BackupReminder: React.FC = () => {
     };
   }, [refresh]);
 
-  if (!state.show) return null;
+  // Region VI: the Saved badge in the top bar tells about backups instead of this card.
+  if (!state.show || !IS_FUNDS_APP) return null;
 
   const later = () => {
     try {

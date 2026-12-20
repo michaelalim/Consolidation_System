@@ -74,8 +74,13 @@ const STEPS: GuideStep[] = [
       <>
         <p>
           A review window opens. The box <Strong>things to check</Strong> lists anything that needs a look, each with
-          one button to fix it. Look at the preview. If an amount or account is wrong, click{' '}
-          <Strong>Edit accounts &amp; amounts</Strong> and click the amount to change it. Changed amounts turn
+          one button to fix it. Look at the statement. If an amount is wrong, click it on the statement and type the right one
+          {IS_FUNDS_APP ? (
+            <> (or click <Strong>Edit accounts &amp; amounts</Strong>)</>
+          ) : (
+            <>. Only if something can&apos;t be fixed there, click <Strong>Show the rows of my file</Strong></>
+          )}
+          . Changed amounts turn
           yellow, and <Strong>Undo</Strong> puts back the Excel value.
         </p>
         <p className="mt-2">

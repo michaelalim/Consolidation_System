@@ -7,30 +7,18 @@ import {
   FinancialDataStore,
   DivisionAggregationRecord,
   AggregationMetadataStore,
-  StagedEntry,
-  TopEntryDraft,
 } from '../types/fs';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import { getComparativeYear } from '../utils/yearUtils';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
-import { SearchableLineItemSelect, normalizeAlphanumeric } from './SearchableLineItemSelect';
 import * as XLSX from 'xlsx';
 import { 
-  Plus, 
-  Trash2, 
   Check, 
   FileText, 
   ChevronRight, 
   ChevronDown,
   ChevronUp,
-  Layers, 
-  RotateCcw,
   CheckCircle2,
-  Eye,
-  EyeOff,
-  FileSpreadsheet,
-  Zap,
-  ArrowDown,
   AlertCircle,
   Calculator,
   Upload,
@@ -65,46 +53,6 @@ import { STATEMENT_DISPLAY_NAMES } from '../utils/excelImportPosition';
 
 export type { FinancialStatementType };
 
-interface StatementEncodingMeta {
-  topPlaceholder: string;
-  rowPlaceholder: string;
-  batchExampleTyped: string;
-  batchExampleMatched: string;
-}
-
-const STATEMENT_ENCODING_META: Record<FinancialStatementType, StatementEncodingMeta> = {
-  position: {
-    topPlaceholder: 'Type or click to choose account (e.g. Cash, Office Equip)...',
-    rowPlaceholder: 'Enter account (e.g. Cash, Office Equip)...',
-    batchExampleTyped: 'cash collecting',
-    batchExampleMatched: 'Cash - Collecting Officer',
-  },
-  performance: {
-    topPlaceholder: 'Type or click to choose line item (e.g. Salaries, Office Supplies)...',
-    rowPlaceholder: 'Enter line item (e.g. Salaries, Office Supplies)...',
-    batchExampleTyped: 'salaries regular',
-    batchExampleMatched: 'Salaries and Wages - Regular',
-  },
-  cash_flows: {
-    topPlaceholder: 'Type or click to choose line item (e.g. Notice of Cash Allocation, Personnel Services)...',
-    rowPlaceholder: 'Enter line item (e.g. Receipt of NCA, Personnel Services)...',
-    batchExampleTyped: 'payment personnel',
-    batchExampleMatched: 'Payment of personnel services',
-  },
-  net_assets: {
-    topPlaceholder: 'Type or click to choose line item (e.g. Surplus/(Deficit), Prior period errors)...',
-    rowPlaceholder: 'Enter line item (e.g. Surplus/(Deficit), Accounting Policy)...',
-    batchExampleTyped: 'surplus deficit',
-    batchExampleMatched: 'Surplus/(Deficit) for the Period',
-  },
-  budget_comparison: {
-    topPlaceholder: 'Use the table form below to encode budget & actual amounts...',
-    rowPlaceholder: 'Use the table form...',
-    batchExampleTyped: 'tax revenue',
-    batchExampleMatched: 'Tax Revenue',
-  },
-};
-
 interface DataEntryFormProps {
   divisions: Division[];
   lineItems: LineItemDefinition[];
@@ -130,21 +78,11 @@ interface DataEntryFormProps {
   onDeleteLineItemPrompt: (item: LineItemDefinition) => void;
   selectedStatement?: FinancialStatementType;
   onSelectStatement?: (stmt: FinancialStatementType) => void;
-  stagedBatchesByKey?: Record<string, StagedEntry[]>;
-  onStagedBatchesChange?: React.Dispatch<React.SetStateAction<Record<string, StagedEntry[]>>>;
-  topDraftsByKey?: Record<string, TopEntryDraft>;
-  onTopDraftsChange?: React.Dispatch<React.SetStateAction<Record<string, TopEntryDraft>>>;
   budgetDraftsByKey?: Record<string, BudgetComparisonDraft>;
   onBudgetDraftChange?: (draftKey: string, draft: BudgetComparisonDraft | null) => void;
   /** Opens Settings → Data Bank (the full list of saved amounts). */
   onOpenDataBank?: () => void;
 }
-
-const EMPTY_TOP_DRAFT: TopEntryDraft = {
-  selectedItemId: '',
-  rawText: '',
-  amountInput: '',
-};
 
 export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   divisions,
@@ -164,10 +102,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   onDeleteLineItemPrompt,
   selectedStatement: controlledStatement,
   onSelectStatement,
-  stagedBatchesByKey: controlledStagedBatchesByKey,
-  onStagedBatchesChange,
-  topDraftsByKey: controlledTopDraftsByKey,
-  onTopDraftsChange,
   budgetDraftsByKey,
   onBudgetDraftChange,
   onOpenDataBank,
@@ -208,44 +142,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
     setPendingConfirmJan1_2024(null);
   }, [selectedYear, selectedDivisionId, selectedStatement]);
 
-  // Top Quick Account Selector state (isolated per financial statement / division / year in memory)
-  const [internalTopDraftsByKey, setInternalTopDraftsByKey] = useState<Record<string, TopEntryDraft>>({});
-  const activeTopDraftsByKey = controlledTopDraftsByKey ?? internalTopDraftsByKey;
-  const setTopDraftsMap = onTopDraftsChange ?? setInternalTopDraftsByKey;
-  const currentTopDraft = activeTopDraftsByKey[batchKey] ?? EMPTY_TOP_DRAFT;
-  const topSelectedItemId = currentTopDraft.selectedItemId;
-  const topRawText = currentTopDraft.rawText;
-  const topAmountInput = currentTopDraft.amountInput;
-
-  const updateCurrentTopDraft = (
-    updater: (prev: TopEntryDraft) => TopEntryDraft
-  ) => {
-    setTopDraftsMap((prevMap) => {
-      const curr = prevMap[batchKey] ?? EMPTY_TOP_DRAFT;
-      const next = updater(curr);
-      if (!next.selectedItemId && !next.rawText && !next.amountInput) {
-        if (!(batchKey in prevMap)) return prevMap;
-        const copy = { ...prevMap };
-        delete copy[batchKey];
-        return copy;
-      }
-      return {
-        ...prevMap,
-        [batchKey]: next,
-      };
-    });
-  };
-
-  const setTopSelectedItemId = (value: string) =>
-    updateCurrentTopDraft((prev) => ({ ...prev, selectedItemId: value }));
-  const setTopRawText = (value: string) =>
-    updateCurrentTopDraft((prev) => ({ ...prev, rawText: value }));
-  const setTopAmountInput = (value: string) =>
-    updateCurrentTopDraft((prev) => ({ ...prev, amountInput: value }));
-
-  const [topFeedbackMsg, setTopFeedbackMsg] = useState<string | null>(null);
-  const topLineItemInputRef = useRef<HTMLInputElement>(null);
-  const topAmountInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadFeedback, setUploadFeedback] = useState<{ message: string; isError?: boolean } | null>(null);
   const [budgetImportRefreshKey, setBudgetImportRefreshKey] = useState(0);
@@ -264,37 +160,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
     record: UploadedFileRecord;
     open: () => void;
   } | null>(null);
-
-  useEffect(() => {
-    setTopFeedbackMsg(null);
-  }, [batchKey]);
-
-  const activeEncodingMeta = STATEMENT_ENCODING_META[selectedStatement];
-
-  // Keyboard navigation refs for batch table rows
-  const lineItemInputRefs = useRef<{ [rowId: string]: HTMLInputElement | null }>({});
-  const amountInputRefs = useRef<{ [rowId: string]: HTMLInputElement | null }>({});
-  const [rowToFocusAfterRender, setRowToFocusAfterRender] = useState<string | null>(null);
-
-  // Erroneous Line Items Modal state (opened when user tries to Save All while red items exist)
-  const [erroneousModalState, setErroneousModalState] = useState<{
-    isOpen: boolean;
-    invalidCount: number;
-    validCount: number;
-    invalidRows: StagedEntry[];
-    validEntriesToSave: {
-      lineItemId: string;
-      amount: number;
-      rowId: string;
-      aggregationRecord?: DivisionAggregationRecord;
-    }[];
-  }>({
-    isOpen: false,
-    invalidCount: 0,
-    validCount: 0,
-    invalidRows: [],
-    validEntriesToSave: [],
-  });
 
   const activeStatementLineItems = useMemo(() => {
     return lineItems.filter((item) => (item.statementType || 'position') === selectedStatement);
@@ -341,171 +206,21 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
     return encodableStatementLineItems;
   }, [selectedStatement, activeStatementLineItems, encodableStatementLineItems]);
 
-  const sameNameVariantsByNormName = useMemo(() => {
-    const byName = new Map<string, LineItemDefinition[]>();
-    encodableStatementLineItems.forEach((item) => {
-      const key = normalizeAlphanumeric(item.name);
-      if (!key) return;
-      const list = byName.get(key) || [];
-      list.push(item);
-      byName.set(key, list);
-    });
-    const multi = new Map<string, LineItemDefinition[]>();
-    byName.forEach((list, key) => {
-      if (list.length > 1) {
-        const sorted = [...list].sort((a, b) => {
-          const aNonOp = a.section === 'NON_OPERATING' ? 0 : 1;
-          const bNonOp = b.section === 'NON_OPERATING' ? 0 : 1;
-          if (aNonOp !== bNonOp) return aNonOp - bNonOp;
-          return a.order - b.order;
-        });
-        multi.set(key, sorted);
-      }
-    });
-    return multi;
-  }, [encodableStatementLineItems]);
-
-  const formatItemPlacementPath = (item: LineItemDefinition): string => {
-    const parts = [item.subsection, item.group, item.subgroup]
-      .filter((part): part is string => Boolean(part))
-      .filter((part, idx, arr) => idx === 0 || part.toLowerCase() !== arr[idx - 1]?.toLowerCase());
-    return parts.join(' → ');
-  };
-
-  const getRowSameNameVariants = (row: StagedEntry): LineItemDefinition[] => {
-    const rowDef = row.lineItemId
-      ? encodableStatementLineItems.find((i) => i.id === row.lineItemId)
-      : undefined;
-    const key = normalizeAlphanumeric(rowDef?.name || row.rawText || '');
-    return key ? sameNameVariantsByNormName.get(key) || [] : [];
-  };
-
-  const isRowAmbiguous = (row: StagedEntry): boolean => {
-    if (row.lineItemId && encodableStatementLineItems.some((i) => i.id === row.lineItemId)) {
-      return false;
-    }
-    return getRowSameNameVariants(row).length > 1;
-  };
-
-  // Determines whether a staged entry's line item is invalid / not in the official line items database for the active statement
-  const isRowLineItemInvalid = (row: StagedEntry): boolean => {
-    const hasText = Boolean(row.rawText && row.rawText.trim());
-    const hasItem = Boolean(row.lineItemId);
-    const hasAmount = Boolean(row.amount && row.amount.trim() && parseNumberInput(row.amount) !== 0);
-
-    // If row has an explicit lineItemId, verify it really exists in encodableStatementLineItems
-    if (hasItem) {
-      const exists = encodableStatementLineItems.some((item) => item.id === row.lineItemId);
-      return !exists;
-    }
-
-    // If user wrote text matching multiple official placements (e.g. Miscellaneous Income), it is valid in DB but needs placement selection
-    if (hasText && isRowAmbiguous(row)) {
-      return false;
-    }
-
-    // If user wrote text or entered an amount, but no recognized lineItemId was matched:
-    if (hasText || hasAmount) {
-      if (hasText) {
-        const matches = encodableStatementLineItems.filter(
-          (item) => item.name.toLowerCase().trim() === row.rawText!.toLowerCase().trim()
-        );
-        if (matches.length === 1) return false;
-      }
-      return true; // Not in the database of line items for active statement!
-    }
-
-    // Completely blank row (not yet edited)
-    return false;
-  };
-
-  const topSameNameVariants = useMemo(() => {
-    const selectedDef = topSelectedItemId
-      ? encodableStatementLineItems.find((i) => i.id === topSelectedItemId)
-      : undefined;
-    const key = normalizeAlphanumeric(selectedDef?.name || topRawText || '');
-    return key ? sameNameVariantsByNormName.get(key) || [] : [];
-  }, [encodableStatementLineItems, topSelectedItemId, topRawText, sameNameVariantsByNormName]);
-
-  const isTopAmbiguous = Boolean(
-    topSameNameVariants.length > 1 &&
-      (!topSelectedItemId || !encodableStatementLineItems.some((i) => i.id === topSelectedItemId))
-  );
-
-  // Top account invalid check
-  const isTopInvalid = Boolean(
-    (topRawText.trim() || (topAmountInput.trim() && parseNumberInput(topAmountInput) !== 0)) &&
-      !isTopAmbiguous &&
-      !encodableStatementLineItems.some(
-        (i) =>
-          i.id === topSelectedItemId ||
-          (topRawText.trim() &&
-            i.name.toLowerCase().trim() === topRawText.toLowerCase().trim() &&
-            encodableStatementLineItems.filter(
-              (m) => m.name.toLowerCase().trim() === topRawText.toLowerCase().trim()
-            ).length === 1)
-      )
-  );
-
-  // Staged rows for batch multiple entries (isolated per statement/division/year in memory)
-  const [internalStagedBatchesByKey, setInternalStagedBatchesByKey] = useState<
-    Record<string, StagedEntry[]>
-  >({});
-  const activeStagedBatchesByKey = controlledStagedBatchesByKey ?? internalStagedBatchesByKey;
-  const setStagedBatchesMap = onStagedBatchesChange ?? setInternalStagedBatchesByKey;
-  const stagedEntries = activeStagedBatchesByKey[batchKey] ?? [];
-  const setStagedEntries = (updater: React.SetStateAction<StagedEntry[]>) => {
-    setStagedBatchesMap((prevMap) => {
-      const currRows = prevMap[batchKey] ?? [];
-      const nextRows = typeof updater === 'function' ? updater(currRows) : updater;
-      if (nextRows.length === 0) {
-        if (!(batchKey in prevMap)) return prevMap;
-        const copy = { ...prevMap };
-        delete copy[batchKey];
-        return copy;
-      }
-      return {
-        ...prevMap,
-        [batchKey]: nextRows,
-      };
-    });
-  };
-
-  // Track which row dropdown is currently open to elevate its stacking context
-  const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
-
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [isTypeAmountsOpen, setIsTypeAmountsOpen] = useState(false);
   const lockedYearsForEntry = useLockedYears();
   const skipNextSaveMsgClearRef = useRef(false);
 
-  // Confirmation for discarding staged entries
-  const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
-
   // Confirmation for Delete All Records function (Reset all to zero)
   const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
 
   useEffect(() => {
-    setActiveDropdownRowId(null);
     if (skipNextSaveMsgClearRef.current) {
       skipNextSaveMsgClearRef.current = false;
     } else {
       setSaveSuccessMsg(null);
     }
-    setIsDiscardConfirmOpen(false);
   }, [batchKey]);
-
-  // Automatically focus newly added row after render
-  useEffect(() => {
-    if (rowToFocusAfterRender) {
-      const el = lineItemInputRefs.current[rowToFocusAfterRender];
-      if (el) {
-        el.focus();
-        el.select();
-      }
-      setRowToFocusAfterRender(null);
-    }
-  }, [rowToFocusAfterRender, stagedEntries]);
 
   const currentDivision = divisions.find((d) => d.id === selectedDivisionId) || divisions[0];
   const comparativeYear = getComparativeYear(selectedYear);
@@ -635,41 +350,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
     });
   }, [activeStatementLineItems, currentDbEntries, ledgerSearch, showZeroBalancesInLedger, selectedStatement, selectedYear]);
 
-  // Row update handlers
-  const handleUpdateStagedRow = (
-    id: string,
-    field: 'lineItemId' | 'rawText' | 'amount',
-    value: string
-  ) => {
-    setStagedEntries((prev) =>
-      prev.map((row) => {
-        if (row.id !== id) return row;
-        return { ...row, [field]: value };
-      })
-    );
-  };
-
-  const handleAddStagedRow = () => {
-    setStagedEntries((prev) => [
-      ...prev,
-      { id: `stage-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`, lineItemId: '', rawText: '', amount: '' },
-    ]);
-  };
-
-  const handleAdd5StagedRows = () => {
-    const newRows: StagedEntry[] = Array.from({ length: 5 }, (_, i) => ({
-      id: `stage-${Date.now()}-${i}-${Math.random().toString(36).substr(2, 4)}`,
-      lineItemId: '',
-      rawText: '',
-      amount: '',
-    }));
-    setStagedEntries((prev) => [...prev, ...newRows]);
-  };
-
-  const handleRemoveStagedRow = (id: string) => {
-    setStagedEntries((prev) => prev.filter((row) => row.id !== id));
-  };
-
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -710,245 +390,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
   };
 
   // Top Quick Account Selector action: Add or update directly in the batch staging list
-  const handleAddTopItemToBatch = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!topSelectedItemId && !topRawText.trim()) return;
-
-    // Resolve by explicit ID first so duplicate-named accounts (e.g. Miscellaneous Income) keep their chosen section
-    const resolvedById = topSelectedItemId
-      ? encodableStatementLineItems.find((i) => i.id === topSelectedItemId)
-      : undefined;
-    const exactNameMatches =
-      !resolvedById && topRawText.trim()
-        ? encodableStatementLineItems.filter(
-            (i) => i.name.toLowerCase().trim() === topRawText.toLowerCase().trim()
-          )
-        : [];
-    if (!resolvedById && topSameNameVariants.length > 1) {
-      setTopFeedbackMsg(
-        `Multiple official placements exist for "${topSameNameVariants[0].name}" — please select Option 1 or Option 2 below before adding.`
-      );
-      return;
-    }
-    const resolvedItem =
-      resolvedById || (exactNameMatches.length === 1 ? exactNameMatches[0] : undefined);
-
-    const targetItemId = resolvedItem ? resolvedItem.id : '';
-    const targetItemName = resolvedItem ? resolvedItem.name : topRawText.trim();
-
-    // Check if account already exists in staged rows
-    const existingIndex = targetItemId
-      ? stagedEntries.findIndex((r) => r.lineItemId === targetItemId)
-      : -1;
-
-    if (existingIndex >= 0) {
-      setStagedEntries((prev) =>
-        prev.map((r, idx) =>
-          idx === existingIndex
-            ? { ...r, amount: topAmountInput.trim() || r.amount, rawText: targetItemName }
-            : r
-        )
-      );
-      setTopFeedbackMsg(`Updated "${targetItemName}" in batch rows.`);
-    } else {
-      const firstBlankIndex = stagedEntries.findIndex(
-        (r) => !r.lineItemId && !r.rawText && !r.amount
-      );
-      if (firstBlankIndex >= 0) {
-        setStagedEntries((prev) =>
-          prev.map((r, idx) =>
-            idx === firstBlankIndex
-              ? {
-                  ...r,
-                  lineItemId: targetItemId,
-                  rawText: targetItemName,
-                  amount: topAmountInput.trim(),
-                }
-              : r
-          )
-        );
-      } else {
-        setStagedEntries((prev) => [
-          ...prev,
-          {
-            id: `stage-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-            lineItemId: targetItemId,
-            rawText: targetItemName,
-            amount: topAmountInput.trim(),
-          },
-        ]);
-      }
-      setTopFeedbackMsg(`Added "${targetItemName}" to batch rows below.`);
-    }
-
-    setTimeout(() => setTopFeedbackMsg(null), 3000);
-    updateCurrentTopDraft(() => EMPTY_TOP_DRAFT);
-    setTimeout(() => {
-      topLineItemInputRef.current?.focus();
-    }, 40);
-  };
-
-  // Save all valid staged rows to database
-  // If there are invalid/unrecognized line items, disallow direct saving and prompt user with option to save all except invalid items!
-  const handleSaveAllStagedToDatabase = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-
-    const activeRows = stagedEntries.filter((r) => {
-      const hasText = Boolean(r.rawText && r.rawText.trim());
-      const hasItem = Boolean(r.lineItemId);
-      const hasAmount = Boolean(r.amount && r.amount.trim());
-      return hasText || hasItem || hasAmount;
-    });
-
-    if (activeRows.length === 0) return;
-
-    // Check which rows are invalid (not in database) or ambiguous (needs section placement choice)
-    const invalidRows = activeRows.filter((r) => isRowLineItemInvalid(r) || isRowAmbiguous(r));
-
-    // Extract valid rows with amounts
-    const validEntriesToSave: {
-      lineItemId: string;
-      amount: number;
-      rowId: string;
-      aggregationRecord?: DivisionAggregationRecord;
-    }[] = [];
-    activeRows.forEach((row) => {
-      if (!isRowLineItemInvalid(row) && !isRowAmbiguous(row)) {
-        let resolvedId = row.lineItemId;
-        if (!resolvedId && row.rawText) {
-          const matches = encodableStatementLineItems.filter(
-            (i) => i.name.toLowerCase().trim() === row.rawText!.toLowerCase().trim()
-          );
-          if (matches.length === 1) resolvedId = matches[0].id;
-        }
-        if (resolvedId && row.amount && row.amount.trim() !== '') {
-          const parsedAmt = parseNumberInput(row.amount);
-          const resolvedDef = encodableStatementLineItems.find((i) => i.id === resolvedId);
-          const validAggRecord =
-            row.aggregationRecord && Math.abs(parsedAmt - row.aggregationRecord.totalAmount) < 0.01
-              ? {
-                  ...row.aggregationRecord,
-                  lineItemId: resolvedId,
-                  lineItemName: resolvedDef?.name || row.aggregationRecord.lineItemName,
-                }
-              : undefined;
-          validEntriesToSave.push({
-            lineItemId: resolvedId,
-            amount: parsedAmt,
-            rowId: row.id,
-            aggregationRecord: validAggRecord,
-          });
-        }
-      }
-    });
-
-    // If there is ANY line item that is not in the database, do not allow direct saving!
-    // Prompt the user with the option to save all except the erroneous line items:
-    if (invalidRows.length > 0) {
-      setErroneousModalState({
-        isOpen: true,
-        invalidCount: invalidRows.length,
-        validCount: validEntriesToSave.length,
-        invalidRows,
-        validEntriesToSave,
-      });
-      return;
-    }
-
-    if (validEntriesToSave.length === 0) {
-      setTopFeedbackMsg('Please enter an amount for at least one valid line item before saving.');
-      return;
-    }
-
-    const aggRecordsToSave = validEntriesToSave
-      .map((e) => e.aggregationRecord)
-      .filter((rec): rec is DivisionAggregationRecord => Boolean(rec));
-
-    // Direct save when all active rows are valid:
-    onSaveBatchAmounts(
-      selectedYear,
-      selectedDivisionId,
-      validEntriesToSave.map(({ lineItemId, amount }) => ({ lineItemId, amount })),
-      aggRecordsToSave.length > 0 ? aggRecordsToSave : undefined
-    );
-
-    setSaveSuccessMsg(`Saved ${validEntriesToSave.length} entries for ${currentDivision?.name} (FY ${selectedYear}).`);
-    setTimeout(() => setSaveSuccessMsg(null), 4000);
-
-    // Reset staged rows after saving
-    setStagedEntries([]);
-  };
-
-  // Option Handler: Save all except the line items that are highlighted red / erroneous
-  const handleSaveValidExceptErroneous = () => {
-    const { validEntriesToSave, invalidRows } = erroneousModalState;
-
-    if (validEntriesToSave.length > 0) {
-      const aggRecordsToSave = validEntriesToSave
-        .map((e) => e.aggregationRecord)
-        .filter((rec): rec is DivisionAggregationRecord => Boolean(rec));
-
-      onSaveBatchAmounts(
-        selectedYear,
-        selectedDivisionId,
-        validEntriesToSave.map(({ lineItemId, amount }) => ({ lineItemId, amount })),
-        aggRecordsToSave.length > 0 ? aggRecordsToSave : undefined
-      );
-      setSaveSuccessMsg(
-        `Saved ${validEntriesToSave.length} valid entries to database! ${invalidRows.length} unrecognized item(s) retained in table for correction.`
-      );
-      setTimeout(() => setSaveSuccessMsg(null), 5000);
-    }
-
-    // Retain only the invalid rows in the staged table so the user can see them and fix them
-    const retained = invalidRows.map((r) => ({ ...r }));
-    setStagedEntries(retained);
-
-    setErroneousModalState({
-      isOpen: false,
-      invalidCount: 0,
-      validCount: 0,
-      invalidRows: [],
-      validEntriesToSave: [],
-    });
-  };
-
-  const handleCancelErroneousModal = () => {
-    setErroneousModalState({
-      isOpen: false,
-      invalidCount: 0,
-      validCount: 0,
-      invalidRows: [],
-      validEntriesToSave: [],
-    });
-  };
-
-  const validStagedCount = useMemo(() => {
-    return stagedEntries.filter((r) => !isRowLineItemInvalid(r) && r.lineItemId && r.amount.trim() !== '').length;
-  }, [stagedEntries, encodableStatementLineItems]);
-
-  const invalidStagedCount = useMemo(() => {
-    return stagedEntries.filter((r) => isRowLineItemInvalid(r)).length;
-  }, [stagedEntries, encodableStatementLineItems]);
-
-  const stagedBatchTotal = useMemo(() => {
-    return stagedEntries.reduce((sum, row) => {
-      if (row.amount && row.amount.trim()) {
-        const num = parseNumberInput(row.amount);
-        if (!isNaN(num)) return sum + num;
-      }
-      return sum;
-    }, 0);
-  }, [stagedEntries]);
-
-  const topSelectedItemDetail = useMemo(() => {
-    return encodableStatementLineItems.find((i) => i.id === topSelectedItemId);
-  }, [encodableStatementLineItems, topSelectedItemId]);
-
-  const handleClearEmptyStagedRows = () => {
-    setStagedEntries((prev) => prev.filter((r) => (r.lineItemId || r.rawText?.trim()) && r.amount?.trim()));
-  };
-
   return (
     <div className="w-full space-y-5">
       <div className="w-full space-y-6">
@@ -1442,98 +883,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         onCancel={() => setIsDeleteAllConfirmOpen(false)}
       />
 
-      {/* Confirmation Modal: Discard Staging */}
-      <ConfirmModal
-        isOpen={isDiscardConfirmOpen}
-        title="Clear Entry Form?"
-        message="Are you sure you want to clear currently staged rows in the form? Unsaved values will be cleared."
-        confirmLabel="Yes, Clear Form"
-        cancelLabel="Cancel"
-        variant="warning"
-        onConfirm={() => {
-          setStagedEntries([]);
-          setIsDiscardConfirmOpen(false);
-        }}
-        onCancel={() => setIsDiscardConfirmOpen(false)}
-      />
-
-      {/* Prompt Modal: Option to save all except the line items that are highlighted red / erroneous */}
-      {erroneousModalState.isOpen && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150 anim-overlay">
-          <div className="anim-pop bg-th-surface border-2 border-th-border-strong rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3.5">
-              <div className="p-3 bg-red-100 dark:bg-red-950/80 text-red-600 dark:text-red-400 rounded-xl shrink-0">
-                <AlertCircle className="w-7 h-7" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-th-text">
-                  Unrecognized Line Items ({erroneousModalState.invalidCount})
-                </h3>
-                <p className="text-sm font-medium text-th-muted">
-                  {erroneousModalState.invalidCount} line item(s) highlighted in red do not exist in the official line items database.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-800 rounded-xl text-sm text-amber-900 dark:text-amber-200 space-y-1.5 font-medium">
-              <p className="font-bold text-base">
-                Direct saving is disabled because unrecognized line items cannot be recorded to the Financial Statement.
-              </p>
-              <p className="text-sm leading-relaxed text-amber-800 dark:text-amber-300">
-                You can save all the valid line items right now. The red erroneous items will remain in the table for you to adjust or remove.
-              </p>
-            </div>
-
-            {/* List of erroneous rows */}
-            <div className="max-h-48 overflow-y-auto space-y-2 border-2 border-th-border-strong rounded-xl p-3 bg-th-subtle">
-              <div className="text-xs uppercase font-bold text-th-muted px-1">
-                Erroneous Items (Not in Database):
-              </div>
-              {erroneousModalState.invalidRows.map((row, idx) => (
-                <div
-                  key={row.id}
-                  className="flex items-center justify-between text-sm px-3 py-2 bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-900/80 rounded-lg text-red-900 dark:text-red-200 font-medium"
-                >
-                  <span className="font-bold truncate mr-2">
-                    {row.rawText?.trim() || `(Empty Line Item, Row #${idx + 1})`}
-                  </span>
-                  <span className="font-mono text-red-800 dark:text-red-300 font-bold shrink-0">
-                    {row.amount ? `₱ ${row.amount}` : '₱ 0.00'}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {/* Summary Counters */}
-            <div className="flex items-center justify-between text-sm px-1 text-th-text font-semibold">
-              <span>Valid items to be saved: <strong className="text-th-text text-base font-bold">{erroneousModalState.validCount}</strong></span>
-              <span>Erroneous items to exclude: <strong className="text-red-700 dark:text-red-400 text-base">{erroneousModalState.invalidCount}</strong></span>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row justify-end gap-3 pt-3 border-t-2 border-th-border">
-              <button
-                type="button"
-                onClick={handleCancelErroneousModal}
-                className="px-4 py-2.5 text-sm font-bold text-th-text bg-th-subtle border-2 border-th-border-strong hover:bg-th-subtle-hover rounded-xl transition-colors cursor-pointer"
-              >
-                Cancel & Fix Entries
-              </button>
-
-              <button
-                type="button"
-                disabled={erroneousModalState.validCount === 0}
-                onClick={handleSaveValidExceptErroneous}
-                className="px-5 py-2.5 text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Check className="w-5 h-5" />
-                <span>Save All Except Erroneous ({erroneousModalState.validCount})</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <ConfirmModal
         isOpen={Boolean(pendingDeleteRecordedItem)}
         title="Delete Recorded Balance"
@@ -1676,53 +1025,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         onClose={() =>
           setPositionImportModal({ isOpen: false, workbook: null, fileName: '' })
         }
-        onStageToBatch={(targetYear, entries, targetStatement, targetDivisionId) => {
-          const effectiveDivisionId = targetDivisionId || selectedDivisionId;
-          const effectiveDivName =
-            divisions.find((d) => d.id === effectiveDivisionId)?.name ||
-            currentDivision?.name ||
-            effectiveDivisionId;
-          const effectiveStmt: FinancialStatementType =
-            (targetStatement as FinancialStatementType | undefined) || selectedStatement;
-          const targetBatchKey = `${selectedYear}::${effectiveDivisionId}::${effectiveStmt}`;
-          const importedEntries: StagedEntry[] = entries.map((entry, idx) => ({
-            id: `import-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-            lineItemId: entry.lineItemId,
-            rawText: entry.rawText,
-            amount: entry.amount,
-            aggregationRecord: entry.aggregationRecord,
-          }));
-          setStagedBatchesMap((prevMap) => {
-            const currRows = prevMap[targetBatchKey] ?? [];
-            const nonBlankPrev = currRows.filter(
-              (r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim()
-            );
-            const nextRows = [...nonBlankPrev, ...importedEntries];
-            if (nextRows.length === 0) return prevMap;
-            return {
-              ...prevMap,
-              [targetBatchKey]: nextRows,
-            };
-          });
-          if (effectiveDivisionId !== selectedDivisionId) {
-            onSelectDivision?.(effectiveDivisionId);
-          }
-          if (effectiveStmt !== selectedStatement) {
-            setSelectedStatement(effectiveStmt);
-          }
-          const matchedCount = importedEntries.filter((e) => Boolean(e.lineItemId)).length;
-          const unmatchedCount = importedEntries.length - matchedCount;
-          const stmtLabel = STATEMENT_DISPLAY_NAMES[effectiveStmt] || effectiveStmt;
-          const yearNote =
-            targetYear !== selectedYear
-              ? ` (Note: extracted from FY ${targetYear} column — active workspace is FY ${selectedYear})`
-              : '';
-          setUploadFeedback({
-            message: `Loaded ${importedEntries.length} row${importedEntries.length === 1 ? '' : 's'} into ${stmtLabel} for ${effectiveDivName} (${matchedCount} matched, ${unmatchedCount} need review)${yearNote}.`,
-            isError: false,
-          });
-          setTimeout(() => setUploadFeedback(null), 8000);
-        }}
         onSaveYearsDirectly={(savesByYear, unmatchedToStage, targetStatement, targetDivisionId) => {
           if (!IS_FUNDS_APP && positionImportModal.hash) {
             const officeId = targetDivisionId || selectedDivisionId;
@@ -1749,26 +1051,6 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             }
           });
 
-          if (unmatchedToStage && unmatchedToStage.length > 0 && effectiveStmt !== 'budget_comparison') {
-            const targetBatchKey = `${selectedYear}::${effectiveDivisionId}::${effectiveStmt}`;
-            const stagedUnmatched: StagedEntry[] = unmatchedToStage.map((entry, idx) => ({
-              id: `import-unmatched-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-              lineItemId: '',
-              rawText: entry.rawText,
-              amount: entry.amount,
-            }));
-            setStagedBatchesMap((prevMap) => {
-              const currRows = prevMap[targetBatchKey] ?? [];
-              const nonBlankPrev = currRows.filter(
-                (r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim()
-              );
-              return {
-                ...prevMap,
-                [targetBatchKey]: [...nonBlankPrev, ...stagedUnmatched],
-              };
-            });
-          }
-
           if (effectiveDivisionId !== selectedDivisionId) {
             skipNextSaveMsgClearRef.current = true;
             onSelectDivision?.(effectiveDivisionId);
@@ -1777,7 +1059,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           if (totalSaved > 0) {
             const extraUnmatched =
               unmatchedToStage && unmatchedToStage.length > 0
-                ? ` ${unmatchedToStage.length} unmatched item(s) loaded into Batch Table for manual selection.`
+                ? ` ${unmatchedToStage.length} row(s) of the file had no matching account and were not saved.`
                 : '';
             setSaveSuccessMsg(
               `Imported & saved ${STATEMENT_DISPLAY_NAMES[effectiveStmt]} for ${effectiveDivName}: ${yearSummaries.join(', ')}.${extraUnmatched}`
@@ -1837,30 +1119,8 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
 
           let totalUnmatched = 0;
           if (unmatchedByStatement) {
-            setStagedBatchesMap((prevMap) => {
-              let nextMap = prevMap;
-              (Object.keys(unmatchedByStatement) as FinancialStatementType[]).forEach((stmt) => {
-                if (stmt === 'budget_comparison') return;
-                const list = unmatchedByStatement[stmt];
-                if (!list || list.length === 0) return;
-                totalUnmatched += list.length;
-                const targetBatchKey = `${selectedYear}::${effectiveDivisionId}::${stmt}`;
-                const currRows = nextMap[targetBatchKey] ?? [];
-                const nonBlankPrev = currRows.filter(
-                  (r) => r.lineItemId || r.rawText?.trim() || r.amount?.trim()
-                );
-                const stagedUnmatched: StagedEntry[] = list.map((entry, idx) => ({
-                  id: `import-unmatched-${Date.now()}-${stmt}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-                  lineItemId: '',
-                  rawText: entry.rawText,
-                  amount: entry.amount,
-                }));
-                nextMap = {
-                  ...nextMap,
-                  [targetBatchKey]: [...nonBlankPrev, ...stagedUnmatched],
-                };
-              });
-              return nextMap;
+            (Object.keys(unmatchedByStatement) as FinancialStatementType[]).forEach((stmt) => {
+              if (stmt !== 'budget_comparison') totalUnmatched += unmatchedByStatement[stmt]?.length || 0;
             });
           }
 
@@ -1876,7 +1136,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
             });
             const extraUnmatched =
               totalUnmatched > 0
-                ? ` ${totalUnmatched} unmatched item(s) staged into their respective Batch Tables for review.`
+                ? ` ${totalUnmatched} row(s) of the file had no matching account and were not saved.`
                 : '';
             setSaveSuccessMsg(
               `Imported & saved for ${effectiveDivName}: ${parts.join(' · ')}.${extraUnmatched}`
