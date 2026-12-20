@@ -23,6 +23,10 @@ interface Props {
   onSave: (entries: { lineItemId: string; amount: number }[]) => void;
   /** Adds an account to the chart of accounts, right after afterId; returns its id. */
   onAddAccount?: (item: Omit<LineItemDefinition, 'id' | 'order'>, afterId?: string) => string;
+  /** Heading of the "Saved now" column (in the upload review: "In this upload"). */
+  savedLabel?: string;
+  /** Note beside the buttons (default: you can undo right after saving). */
+  afterSaveText?: string;
 }
 
 /** An account typed in this window; it is added only when the breakdown is saved. */
@@ -44,7 +48,7 @@ interface Row {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, officeName, year, lineItems, saved, onSave, onAddAccount }) => {
+export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, officeName, year, lineItems, saved, onSave, onAddAccount, savedLabel = 'Saved now', afterSaveText = 'You can undo right after saving.' }) => {
   const [inputs, setInputs] = useState<{ [id: string]: string }>({});
   const [showAll, setShowAll] = useState(false);
   const [newAccounts, setNewAccounts] = useState<NewAccount[]>([]);
@@ -262,7 +266,7 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
             <thead>
               <tr className="text-left text-sm text-th-muted">
                 <th className="py-2 pr-3 font-bold">Accumulated Depreciation account</th>
-                <th className="py-2 px-3 font-bold text-right whitespace-nowrap">Saved now</th>
+                <th className="py-2 px-3 font-bold text-right whitespace-nowrap">{savedLabel}</th>
                 <th className="py-2 pl-3 font-bold text-right whitespace-nowrap">Add from combined</th>
               </tr>
             </thead>
@@ -425,7 +429,7 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
 
         <div className="px-6 py-4 bg-th-subtle border-t border-th-border flex flex-wrap items-center justify-end gap-3">
           <p className="mr-auto text-sm text-th-muted">
-            {over ? 'More than the combined amount is placed. Lower an amount.' : 'You can undo right after saving.'}
+            {over ? 'More than the combined amount is placed. Lower an amount.' : afterSaveText}
           </p>
           <button
             type="button"

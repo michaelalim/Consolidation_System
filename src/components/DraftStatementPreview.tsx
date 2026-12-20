@@ -35,6 +35,7 @@ import {
   Check,
   Pencil,
   ArrowRightLeft,
+  Split,
 } from 'lucide-react';
 
 export type DraftAuditFlagKey =
@@ -54,6 +55,9 @@ export interface DraftAuditColumnMarker {
 }
 
 interface DraftStatementPreviewProps {
+  /** Year columns that still have a combined (aggregated) depreciation amount, for "Break down". */
+  breakDownYears?: { targetId: string; year: string }[];
+  onBreakDown?: (targetId: string) => void;
   statementType?: StatementType;
   divisionId?: string;
   dataStore?: FinancialDataStore;
@@ -122,6 +126,8 @@ const DRAFT_STATEMENT_TITLES: Record<StatementType, { condensed: string; detaile
 };
 
 export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
+  breakDownYears,
+  onBreakDown,
   statementType = 'position',
   divisionId = 'draft',
   dataStore,
@@ -853,6 +859,21 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
               <div className="text-[10pt] italic font-bold text-red-700">
                 Notice: Temporary combined depreciation — breakdown per PPE pending (excluded from Consolidated FS)
               </div>
+              {onBreakDown && breakDownYears && breakDownYears.length > 0 && (
+                <div className="print:hidden mt-1.5 flex flex-wrap gap-2">
+                  {breakDownYears.map(({ targetId, year }) => (
+                    <button
+                      key={targetId}
+                      type="button"
+                      onClick={() => onBreakDown(targetId)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10pt] not-italic font-bold rounded-md bg-red-700 hover:bg-red-800 text-white cursor-pointer font-sans"
+                    >
+                      <Split className="w-3.5 h-3.5" />
+                      Break down into PPE accounts (FY {year})
+                    </button>
+                  ))}
+                </div>
+              )}
             </td>
             {orderedColumns.map(({ colKey }) => {
               const val = reportsByColKey[colKey]?.values[item.id] || 0;

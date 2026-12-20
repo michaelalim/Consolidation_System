@@ -19,6 +19,8 @@ const RECHECK_AFTER_MS = 6 * 60 * 60 * 1000;
 
 export const APP_BUILD_ID = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : '';
 export const APP_BUILD_TIME = typeof __APP_BUILD_TIME__ === 'string' ? __APP_BUILD_TIME__ : '';
+/** The app's version number (desktop/package.json), for example 1.1.0. */
+export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 export const IS_DESKTOP_APP = typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent);
 
 export type UpdateStatus = 'available' | 'current' | 'unknown';

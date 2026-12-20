@@ -53,14 +53,19 @@ jobs:
     # Only main and version tags build and publish.
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     steps:
+      - uses: actions/checkout@v7
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.run_id }}
         run: |
+          REGION_VERSION=$(node -p "require('./desktop/package.json').version")
+          FUNDS_VERSION=$(node -p "require('./desktop/package.json').fundsVersion")
           cat > notes.md <<NOTES
           <!-- build-id: $RUN_ID (the app reads this to tell whether an update is available) -->
           ## Download the app
+
+          **Financial Statements version $REGION_VERSION** · **Fund Statements version $FUNDS_VERSION**
 
           There are two apps. Download the one for your work:
 

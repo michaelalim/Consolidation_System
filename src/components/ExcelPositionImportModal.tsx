@@ -23,6 +23,7 @@ import { calculateCashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary } from '../utils/netAssetsCalculations';
 import { SearchableLineItemSelect } from './SearchableLineItemSelect';
 import { useLockedYears } from '../utils/lockedYears';
+import { BreakDownDepreciationDialog } from './BreakDownDepreciationDialog';
 import {
   DraftStatementPreview,
   DraftAuditColumnMarker,
@@ -983,6 +984,8 @@ interface ExcelPositionImportModalProps {
   dataStore: FinancialDataStore;
   encodableItems: LineItemDefinition[];
   allLineItems?: LineItemDefinition[];
+  /** Adds an account right away; returns its id (used by "Break down into PPE accounts"). */
+  onAddLineItem?: (item: Omit<LineItemDefinition, 'id' | 'order'>, afterId?: string) => string;
   onClose: () => void;
   onStageToBatch: (
     targetYear: string,
@@ -1026,6 +1029,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   dataStore,
   encodableItems,
   allLineItems,
+  onAddLineItem,
   onClose,
   onStageToBatch,
   onSaveYearsDirectly,
@@ -3095,6 +3099,71 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       ]);
     },
     [includedRowsByItemId, yearTargets, handleUpdateManualRowAmount]
+  );
+
+  // Breaking down a combined (aggregated) depreciation amount before saving: Region VI app only for now
+  const [breakDownTargetId, setBreakDownTargetId] = useState<string | null>(null);
+  /** The amounts of this upload for one year column, by account. */
+  const uploadAmountsForTarget = useCallback(
+    (targetId: string) => {
+      const out: { [lineItemId: string]: number } = {};
+      includedRowsByItemId.forEach((list, lineItemId) => {
+        out[lineItemId] = list.reduce((sum, r) => sum + (r.amountsByTargetId[targetId] ?? 0), 0);
+      });
+      return out;
+    },
+    [includedRowsByItemId]
+  );
+  const breakDownYears = useMemo(() => {
+    if (IS_FUNDS_APP || activeSheetStatement !== 'position') return [];
+    return enabledTargets
+      .filter((t) => Math.abs(uploadAmountsForTarget(t.id)[AGGREGATED_ACCUMULATED_DEPRECIATION_ID] || 0) >= 0.005)
+      .map((t) => ({ targetId: t.id, year: t.targetYear }));
+  }, [enabledTargets, uploadAmountsForTarget, activeSheetStatement]);
+  const handleSaveBreakDown = useCallback(
+    (targetId: string, entries: { lineItemId: string; amount: number }[]) => {
+      const current = uploadAmountsForTarget(targetId);
+      const nameOf = (id: string) => (allLineItems || encodableItems).find((i) => i.id === id)?.name || id;
+      entries.forEach(({ lineItemId, amount }) => {
+        const matches = includedRowsByItemId.get(lineItemId) || [];
+        if (lineItemId === AGGREGATED_ACCUMULATED_DEPRECIATION_ID) {
+          // The combined line is now placed in the accounts: clear it in every row it came from
+          matches.forEach((r) => handleUpdateManualRowAmount(r.rowId, targetId, ''));
+          return;
+        }
+        const add = Math.round((amount - (current[lineItemId] || 0)) * 100) / 100;
+        if (Math.abs(add) < 0.005) return;
+        if (matches.length === 1) {
+          const r = matches[0];
+          const next = Math.round(((r.amountsByTargetId[targetId] ?? 0) + add) * 100) / 100;
+          handleUpdateManualRowAmount(r.rowId, targetId, formatAccounting(next));
+          return;
+        }
+        // Not in the file (or in several rows): add the placed amount as a new line
+        const amounts: Record<string, number | null> = {};
+        yearTargets.forEach((t) => {
+          amounts[t.id] = t.id === targetId ? add : null;
+        });
+        setRows((prev) => [
+          ...prev,
+          {
+            rowId: `manual-row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            excelRowNumber: 0,
+            rawName: nameOf(lineItemId),
+            cleanedName: nameOf(lineItemId),
+            sourceColIndex: -1,
+            sourceColLetter: '',
+            amountsByTargetId: amounts,
+            isSummaryRow: false,
+            included: true,
+            selectedLineItemId: lineItemId,
+            recommendation: { bestItem: null, confidence: 0, matchType: 'none', alternatives: [] },
+            userModified: true,
+          },
+        ]);
+      });
+    },
+    [uploadAmountsForTarget, includedRowsByItemId, handleUpdateManualRowAmount, yearTargets, allLineItems, encodableItems]
   );
 
   /** Put an uploaded amount back to the value read from Excel. */
@@ -5743,16 +5812,29 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
               });
             }
 
-            if (lumpedDepRows.length > 0) {
+            // Once the combined amount is broken down (Region VI app), this check goes away
+            if (lumpedDepRows.length > 0 && (IS_FUNDS_APP || breakDownYears.length > 0)) {
               checks.push({
                 key: 'lumped',
                 tone: 'warn',
                 title: <>Depreciation is one total in this file.</>,
                 detail: <>{tw('This office is left out of Region VI Consolidated until it is listed per PPE account.')}</>,
                 actions: (
-                  <button type="button" className={plainBtn} onClick={() => setIsLumpedDepPromptOpen(true)}>
-                    Read more
-                  </button>
+                  <>
+                    {breakDownYears.map(({ targetId, year }) => (
+                      <button
+                        key={targetId}
+                        type="button"
+                        className="px-3 py-1.5 text-sm font-bold rounded-lg bg-red-700 hover:bg-red-800 text-white cursor-pointer"
+                        onClick={() => setBreakDownTargetId(targetId)}
+                      >
+                        Break down FY {year}
+                      </button>
+                    ))}
+                    <button type="button" className={plainBtn} onClick={() => setIsLumpedDepPromptOpen(true)}>
+                      Read more
+                    </button>
+                  </>
                 ),
               });
             }
@@ -6947,6 +7029,8 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     getAmountSource={getStatementAmountSource}
                     onEditAmount={handleEditStatementAmount}
                     onChangeAccount={handleSelectRowLineItem}
+                    breakDownYears={breakDownYears}
+                    onBreakDown={setBreakDownTargetId}
                     rememberByRowId={rememberAliasMap}
                     onRememberChange={handleToggleRememberAlias}
                     combinedItemIds={acceptedDuplicateLineItemIds}
@@ -7538,6 +7622,20 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       )}
 
       {/* Prompt Dialog for Lumped Accumulated Depreciation */}
+      {breakDownTargetId && (
+        <BreakDownDepreciationDialog
+          isOpen
+          onClose={() => setBreakDownTargetId(null)}
+          officeName={effectiveDivisionName}
+          year={yearTargets.find((t) => t.id === breakDownTargetId)?.targetYear || selectedYear}
+          lineItems={allLineItems || encodableItems}
+          saved={uploadAmountsForTarget(breakDownTargetId)}
+          onSave={(entries) => handleSaveBreakDown(breakDownTargetId, entries)}
+          onAddAccount={onAddLineItem}
+          savedLabel="In this upload"
+          afterSaveText="Nothing is saved yet: check the statement, then save the upload as usual."
+        />
+      )}
       {isLumpedDepPromptOpen && lumpedDepRows.length > 0 && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs anim-overlay">
           <div className="anim-pop w-full max-w-lg bg-th-surface border-2 border-amber-400 dark:border-amber-600 rounded-2xl shadow-2xl p-6 space-y-4">

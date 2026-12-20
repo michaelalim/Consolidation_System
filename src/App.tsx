@@ -2752,6 +2752,7 @@ export default function App() {
                 onDeleteAllDivisionAmounts={handleDeleteAllDivisionAmounts}
                 onNavigateToViewFS={() => setActiveTab('divisional')}
                 onAddLineItemPrompt={(name, group) => setPendingAddLineItem({ name, group })}
+                onAddLineItem={handleAddLineItem}
                 onDeleteLineItemPrompt={(item) => setPendingDeleteLineItem(item)}
                 selectedStatement={selectedStatement}
                 onSelectStatement={setSelectedStatement}

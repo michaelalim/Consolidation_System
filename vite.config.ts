@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
@@ -9,6 +10,9 @@ export default defineConfig(({ mode }) => {
   const funds = mode === 'funds';
   // The funds app has its own icons (public/funds/), made by desktop/icons/make-icons.py
   const iconDir = funds ? 'funds/' : '';
+  // Version shown in the app: desktop/package.json "version" (Region VI) or "fundsVersion" (funds)
+  const desktopPkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'desktop/package.json'), 'utf8'));
+  const appVersion: string = (funds ? desktopPkg.fundsVersion : desktopPkg.version) || '';
   const appTitle = funds ? 'DepEd Regional Office VI Fund Statements' : 'DepEd Region VI Financial Statement System';
   const appDescription = funds
     ? 'Financial statements of each fund of DepEd Regional Office VI (Regular, Provident, RELC, Trust), and the Regional Office consolidated across its funds.'
@@ -19,6 +23,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_BUILD_ID__: JSON.stringify(process.env.GITHUB_RUN_ID || ''),
       __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+      __APP_VERSION__: JSON.stringify(appVersion),
       // Where the installers are published (the public download project once it is set up)
       __APP_RELEASES_REPO__: JSON.stringify(process.env.RELEASES_REPO || 'michaelalim/Revamped-version'),
       __APP_UPDATES_REPO__: JSON.stringify(process.env.UPDATES_REPO || ''),

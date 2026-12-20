@@ -1,7 +1,8 @@
 // Installer settings for the Regional Office funds app: the same as the Region VI app
 // (package.json "build"), with its own name, app ID, files and installer names, so the two
 // apps install side by side and keep separate saved data.
-const base = require('./package.json').build;
+const pkg = require('./package.json');
+const base = pkg.build;
 
 const NAME = 'DepEd Regional Office VI Fund Statements';
 
@@ -9,7 +10,8 @@ module.exports = {
   ...base,
   appId: 'ph.gov.deped.ro6.funds',
   productName: NAME,
-  extraMetadata: { appVariant: 'funds' },
+  // The funds app keeps its own version number (desktop/package.json "fundsVersion")
+  extraMetadata: { appVariant: 'funds', version: pkg.fundsVersion },
   files: base.files
     .map((f) => (typeof f === 'object' && f.from === '../dist' ? { ...f, from: '../dist-funds' } : f))
     .map((f) => (typeof f === 'string' && f.startsWith('icons/') ? f.replace('icons/', 'icons-funds/') : f)),
