@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { IS_FUNDS_APP, W, tw } from '../appVariant';
+import { APP_VERSION } from '../hooks/useUpdateCheck';
 
 import { Check, ClipboardCopy, Info, Mail, MessageSquarePlus } from 'lucide-react';
 import { ActiveTab } from './Navbar';
@@ -192,6 +193,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
         {IS_FUNDS_APP ? 'the funds of DepEd Regional Office VI' : 'DepEd Region VI'} faster, more accurate and
         easier to review, so that less time goes to retyping and re-adding figures and more goes to the audit
         itself.
+        {!IS_FUNDS_APP && APP_VERSION && <> Version {APP_VERSION}.</>}
       </p>
     </div>
   );
