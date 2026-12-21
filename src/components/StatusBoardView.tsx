@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { tw } from '../appVariant';
+import { IS_FUNDS_APP, tw } from '../appVariant';
 import { CheckCircle2, AlertTriangle, Minus, Lock, Printer, ClipboardCheck, Copy } from 'lucide-react';
 import type { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
@@ -133,8 +133,12 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
   const cellClass: Record<CellStatus, string> = {
     done: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40',
     check: 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/50',
-    missing: 'bg-th-subtle/40 text-th-muted border-th-border',
+    // Region VI app: an empty box is a faint dash, so only finished and problem boxes stand out
+    missing: IS_FUNDS_APP
+      ? 'bg-th-subtle/40 text-th-muted border-th-border'
+      : 'bg-transparent text-th-muted/70 border-transparent hover:border-th-border hover:bg-th-subtle',
   };
+  const quiet = !IS_FUNDS_APP;
 
   return (
     <div className="space-y-5 status-board">
@@ -240,7 +244,7 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
       </div>
 
       <div className="bg-th-surface border border-th-border rounded-2xl overflow-x-auto">
-        <table className="app-table w-full min-w-[820px]">
+        <table className={`app-table w-full ${quiet ? 'status-board min-w-[680px]' : 'min-w-[820px]'}`}>
           <thead>
             <tr>
               <th className="text-left">{tw('Office')}</th>
@@ -255,7 +259,7 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
           <tbody>
             {rows.map(({ office, status, problems, doneCount }) => (
               <tr key={office.id}>
-                <td className="font-semibold text-th-text">{office.name}</td>
+                <td className={`font-semibold text-th-text${quiet ? ' whitespace-nowrap' : ''}`}>{office.name}</td>
                 {STATEMENT_CARDS.map((c) => {
                   const s = status[c.id];
                   const title =
@@ -271,17 +275,17 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
                         onClick={() => onOpen(office.id, c.id)}
                         title={title}
                         aria-label={`${office.name}, ${title}`}
-                        className={`inline-flex items-center justify-center gap-1.5 min-w-[92px] min-h-[38px] px-2 rounded-lg border text-sm font-bold cursor-pointer hover:brightness-110 ${cellClass[s]}`}
+                        className={`inline-flex items-center justify-center gap-1.5 ${quiet ? 'min-w-[76px]' : 'min-w-[92px]'} min-h-[38px] px-2 rounded-lg border text-sm font-bold cursor-pointer hover:brightness-110 ${cellClass[s]}`}
                       >
                         {s === 'done' && <CheckCircle2 className="w-4 h-4" />}
                         {s === 'check' && <AlertTriangle className="w-4 h-4" />}
                         {s === 'missing' && <Minus className="w-4 h-4" />}
-                        {s === 'done' ? 'Done' : s === 'check' ? 'Check' : 'Missing'}
+                        {s === 'done' ? 'Done' : s === 'check' ? 'Check' : quiet ? '' : 'Missing'}
                       </button>
                     </td>
                   );
                 })}
-                <td className="text-center font-mono font-bold text-th-text">
+                <td className={`text-center font-bold text-th-text ${quiet ? 'tabular-nums whitespace-nowrap' : 'font-mono'}`}>
                   {doneCount}/{total}
                 </td>
               </tr>

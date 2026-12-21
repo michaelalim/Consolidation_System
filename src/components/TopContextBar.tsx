@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { tw } from '../appVariant';
+import { IS_FUNDS_APP, tw } from '../appVariant';
 import { IS_DESKTOP_APP, useUpdateCheck } from '../hooks/useUpdateCheck';
 import { useLockedYears } from '../utils/lockedYears';
 import { SaveStatusNote } from './SaveStatusNote';
@@ -146,7 +146,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
           <div className="flex flex-col">
             <span className="ridge-label text-th-muted mb-1 pl-0.5">
               Fiscal year
-              {lockedYears.has(selectedYear) && <span className="ml-1.5 normal-case tracking-normal text-th-accent-text" title="This year is locked (finished)">🔒 Locked</span>}
+              {lockedYears.has(selectedYear) && <span className={`ml-1.5 normal-case tracking-normal ${IS_FUNDS_APP ? 'text-th-accent-text' : 'text-th-text font-semibold'}`} title="This year is locked (finished)">🔒 Locked</span>}
             </span>
             <div className="inline-flex items-stretch h-[42px] rounded-lg border border-th-border-strong bg-th-input overflow-hidden divide-x divide-th-border shadow-2xs">
               <button

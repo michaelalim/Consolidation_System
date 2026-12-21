@@ -12,7 +12,9 @@ Last updated: 2026-12-21.
 
 ## Ready to do
 
-- [ ] **Back / forward buttons** (Region VI app): small ← → buttons that work like a browser's Back and Forward over the app's pages.
+- [x] **Calmer look (Region VI app, 2026-12-21):** one-font page titles, DepEd blue for every selected item, flat cards with one soft shadow, the same corners everywhere, quiet Settings button, readable "Locked" label, amounts in the normal font, cleaner Check & Compare table, labels in normal capitals, smaller footer. All in the last section of `src/index.css` plus small `!IS_FUNDS_APP` switches. Bring to the RO app when asked.
+
+- [x] **Back / forward buttons** (Region VI app, 2026-12-21): ← Back / Forward → at the top of the left menu, Alt + ← / →, mouse side buttons. They track the left-menu page and the statement shown; office and year have their own arrows.
 - [ ] **Bring the 2026-12-21 bug fixes to the RO app when asked:** black-and-white print, print tips, other-tab notice, red save-failed window and history trimming, old-backup restore, notes on removed accounts, Excel text amounts and linked formulas. (One desktop copy and the 5-second close already apply to both apps.)
 - [ ] **Printed column labels:** remove "ACCOUNT TITLE" / "CASH FLOW ACTIVITY" from the top of every printed page? Waiting on the user.
 
