@@ -226,10 +226,14 @@ async function writeAutoBackup(win) {
 // Resolves true to go on closing, false to keep the app open.
 async function askBackupBeforeClose(win) {
   if (win.isDestroyed()) return true;
-  const raw = await win.webContents.executeJavaScript(
-    'typeof window.__depedClosePrompt === "function" ? window.__depedClosePrompt() : null',
-    true
-  );
+  // A page that does not answer within 5 seconds (frozen) does not keep the app from closing.
+  const raw = await Promise.race([
+    win.webContents.executeJavaScript(
+      'typeof window.__depedClosePrompt === "function" ? window.__depedClosePrompt() : null',
+      true
+    ),
+    new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
+  ]);
   if (typeof raw !== 'string') return true;
   const info = JSON.parse(raw);
   if (!info || !info.ask) return true;
@@ -270,6 +274,21 @@ app.setName(APP.name);
 // Each app keeps its own saved data (separate profile folder).
 if (IS_FUNDS) app.setPath('userData', path.join(app.getPath('appData'), APP.name));
 
+// One copy at a time (two copies would share the same saved data and overwrite each other).
+// Opening the app again brings the window that is already open to the front.
+const gotSingleLock = app.requestSingleInstanceLock();
+if (!gotSingleLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
+}
+
 // Only files this app just saved can be shown or opened from the page.
 const downloadedFiles = new Set();
 ipcMain.handle('download-show-in-folder', (_event, filePath) => {
@@ -307,6 +326,7 @@ ipcMain.handle('reset-backup-folder', () => {
 ipcMain.handle('app-version', () => app.getVersion());
 
 app.whenReady().then(() => {
+  if (!gotSingleLock) return;
   const distDir = path.resolve(resolveDistDir());
 
   protocol.handle('app', (request) => {

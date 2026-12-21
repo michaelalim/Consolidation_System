@@ -54,6 +54,7 @@ import {
   compareTargetAgainstDatabase,
   buildDivisionAggregationRecordForTarget,
   buildSheetPreviewSnapshot,
+  countUnreadLinkedFormulas,
 } from '../utils/excelImportPosition';
 import {
   FileSpreadsheet,
@@ -1148,6 +1149,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
       divisionName,
     [availableDivisions, effectiveDivisionId, divisionName]
   );
+
+  // Amounts linked to another Excel file with no saved result (shown under "things to check")
+  const unreadLinkedCells = useMemo(() => (isOpen && workbook ? countUnreadLinkedFormulas(workbook) : 0), [isOpen, workbook]);
 
   // Initialize workbook sheet classification plan when modal opens with a new workbook
   useEffect(() => {
@@ -5467,6 +5471,26 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             const primaryBtn = `${btn} bg-th-accent text-th-accent-fg hover:bg-th-accent-hover`;
             const plainBtn = `${btn} bg-th-surface text-th-text border border-th-border-strong hover:bg-th-subtle-hover`;
             const checks: Check[] = [];
+
+            if (!IS_FUNDS_APP && unreadLinkedCells > 0) {
+              checks.push({
+                key: 'linked',
+                tone: 'warn',
+                title: (
+                  <>
+                    {unreadLinkedCells === 1 ? '1 amount' : `${unreadLinkedCells} amounts`} in this file could not be read.
+                  </>
+                ),
+                detail: (
+                  <>
+                    {unreadLinkedCells === 1 ? 'It comes' : 'They come'} from another Excel file that was not open when this
+                    file was saved, so {unreadLinkedCells === 1 ? 'it looks' : 'they look'} empty here. Open this file in
+                    Excel, click Enable Content or Update if asked, save it, and upload it again.
+                  </>
+                ),
+                actions: <></>,
+              });
+            }
 
             if (showDivisionConfirmPrompt && detectedWorkbookDivision) {
               checks.push({

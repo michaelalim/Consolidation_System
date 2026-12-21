@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FinancialDataStore } from '../types/fs';
+import { IS_FUNDS_APP } from '../appVariant';
 
 /**
  * Change history: every change to saved amounts, with where it came from.
@@ -9,6 +10,10 @@ export const HISTORY_KEY = 'deped_ro6_change_log_v1';
 const EVENT = 'deped-ro6:history-changed';
 /** Oldest actions are dropped once the log holds more than this many changed amounts. */
 const MAX_LINES = 30000;
+/** Region VI app: changes older than this are dropped, so the history cannot fill the storage. */
+const KEEP_DAYS = 2 * 365;
+const tooOld = (a: ChangeAction) =>
+  !IS_FUNDS_APP && Date.now() - new Date(a.t).getTime() > KEEP_DAYS * 24 * 60 * 60 * 1000;
 
 /** [year, officeId, accountId, from, to] — null means "no amount". */
 export type ChangeLine = [string, string, string, number | null, number | null];
@@ -64,6 +69,7 @@ export function recordHistory(source: string, lines: ChangeLine[]) {
     let total = 0;
     const kept: ChangeAction[] = [];
     for (const a of log) {
+      if (tooOld(a)) break;
       total += a.lines.length;
       if (total > MAX_LINES && kept.length > 0) break;
       kept.push(a);
@@ -72,6 +78,19 @@ export function recordHistory(source: string, lines: ChangeLine[]) {
     window.dispatchEvent(new Event(EVENT));
   } catch {
     // Storage full or blocked: the change itself still saved, only the log entry is lost
+  }
+}
+
+/** Storage full: keeps only the newer half of the change history to make room. */
+export function trimHistoryForSpace(): boolean {
+  try {
+    const log = readHistory();
+    if (log.length === 0) return false;
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(log.slice(0, Math.floor(log.length / 2))));
+    window.dispatchEvent(new Event(EVENT));
+    return true;
+  } catch {
+    return false;
   }
 }
 

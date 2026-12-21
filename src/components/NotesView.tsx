@@ -4,7 +4,7 @@ import { W, tw } from '../appVariant';
 import type { Division, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
 import { STATEMENT_CARDS } from './SidebarNav';
-import { CONSOLIDATED_SCOPE, useAllLineNotes } from '../utils/lineNotes';
+import { CONSOLIDATED_SCOPE, saveLineNote, useAllLineNotes } from '../utils/lineNotes';
 
 /**
  * One list of every note on an account: which office (or the consolidated report), which year,
@@ -33,7 +33,9 @@ export const NotesView: React.FC<Props> = ({ divisions, lineItems, onOpen }) => 
             year,
             scope,
             office: officeName(scope),
-            account: item?.name || 'Removed account',
+            account: item?.name || (note.account ? `${note.account} (account removed)` : 'Removed account'),
+            removed: !item,
+            itemId,
             statement: (item?.statementType || 'position') as FinancialStatementType,
             order: item?.order ?? 0,
             text: note.text,
@@ -91,6 +93,18 @@ export const NotesView: React.FC<Props> = ({ divisions, lineItems, onOpen }) => 
                 </td>
                 <td className="whitespace-pre-wrap">{r.text}</td>
                 <td className="text-right">
+                  {r.removed ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm('Delete this note? Its account was removed, so it is not shown on any report.'))
+                          saveLineNote(r.year, r.scope, r.itemId, '');
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg font-sans text-sm font-bold text-red-700 dark:text-red-400 hover:bg-th-subtle cursor-pointer whitespace-nowrap"
+                    >
+                      Delete note
+                    </button>
+                  ) : (
                   <button
                     type="button"
                     onClick={() => onOpen(r.scope, r.year, r.statement)}
@@ -98,6 +112,7 @@ export const NotesView: React.FC<Props> = ({ divisions, lineItems, onOpen }) => 
                   >
                     Open report <ArrowRight className="w-4 h-4" />
                   </button>
+                  )}
                 </td>
               </tr>
             ))}
