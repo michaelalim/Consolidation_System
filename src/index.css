@@ -1194,7 +1194,7 @@ html.dark[data-theme][data-contrast-accent] {
 @media screen {
   /* Fade in and out instead of switching, so moving down the list feels smooth. */
   tr[data-block] > td,
-  .fs-paper tr:has(.fs-name) > td {
+  html:not([data-app='funds']) .fs-paper tr:has(.fs-name) > td {
     transition: background-color 160ms ease, box-shadow 160ms ease;
   }
   tr[data-block-hover] > td {
@@ -1228,7 +1228,7 @@ html.dark[data-theme][data-contrast-accent] {
 }
 @media screen and (prefers-reduced-motion: reduce) {
   tr[data-block] > td,
-  .fs-paper tr:has(.fs-name) > td {
+  html:not([data-app='funds']) .fs-paper tr:has(.fs-name) > td {
     transition: none;
   }
 }
@@ -1359,6 +1359,59 @@ html.dark[data-theme][data-contrast-accent] {
   }
 }
 
+/* ------------------------------------------------------------------------------------------
+   Easy view (RO Consolidation App only; left menu → Easy view): stronger contrast, bigger buttons and boxes, thick
+   outlines round whatever is selected, no animations. Screen only; printouts are unchanged.
+   ------------------------------------------------------------------------------------------ */
+html[data-easy-view='on']:not(.dark) {
+  --t-text: #000000;
+  --t-muted: #1f2a3c;
+  --t-border: #8b9bb3;
+  --t-border-strong: #3f526e;
+  --t-accent-text: #1638a6;
+}
+html.dark[data-easy-view='on'] {
+  --t-text: #ffffff;
+  --t-muted: #e8eef7;
+  --t-border: #5a7299;
+  --t-border-strong: #9fb3d6;
+  --t-accent-text: #bcd7ff;
+}
+@media screen {
+  html[data-easy-view='on'] *,
+  html[data-easy-view='on'] *::before,
+  html[data-easy-view='on'] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  html[data-easy-view='on'] :is(button, select, [role='button']):not(.fs-paper *) {
+    min-height: 44px;
+  }
+  html[data-easy-view='on'] :is(input:not([type]), input[type='text'], input[type='search'], input[type='number'], input[type='password'], textarea, select) {
+    min-height: 44px;
+    font-size: max(1rem, 16px);
+  }
+  html[data-easy-view='on'] :is(input[type='checkbox'], input[type='radio']) {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  html[data-easy-view='on'] :focus-visible {
+    outline: 3px solid var(--t-accent) !important;
+    outline-offset: 2px !important;
+  }
+  html[data-easy-view='on'] a:not(.fs-paper *) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+html[data-app='funds'][data-easy-view='on']:not(.dark) {
+  --t-accent-text: #0b5a53;
+}
+html.dark[data-app='funds'][data-easy-view='on'] {
+  --t-accent-text: #a6ece3;
+}
+
 /* "Review copy – not for submission" on the large-print copy only (Print for reading) */
 .fs-review-label {
   display: none;
@@ -1420,10 +1473,11 @@ tr:hover .line-note-add,
 
 /* Cash Flows (detailed): a blank line between groups of accounts, as in the official form;
    the first group sits right under "Cash Inflows" / "Cash Outflows". Screen and print. */
-tr[data-cf-gap] > td {
+/* (Region VI app only; the RO Consolidation App keeps its spacing) */
+html:not([data-app='funds']) tr[data-cf-gap] > td {
   padding-top: 1.15em;
 }
-tr[data-cf-sub] + tr[data-cf-gap] > td {
+html:not([data-app='funds']) tr[data-cf-sub] + tr[data-cf-gap] > td {
   padding-top: 0.125rem;
 }
 

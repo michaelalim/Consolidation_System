@@ -3059,7 +3059,9 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           editable: false,
           value: null,
           changed: false,
-          reason: 'This amount comes from more than one row of your file. Change it in the rows of your file.',
+          reason: IS_FUNDS_APP
+            ? 'This amount comes from more than one row of your file. Change it in Edit accounts & amounts.'
+            : 'This amount comes from more than one row of your file. Change it in the rows of your file.',
         };
       }
       if (matches.length === 1) {
@@ -7225,7 +7227,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       onClick={requestSaveAllWithDivisionCheck}
                       className="px-5 py-2.5 min-h-[42px] text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
                     >
-                      Save FY {selectedYear}
+                      {IS_FUNDS_APP ? `Save Directly (FY ${selectedYear})` : `Save FY ${selectedYear}`}
                     </button>
 
                   </>

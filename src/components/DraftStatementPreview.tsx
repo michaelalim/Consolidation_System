@@ -2655,11 +2655,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     return (
                       <React.Fragment key={`${sectionKey}-in-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
+                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
                           {orderedColumns.map(({ colKey }) => (
                             <td
                               key={colKey}
-                              className="pt-1.5 pb-0.5 px-4 text-right tabular-nums"
+                              className={`pt-1.5 pb-0.5 px-4 text-right tabular-nums${IS_FUNDS_APP ? ' font-semibold' : ''}`}
                             >
                               {formatFSNumber(sumItemsNet(grpItems, reportsByColKey[colKey]))}
                             </td>
@@ -2734,11 +2734,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     return (
                       <React.Fragment key={`${sectionKey}-out-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
+                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
                           {orderedColumns.map(({ colKey }) => (
                             <td
                               key={colKey}
-                              className="pt-1.5 pb-0.5 px-4 text-right tabular-nums"
+                              className={`pt-1.5 pb-0.5 px-4 text-right tabular-nums${IS_FUNDS_APP ? ' font-semibold' : ''}`}
                             >
                               {formatFSNumber(sumItemsNet(grpItems, reportsByColKey[colKey]))}
                             </td>
