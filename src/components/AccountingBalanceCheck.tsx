@@ -48,6 +48,21 @@ export const AccountingBalanceCheck: React.FC<AccountingBalanceCheckProps> = ({
     );
   }
 
+  // Region VI app: when the statement balances, one slim line is enough; the full box shows only when it does not.
+  if (!IS_FUNDS_APP && isBalanced) {
+    return (
+      <div className="balance-strip flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-th-border bg-th-surface px-4 py-2.5 text-sm text-th-text">
+        <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400">
+          <CheckCircle2 className="w-4 h-4 shrink-0" /> Balanced
+        </span>
+        <span className="tabular-nums">
+          Assets ₱ {formatAccounting(totalAssets)} = Liabilities ₱ {formatAccounting(totalLiabilities)} + Equity ₱{' '}
+          {formatAccounting(totalEquity)}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`border rounded-xl p-4 transition-colors ${

@@ -1,5 +1,5 @@
 import React from 'react';
-import { tw } from '../appVariant';
+import { IS_FUNDS_APP, tw } from '../appVariant';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { STATEMENT_CARDS } from './SidebarNav';
 import { TipsButton } from './TipsButton';
@@ -33,7 +33,7 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
               aria-selected={isSelected}
               title={`${stmt.officialTitle} (${stmt.shortCode})`}
               onClick={() => onSelectStatement(stmt.id)}
-              className={`min-h-[48px] @lg:min-h-[56px] px-3 @lg:px-3.5 py-2 rounded-lg text-left transition-colors duration-150 cursor-pointer flex flex-col justify-center border ${
+              className={`${IS_FUNDS_APP ? 'min-h-[48px] @lg:min-h-[56px] py-2' : 'min-h-[44px] py-1.5'} px-3 @lg:px-3.5 rounded-lg text-left transition-colors duration-150 cursor-pointer flex flex-col justify-center border ${
                 isSelected
                   ? 'bg-th-primary text-th-primary-fg border-th-primary shadow-xs dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
                   : 'text-th-text border-transparent hover:bg-th-subtle hover:border-th-border'
@@ -43,7 +43,7 @@ export const StatementSwitcherBar: React.FC<StatementSwitcherBarProps> = ({
                 {stmt.friendlyTitle}
               </span>
               <span
-                className={`hidden @lg:block text-xs leading-snug mt-0.5 ${
+                className={`hidden ${IS_FUNDS_APP ? '@lg:block' : ''} text-xs leading-snug mt-0.5 ${
                   isSelected ? 'text-th-primary-fg/80 dark:text-th-accent-fg/80' : 'text-th-muted'
                 }`}
               >

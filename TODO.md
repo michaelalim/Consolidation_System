@@ -12,7 +12,10 @@ Last updated: 2026-12-21.
 
 ## Ready to do
 
-- [ ] **REMIND THE USER at the next commit:** the Mac installers are built on an Intel Mac (`runs-on: macos-15-intel` in `.github/workflows/build-desktop.yml`) because GitHub had no Apple-chip Macs free on 2026-12-21. Switch it back to `macos-latest` in that commit.
+- [x] **Design round 2 (Region VI app, 2026-12-21):** statement page about A4 wide and centred; soft off-white page in Dark mode (printouts stay white); one-line statement tabs (official name shows when pointing); one soft-blue style for page icons; thick outline on whatever the keyboard is on. Also: one-line page heading (page title with office and year beside it); one-row top bar (no small labels above the boxes, "N checks passed", Settings as an icon); a slim one-line Balance Check when the statement balances (the full box stays when it does not); plain Excel buttons with a green icon; a compact empty page card ("Upload the first office's statement").
+
+- [x] **Upload review (Region VI app, 2026-12-21):** under each violet-marked amount, the amount saved now shows in grey ("was …"); the note says saving replaces them.
+
 
 - [x] **Calmer look (Region VI app, 2026-12-21):** one-font page titles, DepEd blue for every selected item, flat cards with one soft shadow, the same corners everywhere, quiet Settings button, readable "Locked" label, amounts in the normal font, cleaner Check & Compare table, labels in normal capitals, smaller footer. All in the last section of `src/index.css` plus small `!IS_FUNDS_APP` switches. Bring to the RO app when asked.
 

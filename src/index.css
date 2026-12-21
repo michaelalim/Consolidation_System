@@ -1448,6 +1448,15 @@ tr[data-cf-sub] + tr[data-cf-gap] > td {
   box-shadow: inset 0 0 0 1.5px #7c3aed;
   color: #3b0764;
 }
+/* Region VI app: the amount saved now, under a marked amount */
+.saved-was {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.85em;
+  font-weight: 400;
+  color: #4b5563; /* the statement page stays white in Dark mode too */
+  white-space: nowrap;
+}
 @media print {
   .saved-diff {
     background: none;
@@ -1595,4 +1604,60 @@ html:not([data-app='funds']) .app-table-head {
   font-size: 0.82rem;
   letter-spacing: 0;
   text-transform: none;
+}
+
+/* Region VI app, 2026-12-21 (second round) */
+@media screen {
+  /* 1. The statement page is about A4 wide and centred, so a name and its amount sit close together */
+  html:not([data-app='funds']) .fs-paper:not(.fs-print-measure):not(.print-all-sheet *) {
+    max-width: 1000px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  /* 2. Dark mode: a soft off-white page instead of bright white (printouts stay white) */
+  html.dark:not([data-app='funds']) .fs-paper:not(.fs-print-measure):not(.print-all-sheet *),
+  html.dark:not([data-app='funds']) .fs-paper:not(.fs-print-measure):not(.print-all-sheet *) thead {
+    background-color: #e3e7ed;
+  }
+  /* 8. One style for page icons: a soft blue square */
+  html:not([data-app='funds']) div.bg-th-primary.rounded-xl,
+  html:not([data-app='funds']) div.bg-th-subtle.rounded-xl:has(> svg:only-child) {
+    background-color: var(--t-accent-soft);
+    color: var(--t-accent-text);
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+/* 10. A clear, thick outline on whatever the keyboard is on (Tab key) */
+html:not([data-app='funds']) :focus-visible {
+  outline: 3px solid var(--t-accent);
+  outline-offset: 2px;
+}
+html:not([data-app='funds']) .app-rail :focus-visible,
+html:not([data-app='funds']) .app-topbar :focus-visible {
+  outline-color: #8fbaff;
+}
+/* 3. Region VI app: a one-line page heading */
+html:not([data-app='funds']) .ridge-heading--short .ridge-hero__title {
+  font-size: clamp(1.35rem, 1.9vw, 1.65rem);
+}
+html:not([data-app='funds']) .ridge-heading--short .ridge-hero__serif {
+  font-size: 1.05rem;
+}
+/* 7. Region VI app: the Excel buttons are plain, like the other toolbar buttons */
+html:not([data-app='funds']) button.bg-th-excel {
+  background-color: var(--t-surface);
+  color: var(--t-text);
+  border-color: var(--t-border-strong);
+  box-shadow: none;
+}
+html:not([data-app='funds']) button.bg-th-excel:hover {
+  background-color: var(--t-subtle-hover);
+}
+html:not([data-app='funds']) button.bg-th-excel svg {
+  color: #1d6f42;
+}
+html.dark:not([data-app='funds']) button.bg-th-excel svg {
+  color: #6fcf97;
 }
