@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { consolidatedHeaderLines } from '../utils/statementHeader';
-import { W, tw } from '../appVariant';
+import { IS_FUNDS_APP, W, tw } from '../appVariant';
 import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
@@ -630,7 +630,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
           onAction={onGoToEntry}
         />
       )}
-      <div {...accountBlockHover} key={`${selectedStatement}-${isCondensed}`} style={{ '--fs-view-zoom': statementZoom } as React.CSSProperties} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
+      <div {...accountBlockHover} key={`${selectedStatement}-${isCondensed}`} style={{ '--fs-view-zoom': statementZoom } as React.CSSProperties} data-statement={selectedStatement} className="anim-fade fs-paper bg-white text-black p-4 sm:p-8 lg:p-12 rounded-sm shadow-lg ring-1 ring-black/10 dark:ring-white/15 font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug print:p-0 print:shadow-none print:ring-0">
         <div className="fs-review-label">Review copy – not for submission</div>
         {/* Document Header */}
         <div className="text-center mb-8">
@@ -2694,13 +2694,13 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
             <thead>
               <tr>
                 <th className="py-1.5 pr-4 text-left font-normal uppercase w-3/5 text-sm">
-                  ASSETS
+                  {IS_FUNDS_APP ? 'ASSETS' : ''}
                 </th>
-                <th className="py-1.5 px-4 text-center font-bold w-1/5 text-sm border-b border-black dark:border-slate-400">
+                <th className={`py-1.5 px-4 text-center font-bold w-1/5 text-sm border-b border-black${IS_FUNDS_APP ? ' dark:border-slate-400' : ''}`}>
                   {selectedYear}
                 </th>
                 {showComparative && (
-                  <th className="py-1.5 px-4 text-center font-bold w-1/5 text-sm border-b border-black dark:border-slate-400">
+                  <th className={`py-1.5 px-4 text-center font-bold w-1/5 text-sm border-b border-black${IS_FUNDS_APP ? ' dark:border-slate-400' : ''}`}>
                     {priorYear}
                   </th>
                 )}
@@ -2708,6 +2708,13 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
             </thead>
 
             <tbody>
+              {!IS_FUNDS_APP && (
+                <tr>
+                  <td colSpan={showComparative ? 3 : 2} className="pt-2 pb-1 font-bold uppercase">
+                    ASSETS
+                  </td>
+                </tr>
+              )}
               {/* 1. CURRENT ASSETS */}
               <tr id="assets-section-c">
                 <td colSpan={showComparative ? 3 : 2} className="pt-4 pb-2 font-bold">

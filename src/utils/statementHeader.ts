@@ -7,7 +7,6 @@ import { IS_FUNDS_APP } from '../appVariant';
  *   Department of Education
  *   Regional Office No. VI
  *   Detailed Statement of Financial Position
- *   All Funds
  *   As at December 31, 2025
  */
 export function singleOfficeHeaderLines(params: {
@@ -24,7 +23,7 @@ export function singleOfficeHeaderLines(params: {
   // Funds app: always the Regional Office, with the fund named where "All Funds" goes.
   if (IS_FUNDS_APP) return ['Department of Education', 'Regional Office No. VI', title, fundLine(officeName), date];
   const office = officeName.trim() === 'Regional Office VI' ? 'Regional Office No. VI' : officeName.trim();
-  return ['Department of Education', office, title, 'All Funds', date].filter(Boolean);
+  return ['Department of Education', office, title, date].filter(Boolean);
 }
 
 /** "Regular" -> "Regular Fund"; a name that already says Fund is kept as it is. */
@@ -61,9 +60,9 @@ export function consolidatedHeaderLines(statement: FinancialStatementType, isCon
     'Department of Education',
     'Regional Office No. VI',
     IS_FUNDS_APP ? title : `Consolidated ${title}`,
-    'All Funds',
+    IS_FUNDS_APP ? 'All Funds' : '',
     statementDateLine(statement, year),
-  ];
+  ].filter(Boolean);
 }
 
 /** Heading of the Budget vs. Actual draft shown while encoding. */

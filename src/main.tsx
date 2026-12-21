@@ -14,6 +14,13 @@ installStatementPrint();
 installRowGuides();
 // Easy view: RO Consolidation App only (removed from the Region VI app)
 if (IS_FUNDS_APP) document.documentElement.setAttribute('data-app', 'funds');
+// RO app: page numbers at the bottom of printouts (the Region VI app prints none)
+if (IS_FUNDS_APP) {
+  const style = document.createElement('style');
+  style.textContent =
+    "@media print { @page { @bottom-center { content: 'Page ' counter(page) ' of ' counter(pages); font-family: 'Times New Roman', Times, serif; font-size: 9pt; color: #444; } } }";
+  document.head.appendChild(style);
+}
 installDesktopBackupHook();
 
 createRoot(document.getElementById('root')!).render(

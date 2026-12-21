@@ -7,6 +7,8 @@
  * The printed look itself is in index.css (.fs-paper inside @media print).
  */
 
+import { IS_FUNDS_APP } from '../appVariant';
+
 const PX_PER_MM = 96 / 25.4;
 // Must match @page in index.css: A4 portrait with 12mm / 14mm margins
 const PAGE_WIDTH = (210 - 2 * 14) * PX_PER_MM;
@@ -17,6 +19,14 @@ const SCALES = [
   ...Array.from({ length: 16 }, (_, i) => 1 - i / 100),
   ...Array.from({ length: 10 }, (_, i) => 1 + (i + 1) / 100),
 ];
+/**
+ * Region VI app: statements print at this size, like the official COA printouts (about 8.5 pt
+ * instead of 12 pt). Budget vs. Actual and the RO app keep the full size.
+ */
+const REGION_PRINT_SIZE = 0.72;
+const baseSize = (sheet: HTMLElement) =>
+  IS_FUNDS_APP || sheet.dataset.statement === 'budget_comparison' ? 1 : REGION_PRINT_SIZE;
+
 /** A last page at least this full is left alone. */
 const ENOUGH_ON_LAST_PAGE = 1 / 3;
 
@@ -75,13 +85,14 @@ function chooseScale(sheet: HTMLElement): number {
   try {
     // Largest size at which the widest table still fits across the page. One sheet that is too
     // wide would otherwise make the browser shrink everything printed along with it.
-    copy.style.width = `${PAGE_WIDTH}px`;
+    const base = baseSize(sheet);
+    copy.style.width = `${PAGE_WIDTH / base}px`;
     const needed = copy.scrollWidth;
-    const fits = needed > PAGE_WIDTH + 1 ? Math.floor((PAGE_WIDTH / needed) * 100) / 100 : 1;
-    let best = { scale: fits, lastPage: -1 };
+    const fits = needed > PAGE_WIDTH / base + 1 ? Math.floor((PAGE_WIDTH / base / needed) * 100) / 100 : 1;
+    let best = { scale: fits * base, lastPage: -1 };
     for (const size of SCALES) {
       if (size > 1 && fits < 1) continue;
-      const scale = size * fits;
+      const scale = size * fits * base;
       copy.style.width = `${PAGE_WIDTH / scale}px`;
       const { pages, lastPage } = paginate(copy, PAGE_HEIGHT / scale);
       if (copy.scrollWidth > PAGE_WIDTH / scale + 1) continue;
