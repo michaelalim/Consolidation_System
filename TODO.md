@@ -12,6 +12,8 @@ Last updated: 2026-12-21.
 
 ## Ready to do
 
+- [ ] **REMIND THE USER at the next commit:** the Mac installers are built on an Intel Mac (`runs-on: macos-15-intel` in `.github/workflows/build-desktop.yml`) because GitHub had no Apple-chip Macs free on 2026-12-21. Switch it back to `macos-latest` in that commit.
+
 - [x] **Calmer look (Region VI app, 2026-12-21):** one-font page titles, DepEd blue for every selected item, flat cards with one soft shadow, the same corners everywhere, quiet Settings button, readable "Locked" label, amounts in the normal font, cleaner Check & Compare table, labels in normal capitals, smaller footer. All in the last section of `src/index.css` plus small `!IS_FUNDS_APP` switches. Bring to the RO app when asked.
 
 - [x] **Back / forward buttons** (Region VI app, 2026-12-21): ← Back / Forward → at the top of the left menu, Alt + ← / →, mouse side buttons. They track the left-menu page and the statement shown; office and year have their own arrows.

@@ -140,7 +140,9 @@ jobs:
   build-macos:
     name: Build macOS Installer (.dmg, ${{ matrix.app }})
     needs: prepare-release
-    runs-on: macos-latest
+    # TEMPORARY (2026-12-21): GitHub had no Apple-chip Macs free, so this builds on an Intel Mac.
+    # The installer is still universal (Apple chip and Intel). Switch back to macos-latest.
+    runs-on: macos-15-intel
     strategy:
       matrix:
         include:
