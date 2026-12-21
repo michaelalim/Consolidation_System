@@ -810,6 +810,13 @@
   .fs-paper thead {
     display: table-header-group;
   }
+  /* Region VI app: a little space under the years line, so the first amount on each page is
+     not pressed against it (the heading repeats on every page). */
+  html:not([data-app='funds']) .fs-paper thead::after {
+    content: '';
+    display: table-row;
+    height: 14px;
+  }
   .fs-paper tr {
     break-inside: avoid;
   }
