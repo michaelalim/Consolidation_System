@@ -1455,3 +1455,144 @@ tr[data-cf-sub] + tr[data-cf-gap] > td {
     color: inherit;
   }
 }
+
+/* ======================================================================
+ * Region VI app: a calmer, flatter look (2026-12-21). Colours and shapes only;
+ * nothing about how the app works changes. The RO app keeps the look above.
+ * ==================================================================== */
+@media screen {
+  /* 1. Page titles: one font, normal capitals, a plain thin rule */
+  html:not([data-app='funds']) .ridge-hero__serif {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  html:not([data-app='funds']) .ridge-hero__title {
+    text-transform: none;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+    font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+  }
+  html:not([data-app='funds']) .ridge-rule {
+    height: 1px;
+    background: var(--t-border);
+  }
+
+  /* 2. One colour for "selected": DepEd blue for every filled navy button */
+  html:not([data-app='funds']) button.bg-th-primary {
+    background-color: var(--t-accent);
+    color: var(--t-accent-fg);
+    border-color: var(--t-accent);
+  }
+  html:not([data-app='funds']) button.bg-th-primary:hover {
+    background-color: var(--t-accent-hover);
+  }
+
+  /* 3. Selected left-menu item: a light band with a thin line on its left */
+  html:not([data-app='funds']) .app-rail nav .bg-th-accent {
+    background-color: rgb(255 255 255 / 0.1);
+    color: #ffffff;
+    border-radius: 0.5rem;
+    box-shadow: inset 3px 0 0 #7fb0ff;
+  }
+  /* Light/Dark and text size: a plain blue fill, no glow */
+  html:not([data-app='funds']) .app-rail .bg-th-accent {
+    box-shadow: none;
+  }
+
+  /* 4. Flat surfaces: no gradients, one soft shadow */
+  html:not([data-app='funds']) {
+    --sheen: none;
+    --elev-1: var(--lvl-1);
+    --lvl-1: 0 1px 2px rgb(13 31 60 / 0.06), 0 2px 8px -2px rgb(13 31 60 / 0.08);
+    --lvl-well: none;
+    --lvl-key: none;
+  }
+  html.dark:not([data-app='funds']) {
+    --sheen: none;
+    --elev-1: var(--lvl-1);
+    --lvl-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.35);
+    --lvl-well: none;
+  }
+  html:not([data-app='funds']) body {
+    background-image: none;
+  }
+  html:not([data-app='funds']) .civic-card,
+  html:not([data-app='funds']) .bg-th-surface.rounded-xl.border,
+  html:not([data-app='funds']) .bg-th-surface.rounded-2xl {
+    background-image: none;
+  }
+  html:not([data-app='funds']) button.bg-th-surface.border,
+  html:not([data-app='funds']) button.bg-th-subtle.border,
+  html:not([data-app='funds']) .bg-th-input,
+  html:not([data-app='funds']) [class*='shadow-2xs'],
+  html:not([data-app='funds']) [class*='shadow-xs'] {
+    box-shadow: none;
+  }
+  html:not([data-app='funds']) .app-rail,
+  html:not([data-app='funds']) .app-topbar {
+    background-image: none;
+    box-shadow: none;
+  }
+  html:not([data-app='funds']) .app-topbar {
+    background-color: var(--t-primary);
+  }
+  html:not([data-app='funds']) .app-rail {
+    border-right: 1px solid rgb(255 255 255 / 0.06);
+  }
+  html:not([data-app='funds']) .fs-paper {
+    box-shadow: 0 1px 3px rgb(13 31 60 / 0.10), 0 8px 24px -12px rgb(13 31 60 / 0.25);
+  }
+  html.dark:not([data-app='funds']) .fs-paper {
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  }
+  html:not([data-app='funds']) button.bg-th-accent:active:not(:disabled),
+  html:not([data-app='funds']) button.bg-th-excel:active:not(:disabled),
+  html:not([data-app='funds']) button.bg-th-primary:active:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    filter: brightness(0.92);
+  }
+
+  /* 5. The same corners everywhere: small on buttons, a little larger on boxes */
+  html:not([data-app='funds']) .bg-th-accent,
+  html:not([data-app='funds']) .bg-th-excel {
+    border-radius: 0.5rem;
+  }
+  html:not([data-app='funds']) .rounded-2xl,
+  html:not([data-app='funds']) .rounded-3xl {
+    border-radius: 0.75rem;
+  }
+
+  /* 6. A quiet Settings button */
+  html:not([data-app='funds']) .ridge-round:not(.bg-th-accent) {
+    border-radius: 0.5rem !important;
+    background: transparent !important;
+    color: var(--t-text) !important;
+    border-color: var(--t-border-strong) !important;
+  }
+  html:not([data-app='funds']) .ridge-round:not(.bg-th-accent):hover {
+    background: var(--t-subtle-hover) !important;
+  }
+
+  /* 9. Check & Compare: headings may wrap so every column fits */
+  html:not([data-app='funds']) .status-board thead th {
+    white-space: normal;
+    line-height: 1.25;
+    vertical-align: bottom;
+  }
+}
+
+/* 10. Labels and table headings in normal capitals, bold (easier to read) */
+html:not([data-app='funds']) .ridge-label {
+  font-size: 0.8rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+html:not([data-app='funds']) .app-table thead th,
+html:not([data-app='funds']) .app-table-head {
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+}

@@ -7,7 +7,7 @@ Two desktop apps for encoding, checking, combining and printing financial statem
 | **Regional Consolidation App** | The Regional Office and the eight Schools Division Offices of Region VI | `DepEd-RO6-Financial-Statements-` |
 | **Regional Office (RO) Consolidation App** | The Regional Office's own funds: Regular, Provident, RELC and Trust | `DepEd-RO6-Fund-Statements-` |
 
-The two apps look alike. Each one keeps its own data and backups. In the RO app, "office" becomes "fund".
+The two apps work alike (the Region VI app has a calmer, flatter look since version 1.8.0). Each one keeps its own data and backups. In the RO app, "office" becomes "fund".
 
 ---
 
@@ -66,6 +66,7 @@ The two apps look alike. Each one keeps its own data and backups. In the RO app,
 - **Upload review:** amounts that differ from what is already saved are marked in violet. Uploading the same file twice gives a warning first. Click a line to change it, or to leave it out of the upload.
 - **While typing an amount:** a small box shows the amount with commas and in words. It also warns if the amount is 10 times bigger or smaller than last year.
 - **Status Board:** **Copy list of offices not done** copies a list you can paste into a message.
+- **Back and Forward:** **← Back** and **Forward →** at the top of the left menu go back to the page you were on and forward again, like a web browser. Alt + ← / Alt + → and a mouse's side buttons do the same (Region VI app).
 - **Shortcuts:** press **?** to see them all. For example, Alt + 1 to 5 picks a statement and Ctrl + P prints.
 - **New fiscal year:** open the **Fiscal year** picker and choose **+ Add FY …**.
 

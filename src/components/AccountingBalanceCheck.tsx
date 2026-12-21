@@ -1,4 +1,5 @@
 import React from 'react';
+import { IS_FUNDS_APP } from '../appVariant';
 import { formatAccounting } from '../utils/formatters';
 import { CheckCircle2, AlertTriangle, Scale } from 'lucide-react';
 
@@ -32,14 +33,14 @@ export const AccountingBalanceCheck: React.FC<AccountingBalanceCheckProps> = ({
           <>
             <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>
-              Assets = Liabilities + Equity · <span className="font-mono tabular-nums">Diff ₱0.00</span>
+              Assets = Liabilities + Equity · <span className={`${IS_FUNDS_APP ? 'font-mono ' : ''}tabular-nums`}>Diff ₱0.00</span>
             </span>
           </>
         ) : (
           <>
             <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
-              Out of Balance · <span className="font-mono tabular-nums">Diff ₱{formatAccounting(difference)}</span>
+              Out of Balance · <span className={`${IS_FUNDS_APP ? 'font-mono ' : ''}tabular-nums`}>Diff ₱{formatAccounting(difference)}</span>
             </span>
           </>
         )}
@@ -76,21 +77,21 @@ export const AccountingBalanceCheck: React.FC<AccountingBalanceCheckProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3">
         <div>
           <div className="text-th-muted font-semibold text-[11px] uppercase tracking-wide">Assets</div>
-          <div className="text-base font-bold font-mono tabular-nums text-th-text mt-0.5">
+          <div className={`text-base font-bold ${IS_FUNDS_APP ? 'font-mono ' : ''}tabular-nums text-th-text mt-0.5`}>
             ₱ {formatAccounting(totalAssets)}
           </div>
         </div>
 
         <div>
           <div className="text-th-muted font-semibold text-[11px] uppercase tracking-wide">Liabilities</div>
-          <div className="text-base font-bold font-mono tabular-nums text-th-text mt-0.5">
+          <div className={`text-base font-bold ${IS_FUNDS_APP ? 'font-mono ' : ''}tabular-nums text-th-text mt-0.5`}>
             ₱ {formatAccounting(totalLiabilities)}
           </div>
         </div>
 
         <div>
           <div className="text-th-muted font-semibold text-[11px] uppercase tracking-wide">Equity</div>
-          <div className="text-base font-bold font-mono tabular-nums text-th-text mt-0.5">
+          <div className={`text-base font-bold ${IS_FUNDS_APP ? 'font-mono ' : ''}tabular-nums text-th-text mt-0.5`}>
             ₱ {formatAccounting(totalEquity)}
           </div>
         </div>
@@ -98,7 +99,7 @@ export const AccountingBalanceCheck: React.FC<AccountingBalanceCheckProps> = ({
         <div>
           <div className="text-th-muted font-semibold text-[11px] uppercase tracking-wide">Difference</div>
           <div
-            className={`text-base font-bold font-mono tabular-nums mt-0.5 ${
+            className={`text-base font-bold ${IS_FUNDS_APP ? 'font-mono ' : ''}tabular-nums mt-0.5 ${
               isBalanced ? 'text-th-text' : 'text-amber-700 dark:text-amber-400'
             }`}
           >

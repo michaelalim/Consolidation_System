@@ -57,6 +57,7 @@ import { rememberRecent } from './components/RecentlyOpened';
 import { NotesView } from './components/NotesView';
 import { CONSOLIDATED_SCOPE } from './utils/lineNotes';
 import { TopContextBar } from './components/TopContextBar';
+import { usePageHistory } from './hooks/usePageHistory';
 import { StatementSwitcherBar } from './components/StatementSwitcherBar';
 import { AccountingAuditDrawer } from './components/AccountingAuditDrawer';
 import { FinancialStatementType } from './components/FinancialStatementSidebar';
@@ -1945,6 +1946,50 @@ export default function App() {
 
   // Keyboard shortcuts (Region VI app): see ShortcutsCard for the list
   const [showShortcuts, setShowShortcuts] = useState(false);
+  // Back and Forward over the pages opened (Region VI app), like a web browser
+  const STATEMENT_PAGES: ActiveTab[] = ['entry', 'divisional', 'consolidated'];
+  const place = useMemo(
+    () => ({ tab: activeTab, statement: STATEMENT_PAGES.includes(activeTab) ? selectedStatement : null }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeTab, selectedStatement]
+  );
+  const samePlace = useCallback(
+    (a: typeof place, b: typeof place) => a.tab === b.tab && a.statement === b.statement,
+    []
+  );
+  const goToPlace = useCallback((p: typeof place) => {
+    setActiveTab(p.tab);
+    if (p.statement) setSelectedStatement(p.statement);
+  }, []);
+  const pageHistory = usePageHistory(place, samePlace, goToPlace);
+  const pageHistoryRef = useRef(pageHistory);
+  pageHistoryRef.current = pageHistory;
+  useEffect(() => {
+    if (IS_FUNDS_APP) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (document.querySelector('[role=dialog][aria-modal=true], [data-other-tab-notice]')) return;
+      e.preventDefault();
+      if (e.key === 'ArrowLeft') pageHistoryRef.current.goBack();
+      else pageHistoryRef.current.goForward();
+    };
+    // The side buttons on a mouse
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      if (document.querySelector('[role=dialog][aria-modal=true], [data-other-tab-notice]')) return;
+      e.preventDefault();
+      if (e.button === 3) pageHistoryRef.current.goBack();
+      else pageHistoryRef.current.goForward();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mouseup', onMouse);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseup', onMouse);
+    };
+  }, []);
+
   const shortcutState = useRef({ activeTab, divisions, selectedDivisionId });
   shortcutState.current = { activeTab, divisions, selectedDivisionId };
   // Region VI: remember the last few office / year / statement picks for "Recently opened"
@@ -2660,6 +2705,7 @@ export default function App() {
         isMobileOpen={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
         onShowShortcuts={() => setShowShortcuts(true)}
+        pageHistory={IS_FUNDS_APP ? undefined : pageHistory}
       />
       {showShortcuts && <ShortcutsCard onClose={() => setShowShortcuts(false)} />}
       <AmountReadout />
@@ -2971,14 +3017,18 @@ export default function App() {
         </div>
 
         {/* Footer (No-Print) */}
-        <footer className="bg-th-surface border-t border-th-border py-5 text-sm text-th-muted no-print mt-auto transition-colors">
+        <footer className={`bg-th-surface border-t border-th-border ${IS_FUNDS_APP ? 'py-5 text-sm' : 'app-footer py-3 text-xs'} text-th-muted no-print mt-auto transition-colors`}>
           <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="font-medium">
               Commission on Audit (COA) · Region VI Western Visayas · {IS_FUNDS_APP ? 'Regional Office (RO) Consolidation App' : 'Regional Consolidation App'}
             </div>
             <div className="flex items-center gap-3 font-medium">
-              <span>All Funds</span>
-              <span>·</span>
+              {IS_FUNDS_APP && (
+                <>
+                  <span>All Funds</span>
+                  <span>·</span>
+                </>
+              )}
               <span>COA GAM Framework</span>
             </div>
           </div>

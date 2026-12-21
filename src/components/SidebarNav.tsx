@@ -1,6 +1,8 @@
 import React from 'react';
 import { W, tw } from '../appVariant';
 import {
+  ArrowLeft,
+  ArrowRight,
   Keyboard,
   StickyNote,
   PenSquare,
@@ -67,6 +69,8 @@ interface SidebarNavProps {
   onCloseMobile: () => void;
   /** Opens the list of keyboard shortcuts (Region VI app). */
   onShowShortcuts?: () => void;
+  /** Back and Forward over the pages opened (Region VI app) */
+  pageHistory?: { canGoBack: boolean; canGoForward: boolean; goBack: () => void; goForward: () => void };
 }
 
 /**
@@ -156,6 +160,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   isMobileOpen,
   onCloseMobile,
   onShowShortcuts,
+  pageHistory,
 }) => {
   const { isDark, setMode, textScale, setTextScale } = useTheme();
 
@@ -196,6 +201,32 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           <X className="w-5 h-5" />
         </button>
       </div>
+
+      {pageHistory && (
+        <div className="px-3 py-2 border-b border-white/10 flex items-center gap-1" role="group" aria-label="Page history">
+          {(
+            [
+              ['Back', 'Alt + ←', ArrowLeft, pageHistory.canGoBack, pageHistory.goBack],
+              ['Forward', 'Alt + →', ArrowRight, pageHistory.canGoForward, pageHistory.goForward],
+            ] as const
+          ).map(([label, keys, Icon, enabled, go]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={go}
+              disabled={!enabled}
+              title={`${label} to the page you were on (${keys})`}
+              className={`flex-1 min-h-[36px] px-2.5 rounded-lg inline-flex items-center gap-1.5 text-sm font-semibold text-th-primary-fg/80 hover:text-th-primary-fg hover:bg-white/10 disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-default transition-colors cursor-pointer ${
+                label === 'Forward' ? 'justify-end' : 'justify-start'
+              }`}
+            >
+              {label === 'Back' && <Icon className="w-4 h-4 shrink-0" />}
+              <span>{label}</span>
+              {label === 'Forward' && <Icon className="w-4 h-4 shrink-0" />}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Scrollable Workspace Navigation, grouped by what the user wants to do */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
