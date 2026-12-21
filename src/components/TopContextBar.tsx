@@ -91,7 +91,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
           {/* Office Picker */}
           <div className="flex flex-col min-w-0">
-            <span className="ridge-label text-th-muted mb-1 pl-0.5">{tw('Office')}</span>
+            <span className={IS_FUNDS_APP ? 'ridge-label text-th-muted mb-1 pl-0.5' : 'sr-only'}>{tw('Office')}</span>
             {isRegionalScope ? (
               <span className="min-h-[42px] px-3 py-1.5 rounded-lg bg-th-subtle border border-th-border text-sm font-bold text-th-text flex items-center whitespace-normal sm:whitespace-nowrap">
                 {tw('All Region VI Offices')}
@@ -144,7 +144,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
 
           {/* Fiscal Year Picker */}
           <div className="flex flex-col">
-            <span className="ridge-label text-th-muted mb-1 pl-0.5">
+            <span className={IS_FUNDS_APP ? 'ridge-label text-th-muted mb-1 pl-0.5' : 'sr-only'}>
               Fiscal year
               {lockedYears.has(selectedYear) && <span className={`ml-1.5 normal-case tracking-normal ${IS_FUNDS_APP ? 'text-th-accent-text' : 'text-th-text font-semibold'}`} title="This year is locked (finished)">🔒 Locked</span>}
             </span>
@@ -224,7 +224,7 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
             <Scale className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline tabular-nums">
               {isBalanced
-                ? `All ${totalChecksCount} checks passed`
+                ? `${IS_FUNDS_APP ? 'All ' : ''}${totalChecksCount} checks passed`
                 : `${failedChecksCount} check${failedChecksCount === 1 ? ' needs' : 's need'} attention`}
             </span>
           </button>
@@ -235,14 +235,14 @@ export const TopContextBar: React.FC<TopContextBarProps> = ({
             aria-label={tw('Settings: data and offices')}
             data-tour="settings"
             title={updateAvailable ? 'Settings · a new version is available' : tw('Settings: data and offices')}
-            className={`ridge-round relative min-w-[38px] min-h-[42px] px-4 py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`ridge-round relative min-w-[42px] min-h-[42px] ${IS_FUNDS_APP ? 'px-4' : 'px-2.5 justify-center'} py-1.5 rounded-lg text-sm font-bold border transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'options'
                 ? 'bg-th-accent text-th-accent-fg border-th-accent shadow-2xs'
                 : 'bg-th-surface text-th-text border-th-border-strong hover:bg-th-subtle'
             }`}
           >
             <Settings className="w-4 h-4 shrink-0" />
-            <span className="hidden md:inline">Settings</span>
+            <span className={IS_FUNDS_APP ? 'hidden md:inline' : 'sr-only'}>Settings</span>
             {updateAvailable && (
               <span
                 className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-500 ring-2 ring-th-canvas"

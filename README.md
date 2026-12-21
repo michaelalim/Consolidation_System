@@ -38,7 +38,7 @@ The two apps work alike (the Region VI app has a calmer, flatter look since vers
 | Manage your data, accounts, offices and years | **Settings** (top right) |
 | Picture steps, install help and the welcome tour | **Help & User Guide** |
 
-**The five statements:** Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, and Budget vs. Actual. Each can be shown **Detailed** or **Condensed**. Use the **View**, **Print** and **Excel** menus above a statement for one statement or all five. Excel files keep working formulas. Printouts use smaller text like the official COA copies, without page numbers, always in black and white even in Dark mode (Region VI app). Print on A4 paper at 100% scale.
+**The five statements:** Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, and Budget vs. Actual. Each can be shown **Detailed** or **Condensed**. Use the **View**, **Print** and **Excel** menus above a statement for one statement or all five. Excel files keep working formulas. Printouts use smaller text like the official COA copies, without page numbers, always in black and white even in Dark mode (Region VI app). Print on A4 paper at 100% scale. On screen the statement is about A4 wide, on a soft off-white page in Dark mode (Region VI app). When a Balance Sheet balances, the Balance Check is one short line; when it does not, the full box shows the difference.
 
 **Built-in checks:** the app checks that the statements agree with each other and shows the result at the top right.
 
@@ -63,7 +63,7 @@ The two apps work alike (the Region VI app has a calmer, flatter look since vers
 - **Correct an amount…** on a report fixes a saved amount after a review step.
 - **Combined depreciation:** when an office sends one total for accumulated depreciation, it shows in red and that office is left out of the consolidated reports. Click **Break down into PPE accounts** to spread it over the right accounts.
 - **Excel amounts saved as text** (such as `'1,234.56`, `1,234.56-` or `(1,234.56)`) are read as numbers. Amounts linked to another Excel file that was never opened show under **Things to check**.
-- **Upload review:** amounts that differ from what is already saved are marked in violet. Uploading the same file twice gives a warning first. Click a line to change it, or to leave it out of the upload.
+- **Upload review:** amounts that differ from what is already saved are marked in violet, with the amount saved now in grey under each one ("was …", Region VI app). Saving replaces the saved amounts. Uploading the same file twice gives a warning first. Click a line to change it, or to leave it out of the upload.
 - **While typing an amount:** a small box shows the amount with commas and in words. It also warns if the amount is 10 times bigger or smaller than last year.
 - **Status Board:** **Copy list of offices not done** copies a list you can paste into a message.
 - **Back and Forward:** **← Back** and **Forward →** at the top of the left menu go back to the page you were on and forward again, like a web browser. Alt + ← / Alt + → and a mouse's side buttons do the same (Region VI app).

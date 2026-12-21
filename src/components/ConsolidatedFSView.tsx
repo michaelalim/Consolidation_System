@@ -626,7 +626,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
         <EmptyState
           title={tw(`No office has amounts for FY ${selectedYear} yet`)}
           body={tw("Once offices' statements are uploaded, the region's combined report appears here.")}
-          actionLabel="Go to Encode & Upload Data"
+          actionLabel={IS_FUNDS_APP ? 'Go to Encode & Upload Data' : "Upload the first office's statement"}
           onAction={onGoToEntry}
         />
       )}

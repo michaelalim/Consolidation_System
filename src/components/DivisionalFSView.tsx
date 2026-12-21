@@ -986,7 +986,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
         <EmptyState
           title={`No amounts saved for ${currentDivision?.name || tw('this office')}, FY ${selectedYear} yet`}
           body={tw("Upload the office's Excel statement or type the amounts, and the report fills in here.")}
-          actionLabel="Go to Encode & Upload Data"
+          actionLabel={IS_FUNDS_APP ? 'Go to Encode & Upload Data' : "Upload this office's statement"}
           onAction={onGoToEntry}
         />
       )}

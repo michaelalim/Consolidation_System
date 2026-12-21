@@ -1,4 +1,5 @@
 import { selectOnFocus } from '../utils/selectOnFocus';
+import { IS_FUNDS_APP } from '../appVariant';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getComparativeYear } from '../utils/yearUtils';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
@@ -175,7 +176,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
     const diff = savedDiff(item.id, colKey, val);
     const plain = formatFSNumber(val, contra);
     // An amount that differs from the one already saved in the app is marked (screen only); nothing is changed
-    const shown: React.ReactNode = diff ? (
+    const marked: React.ReactNode = diff ? (
       <span
         data-saved-diff={item.id}
         title={`Different from the app: FY ${diff.year} has ${formatFSNumber(diff.saved, contra)} saved for this account. This file has ${plain}.`}
@@ -183,8 +184,17 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
       >
         {plain}
       </span>
-    ) : (
+    ) : null;
+    // Region VI app: the amount saved now shows in small grey text under the marked one
+    const shown: React.ReactNode = !diff ? (
       plain
+    ) : IS_FUNDS_APP ? (
+      marked
+    ) : (
+      <span className="inline-flex flex-col items-end leading-tight">
+        {marked}
+        <span className="saved-was print:hidden">was {formatFSNumber(diff.saved, contra)}</span>
+      </span>
     );
     if (!getAmountSource || !onEditAmount) return shown;
     const key = `${item.id}::${colKey}`;
@@ -1089,8 +1099,9 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                 {d.count === 1 ? 'is' : 'are'} different from what is already saved in the app.
               </React.Fragment>
             ))}{' '}
-            They are marked like the box on the left. Point at one to see both amounts. Nothing is changed by this
-            mark.
+            {IS_FUNDS_APP
+              ? 'They are marked like the box on the left. Point at one to see both amounts. Nothing is changed by this mark.'
+              : 'They are marked like the box on the left, with the amount saved now in grey under each one ("was …"). Saving replaces the saved amounts with the ones in this file.'}
           </p>
         </div>
       )}
