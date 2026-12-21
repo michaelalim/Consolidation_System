@@ -730,7 +730,11 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 Switch between <strong className="text-th-text">Detailed</strong> (every account) and <strong className="text-th-text">Condensed</strong> (main group totals only).
               </p>
               <p>
-                Click <strong className="text-th-text">Print</strong> and choose this statement, all five, or a large-print copy.
+                {IS_FUNDS_APP ? (
+                  <>Click <strong className="text-th-text">Print Official Copy</strong> to print cleanly on A4 paper without on-screen menus.</>
+                ) : (
+                  <>Click <strong className="text-th-text">Print</strong> and choose this statement, all five, or a large-print copy.</>
+                )}
               </p>
             </TipsButton>
 
@@ -2095,7 +2099,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     return (
                       <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
+                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
@@ -2176,7 +2180,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     return (
                       <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
+                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>

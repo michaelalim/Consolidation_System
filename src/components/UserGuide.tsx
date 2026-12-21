@@ -254,6 +254,11 @@ const GOOD_TO_KNOW: React.ReactNode[] = [
   </>,
   <>
     Text too small? Click <Strong>A+</Strong> or <Strong>A++</Strong> at the bottom of the left menu.
+    {IS_FUNDS_APP && (
+      <>
+        {' '}Tick <Strong>Easy view</Strong> there for bigger buttons, stronger colours and no animations.
+      </>
+    )}
   </>,
   <>
     Every <Strong>?</Strong> button in the app shows a short tip about that part of the page.

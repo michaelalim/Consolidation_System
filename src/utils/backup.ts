@@ -23,7 +23,7 @@ export const BACKUP_APP_ID: string = IS_FUNDS_APP ? FUNDS_BACKUP_ID : REGION_BAC
 const PERSONAL_KEYS = new Set([
   'deped_ro6_theme_mode_v4',
   'deped_ro6_text_scale_v1',
-  'deped_ro6_easy_view_v1', // the old Easy view setting (removed); kept out of backups
+  'deped_ro6_easy_view_v1', // Easy view (RO Consolidation App only); a personal setting
   'deped_ro6_row_guides_v1',
   'deped_ro6_report_last_seen_v1',
   'deped_ro6_recently_opened_v1',

@@ -101,14 +101,18 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
   }, [text, showBalanceCheck, dataStore, year, officeId, allLineItems]);
 
   // Esc, ✕ or Cancel: if something was typed, ask first so it isn't lost by accident.
-  const leave = useLeaveConfirm(changedIds.length > 0, onClose);
+  // (RO Consolidation App: as before, Esc asks with the browser's question and ✕/Cancel close.)
+  const leave = useLeaveConfirm(!IS_FUNDS_APP && changedIds.length > 0, onClose);
+  const changedCount = changedIds.length;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') leave.requestClose();
+      if (e.key !== 'Escape') return;
+      if (!IS_FUNDS_APP) leave.requestClose();
+      else if (changedCount === 0 || window.confirm('Close without saving your changes?')) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [leave.requestClose]);
+  }, [leave.requestClose, changedCount, onClose]);
 
   const handleSave = (checked = false) => {
     if (!checked && !IS_FUNDS_APP) {

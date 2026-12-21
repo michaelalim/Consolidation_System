@@ -20,6 +20,7 @@ import {
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { useTheme } from '../context/ThemeContext';
+import { setEasyView, useEasyView } from '../utils/easyView';
 import { TextScaleMode } from '../types/theme';
 
 export const STATEMENT_CARDS: {
@@ -164,6 +165,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onShowShortcuts,
 }) => {
   const { isDark, setMode, textScale, setTextScale } = useTheme();
+  const easyView = useEasyView();
 
   const sidebarBody = (
     <div className="app-rail flex flex-col h-full bg-th-primary text-th-primary-fg border-r border-white/10 select-none">
@@ -317,6 +319,21 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               );
             })}
           </div>
+          {IS_FUNDS_APP && (
+            <label
+              title="Stronger contrast, bigger buttons and boxes, thick outlines, no animations"
+              className="mt-2 flex items-center gap-2.5 min-h-[40px] px-2.5 rounded-lg bg-black/25 border border-white/10 text-sm font-bold text-th-primary-fg cursor-pointer select-none"
+            >
+              <input
+                type="checkbox"
+                checked={easyView}
+                onChange={(e) => setEasyView(e.target.checked)}
+                className="w-[18px] h-[18px] shrink-0 cursor-pointer accent-th-accent"
+              />
+              Easy view
+              <span className="ml-auto text-xs font-semibold text-th-primary-fg/60">bigger, clearer</span>
+            </label>
+          )}
         </div>
 
         {/* User guide, always within reach */}

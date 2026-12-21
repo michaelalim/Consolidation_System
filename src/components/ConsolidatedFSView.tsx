@@ -1684,7 +1684,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     return (
                       <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
+                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
@@ -1765,7 +1765,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     return (
                       <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
+                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>

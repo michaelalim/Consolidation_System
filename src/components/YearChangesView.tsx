@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { tw } from '../appVariant';
+import { IS_FUNDS_APP, tw } from '../appVariant';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
@@ -150,8 +150,17 @@ export const YearChangesView: React.FC<Props> = ({
               <thead>
                 <tr>
                   <th className="text-left">Account</th>
-                  <th className="text-right">FY {selectedYear}</th>
-                  <th className="text-right">FY {priorYear}</th>
+                  {IS_FUNDS_APP ? (
+                    <>
+                      <th className="text-right">FY {priorYear}</th>
+                      <th className="text-right">FY {selectedYear}</th>
+                    </>
+                  ) : (
+                    <>
+                      <th className="text-right">FY {selectedYear}</th>
+                      <th className="text-right">FY {priorYear}</th>
+                    </>
+                  )}
                   <th className="text-left">Change</th>
                   <th className="text-right">
                     <span className="sr-only">Open</span>
@@ -165,8 +174,9 @@ export const YearChangesView: React.FC<Props> = ({
                       <span className="block font-semibold text-th-text">{r.item.name}</span>
                       <span className="block text-sm text-th-muted">{statementName(r.statement)}</span>
                     </td>
+                    {IS_FUNDS_APP && <td className="text-right font-mono tabular-nums">{formatAccounting(r.prior)}</td>}
                     <td className="text-right font-mono tabular-nums font-bold text-th-text">{formatAccounting(r.current)}</td>
-                    <td className="text-right font-mono tabular-nums">{formatAccounting(r.prior)}</td>
+                    {!IS_FUNDS_APP && <td className="text-right font-mono tabular-nums">{formatAccounting(r.prior)}</td>}
                     <td>
                       <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-100 text-sm font-bold whitespace-nowrap">
                         {r.label}
