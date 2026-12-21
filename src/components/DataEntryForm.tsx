@@ -1,4 +1,3 @@
-import { IS_FUNDS_APP } from '../appVariant';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   BudgetComparisonDraft,
@@ -363,7 +362,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
         return;
       }
 
-      const hash = IS_FUNDS_APP ? '' : await fileFingerprint(buffer);
+      const hash = await fileFingerprint(buffer);
       const open = () =>
         setPositionImportModal({
           isOpen: true,
@@ -371,7 +370,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           fileName: file.name,
           hash,
         });
-      const already = IS_FUNDS_APP ? undefined : findUploadedFile(hash);
+      const already = findUploadedFile(hash);
       if (already) {
         setSameFileAsk({ record: already, open });
       } else {
@@ -400,7 +399,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           onChange={handleFileUpload}
           className="hidden"
         />
-      {!IS_FUNDS_APP && onSelectYear && (
+      {onSelectYear && (
         <RecentlyOpened
           divisions={divisions}
           current={{ officeId: selectedDivisionId, year: selectedYear, statement: selectedStatement }}
@@ -1026,7 +1025,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           setPositionImportModal({ isOpen: false, workbook: null, fileName: '' })
         }
         onSaveYearsDirectly={(savesByYear, unmatchedToStage, targetStatement, targetDivisionId) => {
-          if (!IS_FUNDS_APP && positionImportModal.hash) {
+          if (positionImportModal.hash) {
             const officeId = targetDivisionId || selectedDivisionId;
             rememberUploadedFile({
               hash: positionImportModal.hash,
@@ -1068,7 +1067,7 @@ export const DataEntryForm: React.FC<DataEntryFormProps> = ({
           }
         }}
         onSaveMultiStatementWorkbook={(items: MultiStatementSaveItem[], unmatchedByStatement, targetDivisionId) => {
-          if (!IS_FUNDS_APP && positionImportModal.hash) {
+          if (positionImportModal.hash) {
             const officeId = targetDivisionId || selectedDivisionId;
             rememberUploadedFile({
               hash: positionImportModal.hash,

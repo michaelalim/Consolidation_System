@@ -1,7 +1,7 @@
+import { tw } from '../appVariant';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Building2, MessageSquarePlus, Pencil, StickyNote, X } from 'lucide-react';
-import { IS_FUNDS_APP } from '../appVariant';
 import { CONSOLIDATED_SCOPE, LineNote, saveLineNote, useAllLineNotes, useLineNotes } from '../utils/lineNotes';
 
 /**
@@ -39,7 +39,7 @@ interface ProviderProps {
 }
 
 export const LineNoteProvider: React.FC<ProviderProps> = (props) =>
-  IS_FUNDS_APP ? <>{props.children}</> : <RegionLineNoteProvider {...props} />;
+  <RegionLineNoteProvider {...props} />;
 
 const RegionLineNoteProvider: React.FC<ProviderProps> = ({ year, scope, reportName, officeNames, onOpenOffice, children }) => {
   const notes = useLineNotes(year, scope);
@@ -168,7 +168,7 @@ const OfficeNotesTag: React.FC<{
   onOpenOffice?: (officeId: string) => void;
 }> = ({ itemId, name, notes, onOpenOffice }) => {
   const pop = useNotePopover();
-  const label = notes.length === 1 ? '1 office note' : `${notes.length} office notes`;
+  const label = tw(notes.length === 1 ? '1 office note' : `${notes.length} office notes`);
   return (
     <span
       ref={pop.wrapRef}
@@ -180,7 +180,7 @@ const OfficeNotesTag: React.FC<{
         type="button"
         onClick={pop.togglePin}
         aria-expanded={pop.show}
-        aria-label={`Show the office notes on ${name}`}
+        aria-label={tw(`Show the office notes on ${name}`)}
         className={`inline-flex items-center gap-1 px-1.5 py-px rounded-md border font-sans text-[9pt] font-bold not-italic leading-tight cursor-pointer ${
           pop.show
             ? 'bg-sky-200 border-sky-500 text-sky-950'
@@ -197,7 +197,7 @@ const OfficeNotesTag: React.FC<{
           className="absolute left-0 top-full mt-1 z-30 block w-[24rem] max-w-[70vw] p-3 rounded-lg border border-sky-400 bg-sky-50 text-sky-950 shadow-lg font-sans text-[10.5pt] font-normal not-italic leading-snug text-left"
         >
           <span className="block text-[9.5pt] font-bold uppercase tracking-wide text-sky-800 mb-1.5">
-            Notes in the offices' own reports
+            {tw("Notes in the offices' own reports")}
           </span>
           {notes.map((n) => (
             <span key={n.officeId} className="block py-1.5 border-t border-sky-200 first-of-type:border-t-0">

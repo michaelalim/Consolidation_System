@@ -7,7 +7,6 @@ import type { FinancialDataStore, LineItemDefinition } from '../types/fs';
 import { calculateReport } from '../utils/calculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 import { setUnsavedWork } from '../utils/saveStatus';
-import { IS_FUNDS_APP } from '../appVariant';
 import { priorAttrs, unusualVsPrior } from '../utils/unusualAmount';
 
 interface TypeAmountsModalProps {
@@ -46,7 +45,7 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
   const saved = dataStore[year]?.[officeId] || {};
   // Region VI: last year's amounts, to catch an extra or missing digit
   const priorYear = String(Number(year) - 1);
-  const prior: Record<string, number> = IS_FUNDS_APP ? {} : dataStore[priorYear]?.[officeId] || {};
+  const prior: Record<string, number> = dataStore[priorYear]?.[officeId] || {};
   const [unusualAsk, setUnusualAsk] = useState<{ name: string; note: string }[] | null>(null);
   const [text, setText] = useState<Record<string, string>>({});
   const [query, setQuery] = useState('');
@@ -102,20 +101,19 @@ export const TypeAmountsModal: React.FC<TypeAmountsModalProps> = ({
 
   // Esc, ✕ or Cancel: if something was typed, ask first so it isn't lost by accident.
   // (RO Consolidation App: as before, Esc asks with the browser's question and ✕/Cancel close.)
-  const leave = useLeaveConfirm(!IS_FUNDS_APP && changedIds.length > 0, onClose);
+  const leave = useLeaveConfirm(changedIds.length > 0, onClose);
   const changedCount = changedIds.length;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (!IS_FUNDS_APP) leave.requestClose();
-      else if (changedCount === 0 || window.confirm('Close without saving your changes?')) onClose();
+      leave.requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [leave.requestClose, changedCount, onClose]);
 
   const handleSave = (checked = false) => {
-    if (!checked && !IS_FUNDS_APP) {
+    if (!checked) {
       const odd = changedIds
         .map((id) => ({ id, note: unusualVsPrior(valueOf(id), prior[id], priorYear) }))
         .filter((x): x is { id: string; note: string } => Boolean(x.note))

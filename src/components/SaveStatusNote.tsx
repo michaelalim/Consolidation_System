@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, CircleDot, DatabaseBackup } from 'lucide-react';
 import { useSaveStatus } from '../utils/saveStatus';
-import { IS_FUNDS_APP } from '../appVariant';
 import { BACKUP_CHANGED_EVENT, downloadBackup, getLastBackup } from '../utils/backup';
 import { describeAge, shouldRemind } from './BackupReminder';
 
@@ -10,7 +9,6 @@ function useBackupState() {
   const read = () => ({ due: shouldRemind().show, lastAt: getLastBackup()?.at ?? null });
   const [state, setState] = useState(read);
   useEffect(() => {
-    if (IS_FUNDS_APP) return;
     const refresh = () => setState(read());
     window.addEventListener(BACKUP_CHANGED_EVENT, refresh);
     const t = window.setInterval(refresh, 10 * 60 * 1000);
@@ -53,7 +51,7 @@ export const SaveStatusNote: React.FC = () => {
   }[tone];
   const Icon = tone === 'ok' ? CheckCircle2 : tone === 'pending' ? CircleDot : AlertTriangle;
 
-  if (!IS_FUNDS_APP && tone === 'ok') {
+  if (tone === 'ok') {
     if (backup.due) {
       return (
         <button

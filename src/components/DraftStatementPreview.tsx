@@ -1,4 +1,3 @@
-import { IS_FUNDS_APP } from '../appVariant';
 import { selectOnFocus } from '../utils/selectOnFocus';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getComparativeYear } from '../utils/yearUtils';
@@ -15,7 +14,7 @@ import { calculateReport, CalculatedReport } from '../utils/calculations';
 import { calculateCashFlowsSummary, CashFlowsSummary } from '../utils/cashFlowCalculations';
 import { calculateNetAssetsSummary, NetAssetsSummary } from '../utils/netAssetsCalculations';
 import { accountBlockHover } from '../utils/accountBlocks';
-import { StatementTextSizeControl, useStatementTextSize } from './StatementTextSize';
+import { useStatementTextSize } from './StatementTextSize';
 import { arrangeStatementRows, isOtherReceivablesGroup, nextAccountBlock } from '../utils/statementRows';
 import { setShowUacs, useEmptyLineChoices, useShowUacs } from '../utils/displaySettings';
 import { UacsCode } from './UacsCode';
@@ -232,7 +231,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
 
   // Net Assets/Equity lines: clickable like the other statements (Region VI app only for now)
   const naCell = (item: { id: string; name: string }, colKey: string, val: number): React.ReactNode =>
-    IS_FUNDS_APP ? formatFSNumber(val) : amountCell(item, colKey, val);
+    amountCell(item, colKey, val);
 
   // Account names can be clicked to browse the accounts and move that line of the file to another one
   const [browsing, setBrowsing] = useState<{ itemId: string; anchor: HTMLElement; rowId?: string } | null>(null);
@@ -529,7 +528,7 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
   // amounts are compared with them, and differences are marked on the statement
   const savedYearByColKey = useMemo(() => {
     const map = new Map<string, string>();
-    if (IS_FUNDS_APP || !dataStore) return map;
+    if (!dataStore) return map;
     orderedColumns.forEach(({ target, colKey }) => {
       const saved = dataStore[target.targetYear]?.[divisionId];
       if (saved && Object.values(saved).some((v) => typeof v === 'number' && Math.abs(v) >= 0.005)) {
@@ -1398,9 +1397,6 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
           Tip: click any amount on the statement to change it. Changed amounts turn yellow.
         </p>
       )}
-      <div className="print:hidden flex justify-end">
-        <StatementTextSizeControl view="upload_review" />
-      </div>
       <div {...accountBlockHover} style={{ zoom: statementZoom }} className="bg-white text-black p-6 sm:p-12 rounded-xl border border-th-border-strong shadow-sm font-['Times_New_Roman',Times,serif] text-[12pt] leading-snug">
         {/* Document Header */}
         {/* Heading is always built from the office and year being imported, never copied from the file */}
@@ -2655,11 +2651,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     return (
                       <React.Fragment key={`${sectionKey}-in-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           {orderedColumns.map(({ colKey }) => (
                             <td
                               key={colKey}
-                              className={`pt-1.5 pb-0.5 px-4 text-right tabular-nums${IS_FUNDS_APP ? ' font-semibold' : ''}`}
+                              className="pt-1.5 pb-0.5 px-4 text-right tabular-nums"
                             >
                               {formatFSNumber(sumItemsNet(grpItems, reportsByColKey[colKey]))}
                             </td>
@@ -2734,11 +2730,11 @@ export const DraftStatementPreview: React.FC<DraftStatementPreviewProps> = ({
                     return (
                       <React.Fragment key={`${sectionKey}-out-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           {orderedColumns.map(({ colKey }) => (
                             <td
                               key={colKey}
-                              className={`pt-1.5 pb-0.5 px-4 text-right tabular-nums${IS_FUNDS_APP ? ' font-semibold' : ''}`}
+                              className="pt-1.5 pb-0.5 px-4 text-right tabular-nums"
                             >
                               {formatFSNumber(sumItemsNet(grpItems, reportsByColKey[colKey]))}
                             </td>

@@ -222,10 +222,10 @@ async function writeAutoBackup(win) {
   }
 }
 
-// Region VI app: "Back up before closing?" when amounts changed since the last backup file.
+// "Back up before closing?" when amounts changed since the last backup file.
 // Resolves true to go on closing, false to keep the app open.
 async function askBackupBeforeClose(win) {
-  if (IS_FUNDS || win.isDestroyed()) return true;
+  if (win.isDestroyed()) return true;
   const raw = await win.webContents.executeJavaScript(
     'typeof window.__depedClosePrompt === "function" ? window.__depedClosePrompt() : null',
     true

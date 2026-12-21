@@ -1055,7 +1055,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
   const [rows, setRows] = useState<ExtractedPositionRow[]>([]);
   // Close or Cancel while a file is being reviewed (not yet saved) asks first
   const leave = useLeaveConfirm(
-    !IS_FUNDS_APP && rows.length > 0,
+    rows.length > 0,
     onClose,
     'This file is not saved yet. Your checks and changes in this review will be lost.'
   );
@@ -3059,9 +3059,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
           editable: false,
           value: null,
           changed: false,
-          reason: IS_FUNDS_APP
-            ? 'This amount comes from more than one row of your file. Change it in Edit accounts & amounts.'
-            : 'This amount comes from more than one row of your file. Change it in the rows of your file.',
+          reason: 'This amount comes from more than one row of your file. Change it in the rows of your file.',
         };
       }
       if (matches.length === 1) {
@@ -3136,7 +3134,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
     [includedRowsByItemId]
   );
   const breakDownYears = useMemo(() => {
-    if (IS_FUNDS_APP || activeSheetStatement !== 'position') return [];
+    if (activeSheetStatement !== 'position') return [];
     return enabledTargets
       .filter((t) => Math.abs(uploadAmountsForTarget(t.id)[AGGREGATED_ACCUMULATED_DEPRECIATION_ID] || 0) >= 0.005)
       .map((t) => ({ targetId: t.id, year: t.targetYear }));
@@ -4471,36 +4469,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             <section className="space-y-3.5">
               <div className="bg-th-subtle border border-th-border-strong rounded-xl p-3 sm:px-4 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                  {IS_FUNDS_APP ? (
-                  <div className="inline-flex items-center gap-1 p-1 bg-th-surface border border-th-border-strong rounded-xl shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setStep3ViewMode('draft')}
-                      className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                        step3ViewMode === 'draft'
-                          ? 'bg-th-accent text-th-accent-fg shadow-xs'
-                          : 'text-th-text hover:bg-th-subtle'
-                      }`}
-                    >
-                      <FileText className="w-3.5 h-3.5 shrink-0" />
-                      <span>Preview statement</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStep3ViewMode('accounts')}
-                      className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                        step3ViewMode === 'accounts'
-                          ? 'bg-th-primary text-th-primary-fg shadow-xs'
-                          : 'text-th-text hover:bg-th-subtle'
-                      }`}
-                    >
-                      <ListChecks className="w-3.5 h-3.5 shrink-0" />
-                      <span>Edit accounts &amp; amounts</span>
-                    </button>
-                  </div>
-                  ) : (
                   <ReviewViewLink mode={step3ViewMode} onChange={setStep3ViewMode} />
-                  )}
 
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-th-muted min-w-0">
                     <span className="font-semibold text-th-text truncate max-w-[200px]" title={selectedSheetName}>
@@ -5046,36 +5015,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
               {/* Left: Primary View Switcher (Draft FS Default vs Add / Edit Line Items) */}
               <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                {IS_FUNDS_APP ? (
-                <div className="inline-flex items-center gap-1 p-1 bg-th-surface border border-th-border-strong rounded-xl shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setStep3ViewMode('draft')}
-                    className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                      step3ViewMode === 'draft'
-                        ? 'bg-th-accent text-th-accent-fg shadow-xs'
-                        : 'text-th-text hover:bg-th-subtle'
-                    }`}
-                  >
-                    <FileText className="w-3.5 h-3.5 shrink-0" />
-                    <span>Preview statement</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep3ViewMode('accounts')}
-                    className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                      step3ViewMode === 'accounts'
-                        ? 'bg-th-primary text-th-primary-fg shadow-xs'
-                        : 'text-th-text hover:bg-th-subtle'
-                    }`}
-                  >
-                    <ListChecks className="w-3.5 h-3.5 shrink-0" />
-                    <span>Edit accounts &amp; amounts ({stats.total})</span>
-                  </button>
-                </div>
-                ) : (
                 <ReviewViewLink mode={step3ViewMode} onChange={setStep3ViewMode} />
-                )}
 
                 {/* Compact Match Metrics */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-th-muted min-w-0">
@@ -5657,7 +5597,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
             }
 
             // Once the combined amount is broken down (Region VI app), this check goes away
-            if (lumpedDepRows.length > 0 && (IS_FUNDS_APP || breakDownYears.length > 0)) {
+            if (lumpedDepRows.length > 0 && breakDownYears.length > 0) {
               checks.push({
                 key: 'lumped',
                 tone: 'warn',
@@ -6874,9 +6814,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                     onEditAmount={handleEditStatementAmount}
                     onChangeAccount={handleSelectRowLineItem}
                     onRemoveRow={
-                      IS_FUNDS_APP
-                        ? undefined
-                        : (rowId) => {
+                      (rowId) => {
                             if (rows.find((r) => r.rowId === rowId)?.included) handleToggleRowInclude(rowId);
                           }
                     }
@@ -7227,7 +7165,7 @@ export const ExcelPositionImportModal: React.FC<ExcelPositionImportModalProps> =
                       onClick={requestSaveAllWithDivisionCheck}
                       className="px-5 py-2.5 min-h-[42px] text-sm font-bold text-th-accent-fg bg-th-accent hover:bg-th-accent-hover disabled:opacity-50 rounded-xl shadow-xs cursor-pointer transition-colors"
                     >
-                      {IS_FUNDS_APP ? `Save Directly (FY ${selectedYear})` : `Save FY ${selectedYear}`}
+                      Save FY {selectedYear}
                     </button>
 
                   </>

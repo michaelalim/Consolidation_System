@@ -4,7 +4,7 @@
  */
 
 import { createPortal } from 'react-dom';
-import { IS_FUNDS_APP, W } from './appVariant';
+import { IS_FUNDS_APP, W, tw } from './appVariant';
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { diffStores, recordHistory } from './utils/changeHistory';
 import { StatusBoardView } from './components/StatusBoardView';
@@ -1947,12 +1947,11 @@ export default function App() {
   shortcutState.current = { activeTab, divisions, selectedDivisionId };
   // Region VI: remember the last few office / year / statement picks for "Recently opened"
   useEffect(() => {
-    if (IS_FUNDS_APP || (activeTab !== 'entry' && activeTab !== 'divisional')) return;
+    if ((activeTab !== 'entry' && activeTab !== 'divisional')) return;
     rememberRecent({ officeId: selectedDivisionId, year: selectedYear, statement: selectedStatement });
   }, [activeTab, selectedDivisionId, selectedYear, selectedStatement]);
 
   useEffect(() => {
-    if (IS_FUNDS_APP) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       // Leave shortcuts alone while a window is open (it has its own keys)
@@ -2645,10 +2644,10 @@ export default function App() {
         onTabChange={(tab) => setActiveTab(tab)}
         isMobileOpen={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
-        onShowShortcuts={IS_FUNDS_APP ? undefined : () => setShowShortcuts(true)}
+        onShowShortcuts={() => setShowShortcuts(true)}
       />
       {showShortcuts && <ShortcutsCard onClose={() => setShowShortcuts(false)} />}
-      {!IS_FUNDS_APP && <AmountReadout />}
+      <AmountReadout />
 
       {/* Right Column: Top Context Bar + Main Workspace + Audit Drawer + Footer */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
@@ -2761,7 +2760,7 @@ export default function App() {
                       : `${W.groupName} · FY ${selectedYear}`
                   }
                   title={isCheckTab(activeTab) ? CHECK_INFO.label : PAGE_INFO[activeTab].label}
-                  description={isCheckTab(activeTab) ? 'See who is done, compare offices and spot big changes from last year' : PAGE_INFO[activeTab].description}
+                  description={isCheckTab(activeTab) ? tw('See who is done, compare offices and spot big changes from last year') : PAGE_INFO[activeTab].description}
                 />
               </div>
               )}

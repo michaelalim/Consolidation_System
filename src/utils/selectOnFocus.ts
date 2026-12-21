@@ -1,5 +1,4 @@
 import type { FocusEvent } from 'react';
-import { IS_FUNDS_APP } from '../appVariant';
 
 /**
  * Selects a box's text when the user moves into it, so a new amount replaces the old one,
@@ -21,7 +20,7 @@ if (typeof window !== 'undefined') {
 
 export function selectOnFocus(e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
   // RO Consolidation App: selects every time, as before
-  if (returningToWindow && !IS_FUNDS_APP) {
+  if (returningToWindow) {
     returningToWindow = false;
     return;
   }

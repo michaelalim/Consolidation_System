@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { ArrowRight, StickyNote } from 'lucide-react';
-import { W } from '../appVariant';
+import { W, tw } from '../appVariant';
 import type { Division, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
 import { STATEMENT_CARDS } from './SidebarNav';
@@ -23,7 +23,7 @@ export const NotesView: React.FC<Props> = ({ divisions, lineItems, onOpen }) => 
     const itemById = new Map(lineItems.map((i) => [i.id, i]));
     const officeOrder = new Map(divisions.map((d, i) => [d.id, i]));
     const officeName = (scope: string) =>
-      scope === CONSOLIDATED_SCOPE ? W.consolidated : divisions.find((d) => d.id === scope)?.name || 'Removed office';
+      scope === CONSOLIDATED_SCOPE ? W.consolidated : divisions.find((d) => d.id === scope)?.name || tw('Removed office');
     const list = Object.entries(all).flatMap(([year, scopes]) =>
       Object.entries(scopes).flatMap(([scope, notes]) =>
         Object.entries(notes).map(([itemId, note]) => {

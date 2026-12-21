@@ -1,7 +1,6 @@
 import React from 'react';
 import { CheckCircle2, Download, Loader2, RefreshCw } from 'lucide-react';
 import { APP_BUILD_TIME, APP_VERSION, DOWNLOAD_PAGE_URL, useUpdateCheck } from '../hooks/useUpdateCheck';
-import { IS_FUNDS_APP } from '../appVariant';
 
 const formatDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
@@ -49,7 +48,7 @@ export const UpdateCheckCard: React.FC = () => {
             <>
               {' '}
               {/* Version number: Region VI app only for now */}
-              {!IS_FUNDS_APP && APP_VERSION ? `This copy is version ${APP_VERSION}, made` : 'This copy was made'}{' '}
+              {APP_VERSION ? `This copy is version ${APP_VERSION}, made` : 'This copy was made'}{' '}
               {formatDate(APP_BUILD_TIME)}.
             </>
           )}
