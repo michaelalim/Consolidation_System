@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { IS_FUNDS_APP, tw } from '../appVariant';
+import { tw } from '../appVariant';
 import { CheckCircle2, AlertTriangle, Minus, Lock, Printer, ClipboardCheck, Copy } from 'lucide-react';
 import type { Division, FinancialDataStore, LineItemDefinition } from '../types/fs';
 import type { FinancialStatementType } from './FinancialStatementSidebar';
@@ -128,7 +128,7 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
   };
 
   // Every office complete and every check matching: time to lock the year
-  const readyToLock = !IS_FUNDS_APP && !isLocked && divisions.length > 0 && completeOffices === divisions.length;
+  const readyToLock = !isLocked && divisions.length > 0 && completeOffices === divisions.length;
 
   const cellClass: Record<CellStatus, string> = {
     done: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40',
@@ -161,13 +161,13 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
           </div>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
-          {!IS_FUNDS_APP && notDone.length > 0 && (
+          {notDone.length > 0 && (
             <button
               type="button"
               onClick={copyMissing}
               className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg border border-th-border-strong bg-th-surface hover:bg-th-subtle-hover text-base font-bold text-th-text cursor-pointer"
             >
-              <Copy className="w-4 h-4" /> {copyState === 'copied' ? 'Copied' : 'Copy list of offices not done'}
+              <Copy className="w-4 h-4" /> {copyState === 'copied' ? 'Copied' : tw('Copy list of offices not done')}
             </button>
           )}
           <button
@@ -182,7 +182,7 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
 
       {copyState === 'copied' && (
         <p role="status" className="no-print px-1 text-base text-th-muted">
-          The list of {notDone.length} {notDone.length === 1 ? 'office' : 'offices'} is copied. Paste it into a message or
+          The list of {notDone.length} {tw(notDone.length === 1 ? 'office' : 'offices')} is copied. Paste it into a message or
           email (Ctrl+V).
         </p>
       )}
@@ -210,7 +210,7 @@ export const StatusBoardView: React.FC<Props> = ({ divisions, lineItems, dataSto
           <div className="flex items-start gap-3 min-w-0">
             <CheckCircle2 className="w-6 h-6 shrink-0 text-emerald-700 dark:text-emerald-300" />
             <div className="min-w-0">
-              <p className="text-lg font-bold text-th-text">Every office is complete for FY {selectedYear}.</p>
+              <p className="text-lg font-bold text-th-text">{tw('Every office')} is complete for FY {selectedYear}.</p>
               <p className="text-base text-th-muted">
                 Lock the year so its amounts cannot be changed by accident. You can unlock it later in Settings →
                 Finished years.

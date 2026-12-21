@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { consolidatedHeaderLines } from '../utils/statementHeader';
-import { W, tw, IS_FUNDS_APP } from '../appVariant';
+import { W, tw } from '../appVariant';
 import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { getSubAccounts, useCollapsedParents } from '../hooks/useSubAccountCollapse';
@@ -468,7 +468,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                   : undefined
               }
               showUacs={canShowUacs ? { checked: isUacsOn, onChange: setShowUacs } : undefined}
-              showPrior={IS_FUNDS_APP ? undefined : { checked: showComparative, onChange: setShowComparative, year: priorYear }}
+              showPrior={{ checked: showComparative, onChange: setShowComparative, year: priorYear }}
             />
 
             <TipsButton heading={W.consolidated}>
@@ -1684,7 +1684,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     return (
                       <React.Fragment key={`con-${sectionKey}-in-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
@@ -1765,7 +1765,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
                     return (
                       <React.Fragment key={`con-${sectionKey}-out-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>

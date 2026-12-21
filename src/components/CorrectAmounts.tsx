@@ -3,7 +3,6 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { priorAttrs, unusualVsPrior } from '../utils/unusualAmount';
 import { useLeaveConfirm } from './LeaveConfirm';
-import { IS_FUNDS_APP } from '../appVariant';
 import { AlertTriangle, X } from 'lucide-react';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
 
@@ -53,7 +52,7 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
   const [input, setInput] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const typedChange = Boolean(item) && Math.abs(Math.round(parseNumberInput(input) * 100) / 100 - savedAmount) >= 0.005;
-  const leave = useLeaveConfirm(!IS_FUNDS_APP && typedChange, onClose, 'The amount you typed will be lost.');
+  const leave = useLeaveConfirm(typedChange, onClose, 'The amount you typed will be lost.');
 
   useEffect(() => {
     if (!item) return;
@@ -74,7 +73,7 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
   const unchanged = Math.abs(newAmount - savedAmount) < 0.005;
   const money = (n: number) => `₱ ${formatAccounting(n, false)}`;
   const priorYear = String(Number(year) - 1);
-  const unusual = IS_FUNDS_APP ? null : unusualVsPrior(newAmount, priorAmount, priorYear);
+  const unusual = unusualVsPrior(newAmount, priorAmount, priorYear);
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs anim-overlay">
@@ -110,7 +109,7 @@ export const CorrectAmountDialog: React.FC<DialogProps> = ({ item, officeName, y
                     id="correct-amount-input"
                     type="text"
                     inputMode="decimal"
-                    {...(IS_FUNDS_APP ? {} : priorAttrs(priorAmount, priorYear))}
+                    {...priorAttrs(priorAmount, priorYear)}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onFocus={selectOnFocus}

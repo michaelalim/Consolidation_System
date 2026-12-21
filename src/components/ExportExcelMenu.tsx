@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { tw, IS_FUNDS_APP } from '../appVariant';
 import { FileSpreadsheet, ChevronDown, FileText, Layers } from 'lucide-react';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 
@@ -67,10 +66,6 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
   }, [isOpen]);
 
   const specificLabel = getSpecificStatementLabel(selectedStatement, mode);
-  const wholeLabel =
-    mode === 'divisional'
-      ? tw('Export whole financial statement of this division')
-      : 'Export whole consolidated financial statement';
 
   return (
     <div ref={containerRef} className="relative inline-block">
@@ -82,7 +77,7 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
         className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 text-sm font-semibold text-th-excel-fg bg-th-excel hover:bg-th-excel-hover border border-th-excel-border rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <FileSpreadsheet className="w-4 h-4 shrink-0" />
-        <span>{IS_FUNDS_APP ? 'Export Excel' : 'Excel'}</span>
+        <span>Excel</span>
         <ChevronDown
           className={`w-4 h-4 shrink-0 transition-transform ${
             isOpen ? 'rotate-180' : ''
@@ -114,10 +109,10 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
               <FileText className="w-4 h-4 text-th-accent-text shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-th-text leading-snug">
-                  {IS_FUNDS_APP ? `Export ${specificLabel}` : 'This statement'}
+                  This statement
                 </div>
                 <div className="text-xs text-th-muted mt-0.5">
-                  {!IS_FUNDS_APP && <>{specificLabel} · </>}
+                  {specificLabel} · 
                   {hasCondensedForm(selectedStatement)
                     ? 'Detailed and condensed versions, linked (2 sheets)'
                     : 'This statement only (1 sheet)'}
@@ -137,7 +132,7 @@ export const ExportExcelMenu: React.FC<ExportExcelMenuProps> = ({
               <Layers className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-th-text leading-snug">
-                  {IS_FUNDS_APP ? wholeLabel : 'All five statements'}
+                  All five statements
                 </div>
                 <div className="text-xs text-th-muted mt-0.5 truncate">
                   All 5 statements with condensed versions{divisionName ? ` for ${divisionName}` : ''} (8 sheets)

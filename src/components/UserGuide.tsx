@@ -75,11 +75,7 @@ const STEPS: GuideStep[] = [
         <p>
           A review window opens. The box <Strong>things to check</Strong> lists anything that needs a look, each with
           one button to fix it. Look at the statement. If an amount is wrong, click it on the statement and type the right one
-          {IS_FUNDS_APP ? (
-            <> (or click <Strong>Edit accounts &amp; amounts</Strong>)</>
-          ) : (
-            <>. Only if something can&apos;t be fixed there, click <Strong>Show the rows of my file</Strong></>
-          )}
+          <>. Only if something can&apos;t be fixed there, click <Strong>Show the rows of my file</Strong></>
           . Changed amounts turn
           yellow, and <Strong>Undo</Strong> puts back the Excel value.
         </p>
@@ -254,11 +250,6 @@ const GOOD_TO_KNOW: React.ReactNode[] = [
   </>,
   <>
     Text too small? Click <Strong>A+</Strong> or <Strong>A++</Strong> at the bottom of the left menu.
-    {IS_FUNDS_APP && (
-      <>
-        {' '}Tick <Strong>Easy view</Strong> there for bigger buttons, stronger colours and no animations.
-      </>
-    )}
   </>,
   <>
     Every <Strong>?</Strong> button in the app shows a short tip about that part of the page.

@@ -11,7 +11,6 @@ import { DivisionManager } from './DivisionManager';
 import { LineItemManager } from './LineItemManager';
 import { TransferDivisionPanel } from './TransferDivisionModal';
 import { Database, Building2, Sliders, Settings, Check, ArrowLeftRight, History, Download, ClipboardCopy, Terminal, FolderDown, Stethoscope } from 'lucide-react';
-import { IS_FUNDS_APP } from '../appVariant';
 import { HealthCheckView } from './HealthCheckView';
 import { ConfirmModal } from './ConfirmModal';
 import { TipsButton } from './TipsButton';
@@ -121,120 +120,13 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           </div>
         </div>
 
-        {!IS_FUNDS_APP ? (
-          <RegionSettingsGroups
-            subTab={subTab}
-            onSubTab={setSubTab}
-            officeCount={divisions.length}
-            accountCount={lineItems.length}
-            showHealth={!!onOpenReport}
-          />
-        ) : (
-        <>
-        <div className="mt-4 space-y-3">
-          <UpdateCheckCard />
-          <DataBackupCard />
-          <FinishedYearsCard />
-          <DisplayOptionsCard />
-        </div>
-
-        {/* Options Sub-Tabs */}
-        <div className="mt-4 grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-2">
-          <button
-            type="button"
-            onClick={() => setSubTab('databank')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
-              subTab === 'databank'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
-                : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
-            }`}
-          >
-            <Database className="w-4 h-4" />
-            <span>Data Bank</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('divisions')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
-              subTab === 'divisions'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
-                : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
-            }`}
-          >
-            <Building2 className="w-4 h-4" />
-            <span>{tw('Offices')} ({divisions.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('lineItems')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
-              subTab === 'lineItems'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
-                : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
-            }`}
-          >
-            <Sliders className="w-4 h-4" />
-            <span>Accounts List ({lineItems.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('transfer')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
-              subTab === 'transfer'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
-                : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
-            }`}
-          >
-            <ArrowLeftRight className="w-4 h-4" />
-            <span>Move or Copy Data</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('history')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
-              subTab === 'history'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
-                : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
-            }`}
-          >
-            <History className="w-4 h-4" />
-            <span>Change History</span>
-          </button>
-
-          {!IS_FUNDS_APP && onOpenReport && (
-            <button
-              type="button"
-              onClick={() => setSubTab('health')}
-              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
-                subTab === 'health'
-                  ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
-                  : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
-              }`}
-            >
-              <Stethoscope className="w-4 h-4" />
-              <span>Data Health Check</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setSubTab('download')}
-            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 text-center transition-colors cursor-pointer border ${
-              subTab === 'download'
-                ? 'bg-th-primary text-th-primary-fg border-th-primary dark:bg-th-accent dark:text-th-accent-fg dark:border-th-accent'
-                : 'bg-th-subtle text-th-text hover:bg-th-subtle-hover border-th-border'
-            }`}
-          >
-            <Download className="w-4 h-4" />
-            <span>How to Install</span>
-          </button>
-        </div>
-        </>
-        )}
+        <RegionSettingsGroups
+          subTab={subTab}
+          onSubTab={setSubTab}
+          officeCount={divisions.length}
+          accountCount={lineItems.length}
+          showHealth={!!onOpenReport}
+        />
       </div>
 
       {/* Options Body */}
@@ -575,7 +467,7 @@ const GROUP_OF: Record<OptionsSubTab, SettingsGroup> = {
 const GROUPS: { id: SettingsGroup; title: string; hint: string; first: OptionsSubTab; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'data', title: 'Your data', hint: 'Back up · Restore · Backup folder · Official data · Data Bank · Change history · Health check', first: 'databank', icon: Database },
   { id: 'accounts', title: 'Accounts', hint: 'Accounts list · What the statements list', first: 'lineItems', icon: Sliders },
-  { id: 'offices', title: 'Offices & years', hint: 'Offices · Finished (locked) years', first: 'divisions', icon: Building2 },
+  { id: 'offices', title: tw('Offices & years'), hint: tw('Offices · Finished (locked) years'), first: 'divisions', icon: Building2 },
 ];
 
 /** Region VI Settings: three groups instead of many tabs. */

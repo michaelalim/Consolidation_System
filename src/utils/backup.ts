@@ -23,7 +23,7 @@ export const BACKUP_APP_ID: string = IS_FUNDS_APP ? FUNDS_BACKUP_ID : REGION_BAC
 const PERSONAL_KEYS = new Set([
   'deped_ro6_theme_mode_v4',
   'deped_ro6_text_scale_v1',
-  'deped_ro6_easy_view_v1', // Easy view (RO Consolidation App only); a personal setting
+  'deped_ro6_easy_view_v1', // Easy view (removed); kept so old backups don't bring it back
   'deped_ro6_row_guides_v1',
   'deped_ro6_report_last_seen_v1',
   'deped_ro6_recently_opened_v1',
@@ -134,7 +134,7 @@ export function installDesktopBackupHook() {
   w.__depedCreateBackup = () => JSON.stringify({ ...createBackup(), hasAmounts: hasSavedAmounts() });
   // Region VI desktop app: on closing, ask "Back up before closing?" when amounts changed
   // since the last backup file.
-  if (!IS_FUNDS_APP) {
+  {
     w.__depedClosePrompt = () => {
       const { changes, lastFileBackup } = changesSinceFileBackup();
       return JSON.stringify({ ask: hasSavedAmounts() && changes > 0, changes, lastFileBackup });

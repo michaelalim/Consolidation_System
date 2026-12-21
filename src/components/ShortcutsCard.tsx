@@ -1,3 +1,4 @@
+import { tw } from '../appVariant';
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Keyboard, X } from 'lucide-react';
@@ -9,8 +10,8 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
     rows: [
       [['?'], 'Show this list'],
       [['Alt', '1'], 'Balance Sheet (Alt + 2 to 5: the other statements)'],
-      [['Alt', '↓'], `Next office`],
-      [['Alt', '↑'], `Previous office`],
+      [['Alt', '↓'], tw('Next office')],
+      [['Alt', '↑'], tw('Previous office')],
       [['Ctrl', 'P'], 'Print the statement on screen'],
       [['Esc'], 'Close a window or message'],
     ],

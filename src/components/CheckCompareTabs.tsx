@@ -1,10 +1,11 @@
+import { tw } from '../appVariant';
 import React from 'react';
 import { ActiveTab } from './Navbar';
 import { PAGE_INFO } from './SidebarNav';
 
 const TABS: { id: ActiveTab; label: string }[] = [
   { id: 'status', label: 'Status' },
-  { id: 'matrix', label: 'Compare offices' },
+  { id: 'matrix', label: tw('Compare offices') },
   { id: 'changes', label: 'Year to year' },
 ];
 

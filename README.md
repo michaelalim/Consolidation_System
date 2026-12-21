@@ -65,7 +65,7 @@ The two apps look alike. Each one keeps its own data and backups. In the RO app,
 - **Shortcuts:** press **?** to see them all. For example, Alt + 1 to 5 picks a statement and Ctrl + P prints.
 - **New fiscal year:** open the **Fiscal year** picker and choose **+ Add FY …**.
 
-**About the RO app:** changes made to the Regional Consolidation App since 2026-12-20 are not in the RO app. Only the new app name and two bug fixes are shared. The RO app keeps its own menus, including **Easy view** and **How to Install**.
+**Both apps now work the same way.** Since RO app version 1.1.0, the RO app has every feature above. The only differences are wording ("fund" instead of "office"), its own funds and its own data.
 
 ---
 
@@ -83,7 +83,7 @@ Requires [Node.js](https://nodejs.org/) 22 or newer.
 | `npm run desktop:win` / `desktop:mac` | Build installers into `desktop/release/` |
 | Add `:funds` (e.g. `build:funds`) | The same commands for the RO app |
 
-- **One code base, two apps:** `IS_FUNDS_APP` in `src/appVariant.ts` switches between them. New features go in the Region VI app only, behind `!IS_FUNDS_APP`.
+- **One code base, two apps:** `IS_FUNDS_APP` in `src/appVariant.ts` switches between them, for wording, funds, headings and data folders only. Both apps have the same features.
 - **Installers:** run **Actions → Build Desktop Installers** on `main`. It takes about 15 minutes, and the tests must pass first.
 - **Versions:** raise them in `desktop/package.json` with every release. `"version"` is the Region VI app and `"fundsVersion"` is the RO app. Raise the middle number for new features and the last number for fixes.
 - **Starting data:** `data/starting-data.json` (RO app: `data/starting-data-funds.json`). See `data/README.md`.

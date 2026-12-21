@@ -1,6 +1,6 @@
+import { tw } from '../appVariant';
 import React, { useEffect, useMemo, useState } from 'react';
 import { History, Info, X } from 'lucide-react';
-import { IS_FUNDS_APP } from '../appVariant';
 import type { FinancialDataStore } from '../types/fs';
 import { readHistory } from '../utils/changeHistory';
 
@@ -42,7 +42,7 @@ interface Props {
  * how many amounts changed since this report was last opened, and, when the earlier-year
  * column is empty, how to fill it.
  */
-export const ReportUpdates: React.FC<Props> = (props) => (IS_FUNDS_APP ? null : <RegionReportUpdates {...props} />);
+export const ReportUpdates: React.FC<Props> = (props) => <RegionReportUpdates {...props} />;
 
 const RegionReportUpdates: React.FC<Props> = ({
   dataStore,
@@ -119,7 +119,7 @@ const RegionReportUpdates: React.FC<Props> = ({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 rounded-xl border border-sky-400/60 bg-sky-50 dark:bg-sky-950/40 text-base text-th-text">
           <Info className="w-5 h-5 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden="true" />
           <span className="flex-1 min-w-0">
-            The <strong>FY {priorYear}</strong> column is empty for {officeName}. Upload this office's Excel file again: its
+            The <strong>FY {priorYear}</strong> column is empty for {officeName}. {tw('Upload this office')}'s Excel file again: its
             FY {priorYear} column fills it in. Or type the amounts for FY {priorYear}.
           </span>
           {onEncodePriorYear && (

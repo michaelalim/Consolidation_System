@@ -2,7 +2,6 @@ import { selectOnFocus } from '../utils/selectOnFocus';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLeaveConfirm } from './LeaveConfirm';
-import { IS_FUNDS_APP } from '../appVariant';
 import { Pencil, X, Lock } from 'lucide-react';
 import { NetAssetsSummary } from '../utils/netAssetsCalculations';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
@@ -60,7 +59,7 @@ export const EditNetAssetsBalanceModal: React.FC<Props> = ({
   const [method, setMethod] = useState<'opening' | 'prior_errors'>('opening');
   const typedChange =
     isOpen && Math.abs(Math.round(parseNumberInput(input) * 100) / 100 - Math.round(summary.january1Balance * 100) / 100) >= 0.005;
-  const leave = useLeaveConfirm(!IS_FUNDS_APP && typedChange, onClose, 'The balance you typed will be lost.');
+  const leave = useLeaveConfirm(typedChange, onClose, 'The balance you typed will be lost.');
 
   useEffect(() => {
     if (!isOpen) return;

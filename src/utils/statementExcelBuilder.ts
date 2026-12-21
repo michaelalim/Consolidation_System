@@ -1538,7 +1538,7 @@ export const buildStatementSheetSpec = (
             );
             return;
           }
-          pushStdRow(grp, null, null, { indent: 2, bold: IS_FUNDS_APP });
+          pushStdRow(grp, null, null, { indent: 2 });
           vis.forEach((item) =>
             pushItemRow(item,accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
               indent: 3,
@@ -1574,7 +1574,7 @@ export const buildStatementSheetSpec = (
             );
             return;
           }
-          pushStdRow(grp, null, null, { indent: 2, bold: IS_FUNDS_APP });
+          pushStdRow(grp, null, null, { indent: 2 });
           vis.forEach((item) =>
             pushItemRow(item,accountLabel(item), reportCurrent.values[item.id] || 0, reportPrior.values[item.id] || 0, {
               indent: 3,

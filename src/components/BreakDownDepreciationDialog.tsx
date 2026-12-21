@@ -5,7 +5,7 @@ import { AlertTriangle, Plus, Split, X } from 'lucide-react';
 import { LineItemDefinition } from '../types/fs';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { formatAccounting, parseNumberInput } from '../utils/formatters';
-import { IS_FUNDS_APP, tw } from '../appVariant';
+import { tw } from '../appVariant';
 
 /**
  * Moves a combined "Aggregated Accumulated Depreciation" amount into the right
@@ -127,7 +127,6 @@ export const BreakDownDepreciationDialog: React.FC<Props> = ({ isOpen, onClose, 
 
   // (RO Consolidation App: closes right away, as before)
   const typedSomething =
-    !IS_FUNDS_APP &&
     (Object.values(inputs).some((v) => Math.abs(parseNumberInput(v || '')) >= 0.005) || newAccounts.length > 0);
   const requestClose = () => {
     if (confirmLeave) setConfirmLeave(false); // Esc on the question goes back to typing

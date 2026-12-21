@@ -1,4 +1,3 @@
-import { IS_FUNDS_APP } from '../appVariant';
 import type { MouseEvent } from 'react';
 
 const clearHighlight = (root: Element) =>
@@ -15,7 +14,7 @@ export const accountBlockHover = {
     // lights up on its own.
     const tr = (e.target as Element).closest<HTMLElement>('tr');
     // (RO Consolidation App: only account blocks, as before)
-    const row = tr && (tr.hasAttribute('data-block') || (!IS_FUNDS_APP && tr.querySelector('.fs-name'))) ? tr : null;
+    const row = tr && (tr.hasAttribute('data-block') || tr.querySelector('.fs-name')) ? tr : null;
     if (row?.hasAttribute('data-block-hover')) return;
     clearHighlight(e.currentTarget);
     if (!row) return;

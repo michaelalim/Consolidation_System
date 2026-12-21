@@ -1,5 +1,5 @@
 import React from 'react';
-import { W, IS_FUNDS_APP } from '../appVariant';
+import { W, tw } from '../appVariant';
 import {
   Keyboard,
   StickyNote,
@@ -20,7 +20,6 @@ import {
 import { ActiveTab } from './Navbar';
 import { FinancialStatementType } from './FinancialStatementSidebar';
 import { useTheme } from '../context/ThemeContext';
-import { setEasyView, useEasyView } from '../utils/easyView';
 import { TextScaleMode } from '../types/theme';
 
 export const STATEMENT_CARDS: {
@@ -134,21 +133,15 @@ export const PAGE_INFO: Record<
 export const CHECK_TABS: ActiveTab[] = ['status', 'matrix', 'changes'];
 export const CHECK_INFO = {
   label: 'Check & Compare',
-  description: 'Status · Compare offices · Year to year',
+  description: tw('Status · Compare offices · Year to year'),
   icon: ClipboardCheck,
 };
-export const isCheckTab = (tab: ActiveTab) => !IS_FUNDS_APP && CHECK_TABS.includes(tab);
+export const isCheckTab = (tab: ActiveTab) => CHECK_TABS.includes(tab);
 
-const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = IS_FUNDS_APP
-  ? [
-      { heading: 'Enter data', items: ['entry'] },
-      { heading: 'View reports', items: ['divisional', 'consolidated', 'matrix', 'status', 'changes'] },
-      { heading: 'Help', items: ['install'] },
-    ]
-  : [
-      { heading: 'Enter data', items: ['entry'] },
-      { heading: 'View reports', items: ['divisional', 'consolidated', 'status', 'notes'] },
-    ];
+const NAV_GROUPS: { heading: string; items: ActiveTab[] }[] = [
+  { heading: 'Enter data', items: ['entry'] },
+  { heading: 'View reports', items: ['divisional', 'consolidated', 'status', 'notes'] },
+];
 
 const TEXT_SCALE_OPTIONS: { id: TextScaleMode; label: string; title: string }[] = [
   { id: 'small', label: 'A-', title: 'Small text size' },
@@ -165,7 +158,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onShowShortcuts,
 }) => {
   const { isDark, setMode, textScale, setTextScale } = useTheme();
-  const easyView = useEasyView();
 
   const sidebarBody = (
     <div className="app-rail flex flex-col h-full bg-th-primary text-th-primary-fg border-r border-white/10 select-none">
@@ -319,21 +311,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               );
             })}
           </div>
-          {IS_FUNDS_APP && (
-            <label
-              title="Stronger contrast, bigger buttons and boxes, thick outlines, no animations"
-              className="mt-2 flex items-center gap-2.5 min-h-[40px] px-2.5 rounded-lg bg-black/25 border border-white/10 text-sm font-bold text-th-primary-fg cursor-pointer select-none"
-            >
-              <input
-                type="checkbox"
-                checked={easyView}
-                onChange={(e) => setEasyView(e.target.checked)}
-                className="w-[18px] h-[18px] shrink-0 cursor-pointer accent-th-accent"
-              />
-              Easy view
-              <span className="ml-auto text-xs font-semibold text-th-primary-fg/60">bigger, clearer</span>
-            </label>
-          )}
         </div>
 
         {/* User guide, always within reach */}
@@ -353,9 +330,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           >
             <BookOpen className={`w-5 h-5 shrink-0 ${activeTab === 'about' ? 'text-th-accent-fg' : 'text-th-primary-fg/75'}`} />
             <span className="min-w-0">
-              <span className="block text-sm font-semibold leading-snug">{IS_FUNDS_APP ? <>About &amp; User Guide</> : <>Help &amp; User Guide</>}</span>
+              <span className="block text-sm font-semibold leading-snug"><>Help &amp; User Guide</></span>
               <span className={`block text-xs leading-snug ${activeTab === 'about' ? 'text-th-accent-fg/85' : 'text-th-primary-fg/65'}`}>
-                {IS_FUNDS_APP ? 'Picture steps for using the app' : 'Picture steps, installing, feedback'}
+                Picture steps, installing, feedback
               </span>
             </span>
           </button>

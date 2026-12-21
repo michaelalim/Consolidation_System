@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { IS_FUNDS_APP, tw } from '../appVariant';
+import { tw } from '../appVariant';
 import { createPortal } from 'react-dom';
 import { Check, DatabaseBackup, Download, FolderCog, FolderOpen, Landmark, Upload, X } from 'lucide-react';
 import { desktopBridge } from '../utils/desktopBridge';
@@ -38,7 +38,7 @@ export const DataBackupCard: React.FC = () => {
   const [folderIsDefault, setFolderIsDefault] = useState(true);
   const bridge = desktopBridge();
   // Region VI desktop app: the backup folder can be changed (for example to a shared drive)
-  const canChangeFolder = !IS_FUNDS_APP && Boolean(bridge?.chooseBackupFolder);
+  const canChangeFolder = Boolean(bridge?.chooseBackupFolder);
   const chooseFolder = async () => {
     const chosen = await bridge?.chooseBackupFolder?.().catch(() => null);
     if (!chosen) return;

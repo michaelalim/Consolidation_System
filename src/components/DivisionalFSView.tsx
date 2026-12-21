@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { IS_FUNDS_APP, tw } from '../appVariant';
+import { tw } from '../appVariant';
 import { printReviewCopy } from '../utils/statementPrint';
 import { EmptyState } from './EmptyState';
 import { singleOfficeHeaderLines } from '../utils/statementHeader';
@@ -248,7 +248,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
     Math.abs(reportPrior.values[AGGREGATED_ACCUMULATED_DEPRECIATION_ID] || 0) >= 0.005;
   const hasAggregatedDep = hasAggregatedDepCurr || hasAggregatedDepPrior;
   // Breaking down combined depreciation: Region VI app only for now (the Fund Statements app is left as it is)
-  const saveBreakDown = IS_FUNDS_APP ? undefined : onSaveBatchAmounts;
+  const saveBreakDown = onSaveBatchAmounts;
   // The year the "Break down" button on the red line opens (this year first, unless it is finished)
   const breakDownTarget =
     hasAggregatedDepCurr && !lockedYears.has(selectedYear)
@@ -722,7 +722,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                   : undefined
               }
               showUacs={canShowUacs ? { checked: isUacsOn, onChange: setShowUacs } : undefined}
-              showPrior={IS_FUNDS_APP ? undefined : { checked: showComparative, onChange: setShowComparative, year: priorYear }}
+              showPrior={{ checked: showComparative, onChange: setShowComparative, year: priorYear }}
             />
 
             <TipsButton heading="Report Controls">
@@ -730,11 +730,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                 Switch between <strong className="text-th-text">Detailed</strong> (every account) and <strong className="text-th-text">Condensed</strong> (main group totals only).
               </p>
               <p>
-                {IS_FUNDS_APP ? (
-                  <>Click <strong className="text-th-text">Print Official Copy</strong> to print cleanly on A4 paper without on-screen menus.</>
-                ) : (
-                  <>Click <strong className="text-th-text">Print</strong> and choose this statement, all five, or a large-print copy.</>
-                )}
+                <>Click <strong className="text-th-text">Print</strong> and choose this statement, all five, or a large-print copy.</>
               </p>
             </TipsButton>
 
@@ -2099,7 +2095,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     return (
                       <React.Fragment key={`div-${sectionKey}-in-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
@@ -2180,7 +2176,7 @@ export const DivisionalFSView: React.FC<DivisionalFSViewProps> = ({
                     return (
                       <React.Fragment key={`div-${sectionKey}-out-${grp}`}>
                         <tr data-cf-gap="">
-                          <td className={`pt-1.5 pb-0.5 pl-12${IS_FUNDS_APP ? ' font-semibold' : ''}`}>{grp}</td>
+                          <td className="pt-1.5 pb-0.5 pl-12">{grp}</td>
                           <td className="pt-1.5 pb-0.5 px-4"></td>
                           {showComparative && <td className="pt-1.5 pb-0.5 px-4"></td>}
                         </tr>
