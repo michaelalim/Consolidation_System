@@ -1,7 +1,7 @@
 {
   "name": "deped-ro6-fs-desktop",
-  "version": "1.6.3",
-  "fundsVersion": "1.1.2",
+  "version": "1.7.0",
+  "fundsVersion": "1.1.3",
   "description": "Standalone desktop Application (.exe / .app) packager for DepEd Region VI Financial Statement System",
   "main": "main.cjs",
   "private": true,

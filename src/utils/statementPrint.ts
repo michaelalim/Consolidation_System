@@ -143,6 +143,21 @@ export function printReviewCopy() {
 
 /** Runs for every way of printing, including Ctrl+P and "Print all 5 statements". */
 export function installStatementPrint() {
+  // Region VI app: print with the light look even in Dark mode, so no dark-mode colour (such as a
+  // blue-grey line) reaches the paper. Dark mode comes back after printing.
+  let wasDark = false;
+  window.addEventListener('beforeprint', () => {
+    const root = document.documentElement;
+    // Only ever set here, so a second "before print" (some browsers send two) keeps the note.
+    if (!IS_FUNDS_APP && root.classList.contains('dark')) {
+      wasDark = true;
+      root.classList.remove('dark');
+    }
+  });
+  window.addEventListener('afterprint', () => {
+    if (wasDark) document.documentElement.classList.add('dark');
+    wasDark = false;
+  });
   window.addEventListener('beforeprint', () => {
     const review = isReviewPrint();
     document.querySelectorAll<HTMLElement>('.fs-paper').forEach((sheet) => {

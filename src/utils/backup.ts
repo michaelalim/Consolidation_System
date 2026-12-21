@@ -8,7 +8,8 @@ import { INITIAL_DIVISIONS } from '../data/defaultDivisions';
  * or committed to the project as data/starting-data.json so new installs start with it.
  */
 
-import { diffStores, recordHistory } from './changeHistory';
+import { diffStores, recordHistory, HISTORY_KEY } from './changeHistory';
+import { LINE_NOTES_KEY } from './lineNotes';
 import { IS_FUNDS_APP } from '../appVariant';
 import { announceDownload } from '../components/DownloadNotice';
 import type { FinancialDataStore } from '../types/fs';
@@ -197,7 +198,7 @@ function allAppKeys(): string[] {
 }
 
 /** Everything worth keeping, as one object. */
-export function createBackup(): AppBackup {
+export function createBackup(latest: Record<string, string> = {}): AppBackup {
   const data: Record<string, string> = {};
   allAppKeys()
     .filter((k) => !PERSONAL_KEYS.has(k))
@@ -205,12 +206,14 @@ export function createBackup(): AppBackup {
       const v = localStorage.getItem(k);
       if (v !== null) data[k] = v;
     });
+  // Data that could not be stored on this computer (storage full) still goes into the file
+  Object.assign(data, latest);
   return { app: BACKUP_APP_ID, version: 1, createdAt: new Date().toISOString(), data };
 }
 
 /** Saves a backup file to the computer (Downloads folder, or a save box in the desktop app). */
-export function downloadBackup(): string {
-  const backup = createBackup();
+export function downloadBackup(latest?: Record<string, string>): string {
+  const backup = createBackup(latest);
   const name = `${IS_FUNDS_APP ? 'deped-funds-backup' : 'deped-backup'}-${backup.createdAt.slice(0, 10)}.json`;
   const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -384,6 +387,13 @@ export function restoreAddOffices(backup: AppBackup, officeIds: string[]) {
 /** "Replace everything": this computer's data becomes exactly the backup's (screen preferences stay). */
 export function restoreReplaceAll(backup: AppBackup, logIt = true) {
   const before = readJson<FinancialDataStore>(localStorage.getItem(KEY_DATA), {});
+  // Region VI app: a backup from an older version has no notes or change history yet; keep this
+  // computer's instead of wiping them. Official finished years locked here stay locked.
+  const keepIfMissing = IS_FUNDS_APP ? [] : [LINE_NOTES_KEY, HISTORY_KEY];
+  const kept = keepIfMissing
+    .filter((k) => typeof backup.data[k] !== 'string')
+    .map((k) => [k, localStorage.getItem(k)] as const);
+  const lockedBefore = readJson<string[]>(localStorage.getItem(KEY_LOCKED_YEARS), []);
   allAppKeys()
     .filter((k) => !PERSONAL_KEYS.has(k))
     .forEach((k) => localStorage.removeItem(k));
@@ -391,6 +401,18 @@ export function restoreReplaceAll(backup: AppBackup, logIt = true) {
     if (k.startsWith(PREFIX) && !PERSONAL_KEYS.has(k) && typeof v === 'string') localStorage.setItem(k, v);
   });
   localStorage.setItem(KEY_DATA_KEEP_MARKER, 'true');
+  if (!IS_FUNDS_APP) {
+    kept.forEach(([k, v]) => {
+      if (v !== null) localStorage.setItem(k, v);
+    });
+    const official = new Set(readJson<string[]>(OFFICIAL_DATA?.data[KEY_LOCKED_YEARS], []).map(String));
+    const stayLocked = (Array.isArray(lockedBefore) ? lockedBefore : []).map(String).filter((y) => official.has(y));
+    if (stayLocked.length > 0) {
+      const mine = readJson<string[]>(localStorage.getItem(KEY_LOCKED_YEARS), []);
+      const next = Array.from(new Set([...(Array.isArray(mine) ? mine : []).map(String), ...stayLocked])).sort();
+      localStorage.setItem(KEY_LOCKED_YEARS, JSON.stringify(next));
+    }
+  }
   if (logIt) {
     recordHistory(
       'Replaced everything from a backup',

@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Printer, SlidersHorizontal, FileText, BookOpen, Layers } from 'lucide-react';
 import { RowGuides, setRowGuides, useRowGuides } from '../utils/rowGuides';
+import { IS_FUNDS_APP } from '../appVariant';
+
+/** The desktop app, Chrome and Edge print the statements at the official size; Firefox and Safari may not. */
+const PRINTS_LIKE_OFFICIAL = typeof navigator === 'undefined' || /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent);
 
 const ROW_GUIDE_CHOICES: { value: RowGuides; label: string }[] = [
   { value: 'none', label: 'None' },
@@ -204,6 +208,20 @@ export const PrintMenu: React.FC<{
             'Large-print copy',
             'Bigger text for reviewing on paper, marked "Review copy"',
             onPrintReading
+          )}
+          {!IS_FUNDS_APP && (
+            <div className="mx-1 mt-1 px-2.5 pt-2 pb-1 border-t border-th-border text-xs text-th-muted leading-snug space-y-1.5">
+              <p>
+                In the print window, use <strong className="text-th-text">A4</strong> paper and{' '}
+                <strong className="text-th-text">100%</strong> scale (turn off &quot;Fit to page&quot;).
+              </p>
+              {!PRINTS_LIKE_OFFICIAL && (
+                <p className="text-amber-800 dark:text-amber-300 font-semibold">
+                  This browser may print the statements larger. For the official printout, use the desktop app,
+                  Chrome or Edge.
+                </p>
+              )}
+            </div>
           )}
         </div>
       )}

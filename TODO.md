@@ -1,7 +1,7 @@
 # To-do and open decisions
 
 Notes for picking up work in a later session. Newest first within each section.
-Last updated: 2026-12-20.
+Last updated: 2026-12-21.
 
 ## Waiting on you (decisions)
 
@@ -11,6 +11,10 @@ Last updated: 2026-12-20.
 - [ ] **Lump-sum account 5010499014** (Settings → Accounts List → Income & Expenses, search 5010499014): "Filling" (like 007) or "Filing" (as in the chart image)? User can also fix it with Modify.
 
 ## Ready to do
+
+- [ ] **Back / forward buttons** (Region VI app): small ← → buttons that work like a browser's Back and Forward over the app's pages.
+- [ ] **Bring the 2026-12-21 bug fixes to the RO app when asked:** black-and-white print, print tips, other-tab notice, red save-failed window and history trimming, old-backup restore, notes on removed accounts, Excel text amounts and linked formulas. (One desktop copy and the 5-second close already apply to both apps.)
+- [ ] **Printed column labels:** remove "ACCOUNT TITLE" / "CASH FLOW ACTIVITY" from the top of every printed page? Waiting on the user.
 
 - [x] **RO Consolidation App brought up to date (RO 1.1.0, 2026-12-21):** it now has every Region VI feature (simpler layout, notes, Check & Compare, backup in the Saved badge, amount checks, close-without-saving, and the rest). Easy view is removed there too.
 - [ ] **User guide pictures:** retake the pictures in Help & User Guide (both apps) so they show the new left menu (Check & Compare, Notes) instead of the old one.

@@ -38,7 +38,7 @@ The two apps look alike. Each one keeps its own data and backups. In the RO app,
 | Manage your data, accounts, offices and years | **Settings** (top right) |
 | Picture steps, install help and the welcome tour | **Help & User Guide** |
 
-**The five statements:** Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, and Budget vs. Actual. Each can be shown **Detailed** or **Condensed**. Use the **View**, **Print** and **Excel** menus above a statement for one statement or all five. Excel files keep working formulas. Printouts use smaller text like the official COA copies, without page numbers (Region VI app).
+**The five statements:** Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, and Budget vs. Actual. Each can be shown **Detailed** or **Condensed**. Use the **View**, **Print** and **Excel** menus above a statement for one statement or all five. Excel files keep working formulas. Printouts use smaller text like the official COA copies, without page numbers, always in black and white even in Dark mode (Region VI app). Print on A4 paper at 100% scale.
 
 **Built-in checks:** the app checks that the statements agree with each other and shows the result at the top right.
 
@@ -51,14 +51,18 @@ The two apps look alike. Each one keeps its own data and backups. In the RO app,
 - **Undo:** after you save, clear, move or delete amounts, an **Undo** button shows for 20 seconds.
 - **Locked years:** FY 2024 and FY 2025 are locked so they can't be changed by mistake. To unlock a year, go to **Settings → Finished years**.
 - **Before closing a window:** if you typed something that hasn't been saved, the app asks before closing.
+- **If a save fails** (for example, the computer is out of space), a red window says so and offers **Back up now**. Change history older than 2 years is trimmed to make room.
+- **One copy at a time:** opening the desktop app again brings the open window to the front. In a web browser, an older tab becomes read-only when the app is opened in a new tab.
+- **Old backups:** restoring a backup from an older version keeps this computer's notes and change history, and keeps the official finished years locked.
 
 ---
 
 ## Helpful features
 
-- **Notes on accounts:** point at an account on a report and click the small note button. Notes show as an amber **Note** tag. They are kept in backups but are not printed.
+- **Notes on accounts:** point at an account on a report and click the small note button. Notes show as an amber **Note** tag. They are kept in backups but are not printed. A note on an account that was later removed stays on the **Notes** page, marked "(account removed)".
 - **Correct an amount…** on a report fixes a saved amount after a review step.
 - **Combined depreciation:** when an office sends one total for accumulated depreciation, it shows in red and that office is left out of the consolidated reports. Click **Break down into PPE accounts** to spread it over the right accounts.
+- **Excel amounts saved as text** (such as `'1,234.56`, `1,234.56-` or `(1,234.56)`) are read as numbers. Amounts linked to another Excel file that was never opened show under **Things to check**.
 - **Upload review:** amounts that differ from what is already saved are marked in violet. Uploading the same file twice gives a warning first. Click a line to change it, or to leave it out of the upload.
 - **While typing an amount:** a small box shows the amount with commas and in words. It also warns if the amount is 10 times bigger or smaller than last year.
 - **Status Board:** **Copy list of offices not done** copies a list you can paste into a message.

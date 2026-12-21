@@ -342,11 +342,17 @@ export function parseExcelNumericCell(rawVal: unknown, formattedText?: string): 
 
   let clean = text
     .replace(/[*†‡]+$/g, '')
-    .replace(/(?:php|[₱$,\s])/gi, '');
+    .replace(/[\u2212\u2012\u2013]/g, '-') // typographic minus signs
+    .replace(/(?:php|[₱$,\s'])/gi, '');
   let negative = false;
   if (clean.startsWith('(') && clean.endsWith(')')) {
     negative = true;
     clean = clean.slice(1, -1);
+  }
+  // A minus written after the amount ("1234.56-"), as some accounting systems export
+  if (/^\d+(\.\d+)?-$/.test(clean)) {
+    negative = true;
+    clean = clean.slice(0, -1);
   }
 
   if (!/^[+-]?\d+(\.\d+)?$/.test(clean)) {
@@ -357,6 +363,26 @@ export function parseExcelNumericCell(rawVal: unknown, formattedText?: string): 
   if (Number.isNaN(parsed)) return { hasValue: false, value: 0 };
   if (Math.abs(parsed) < 0.005) return { hasValue: true, value: 0 };
   return { hasValue: true, value: negative ? -Math.abs(parsed) : parsed };
+}
+
+/**
+ * Cells whose formula points to another Excel file and that hold no saved result (the file was
+ * saved without its links updated). These cannot be read, so they would look empty.
+ */
+export function countUnreadLinkedFormulas(workbook: XLSX.WorkBook | null | undefined): number {
+  if (!workbook) return 0;
+  let count = 0;
+  for (const name of workbook.SheetNames) {
+    const sheet = workbook.Sheets[name];
+    if (!sheet) continue;
+    for (const key of Object.keys(sheet)) {
+      if (key.charCodeAt(0) === 33) continue;
+      const cell = sheet[key] as XLSX.CellObject | undefined;
+      if (!cell || typeof cell.f !== 'string' || !/\[[^\]]+\]/.test(cell.f)) continue;
+      if (cell.v === undefined || cell.v === null || cell.v === '') count++;
+    }
+  }
+  return count;
 }
 
 function evaluateSimpleConstantFormula(formula: string): number | null {

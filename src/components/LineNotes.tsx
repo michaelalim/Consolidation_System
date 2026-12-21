@@ -71,7 +71,7 @@ const RegionLineNoteProvider: React.FC<ProviderProps> = ({ year, scope, reportNa
           year={year}
           initial={notes[editing.itemId]?.text || ''}
           hasNote={Boolean(notes[editing.itemId])}
-          onSave={(text) => saveLineNote(year, scope, editing.itemId, text)}
+          onSave={(text) => saveLineNote(year, scope, editing.itemId, text, editing.name)}
           onClose={() => setEditing(null)}
         />
       )}

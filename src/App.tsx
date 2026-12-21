@@ -6,13 +6,15 @@
 import { createPortal } from 'react-dom';
 import { IS_FUNDS_APP, W, tw } from './appVariant';
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
-import { diffStores, recordHistory } from './utils/changeHistory';
+import { diffStores, recordHistory, trimHistoryForSpace } from './utils/changeHistory';
 import { StatusBoardView } from './components/StatusBoardView';
 import { YearChangesView } from './components/YearChangesView';
 import { markSaved, markSaveFailed } from './utils/saveStatus';
 import { WelcomeTour } from './components/WelcomeTour';
 import { DownloadNotice } from './components/DownloadNotice';
 import { BackupReminder } from './components/BackupReminder';
+import { SaveFailedWindow } from './components/SaveFailedWindow';
+import { OtherTabNotice } from './components/OtherTabNotice';
 import { UndoBar } from './components/UndoBar';
 import { UpdateNotice } from './components/UpdateNotice';
 import { readLockedYears } from './utils/lockedYears';
@@ -2160,15 +2162,28 @@ export default function App() {
   // The first run only stores what was just loaded; after that each run is a real save.
   const dataSavedOnceRef = useRef(false);
   useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY_DATA, JSON.stringify(dataStore));
+    const json = JSON.stringify(dataStore);
+    const save = () => {
+      localStorage.setItem(LOCAL_STORAGE_KEY_DATA, json);
       if (dataSavedOnceRef.current) markSaved();
       dataSavedOnceRef.current = true;
+    };
+    try {
+      save();
     } catch (e) {
       console.error(e);
-      markSaveFailed();
+      // Region VI app: storage full? Make room by dropping the older half of the change history, then try again.
+      try {
+        if (IS_FUNDS_APP || !trimHistoryForSpace()) throw e;
+        save();
+      } catch {
+        markSaveFailed();
+      }
     }
   }, [dataStore]);
+  // The newest amounts, for the backup offered when saving failed
+  const latestDataRef = useRef(dataStore);
+  latestDataRef.current = dataStore;
 
   useEffect(() => {
     try {
@@ -2717,6 +2732,8 @@ export default function App() {
         <WelcomeTour />
         <DownloadNotice />
         <BackupReminder />
+        {!IS_FUNDS_APP && <OtherTabNotice />}
+        {!IS_FUNDS_APP && <SaveFailedWindow latest={() => ({ [LOCAL_STORAGE_KEY_DATA]: JSON.stringify(latestDataRef.current) })} />}
         <UndoBar offer={undoOffer} onUndo={handleUndo} onClose={closeUndo} />
 
         {/* Transfer Notification Banner */}

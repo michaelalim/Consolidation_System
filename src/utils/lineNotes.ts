@@ -15,6 +15,8 @@ const EVENT = 'deped-ro6:line-notes-changed';
 export interface LineNote {
   text: string;
   updatedAt: string;
+  /** The account's name when the note was written, shown if the account is later removed. */
+  account?: string;
 }
 type Store = Record<string, Record<string, Record<string, LineNote>>>;
 
@@ -28,12 +30,12 @@ function read(): Store {
 }
 
 /** Saves a note; empty text removes it. */
-export function saveLineNote(year: string, scope: string, lineItemId: string, text: string) {
+export function saveLineNote(year: string, scope: string, lineItemId: string, text: string, account?: string) {
   const store = read();
   const trimmed = text.trim();
   const yearNotes = { ...(store[year] || {}) };
   const scopeNotes = { ...(yearNotes[scope] || {}) };
-  if (trimmed) scopeNotes[lineItemId] = { text: trimmed, updatedAt: new Date().toISOString() };
+  if (trimmed) scopeNotes[lineItemId] = { text: trimmed, updatedAt: new Date().toISOString(), ...(account ? { account } : {}) };
   else delete scopeNotes[lineItemId];
   if (Object.keys(scopeNotes).length) yearNotes[scope] = scopeNotes;
   else delete yearNotes[scope];

@@ -810,6 +810,19 @@
   .fs-paper thead {
     display: table-header-group;
   }
+  /* Region VI app: printed statements are black and white, whatever the screen mode (red
+     warning lines, note colours and hover shading stay on screen). */
+  html:not([data-app='funds']) .fs-paper,
+  html:not([data-app='funds']) .fs-paper * {
+    color: #000 !important;
+    text-shadow: none !important;
+  }
+  html:not([data-app='funds']) .fs-paper * {
+    background-color: transparent !important;
+  }
+  html:not([data-app='funds']) .fs-paper [class*='border-']:not([class*='border-transparent']) {
+    border-color: #000 !important;
+  }
   /* Region VI app: a little space under the years line, so the first amount on each page is
      not pressed against it (the heading repeats on every page). */
   html:not([data-app='funds']) .fs-paper thead::after {
