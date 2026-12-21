@@ -38,7 +38,7 @@ The two apps look alike. Each one keeps its own data and backups. In the RO app,
 | Manage your data, accounts, offices and years | **Settings** (top right) |
 | Picture steps, install help and the welcome tour | **Help & User Guide** |
 
-**The five statements:** Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, and Budget vs. Actual. Each can be shown **Detailed** or **Condensed**. Use the **View**, **Print** and **Excel** menus above a statement for one statement or all five. Excel files keep working formulas.
+**The five statements:** Balance Sheet, Income & Expenses, Cash Flows, Net Assets / Equity, and Budget vs. Actual. Each can be shown **Detailed** or **Condensed**. Use the **View**, **Print** and **Excel** menus above a statement for one statement or all five. Excel files keep working formulas. Printouts use smaller text like the official COA copies, without page numbers (Region VI app).
 
 **Built-in checks:** the app checks that the statements agree with each other and shows the result at the top right.
 

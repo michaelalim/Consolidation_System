@@ -1253,14 +1253,6 @@ html.dark[data-theme][data-contrast-accent] {
   .print-all-page + .print-all-page {
     break-before: page;
   }
-  @page {
-    @bottom-center {
-      content: 'Page ' counter(page) ' of ' counter(pages);
-      font-family: 'Times New Roman', Times, serif;
-      font-size: 9pt;
-      color: #444;
-    }
-  }
 }
 
 /* One look for every data table (Data Bank, Compare Offices, Change History, Accounts List header):
