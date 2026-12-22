@@ -12,6 +12,8 @@ Last updated: 2026-12-21.
 
 ## Ready to do
 
+- [x] **"(With Comparative Figures of 2024)" heading line (Region VI app, 2026-12-22):** last line of the heading on every statement that shows the earlier year (Balance Sheet, Income & Expenses, Cash Flows, Net Assets/Equity), on screen, in print and in Excel. Not on Budget vs. Actual (no earlier-year column) or when the earlier year is hidden.
+- [x] **Top bar scales with the window (Region VI app, 2026-12-22):** spacing, then text (never below about 13px, still following A-/A/A+/A++) get a little smaller as the window narrows, so the bar stays on one row from about 1280px wide; on narrower windows "Saved · Backup due" shortens to "Saved" beside the orange "Back up now".
 - [x] **Design round 2 (Region VI app, 2026-12-21):** statement page about A4 wide and centred; soft off-white page in Dark mode (printouts stay white); one-line statement tabs (official name shows when pointing); one soft-blue style for page icons; thick outline on whatever the keyboard is on. Also: one-line page heading (page title with office and year beside it); one-row top bar (no small labels above the boxes, "N checks passed", Settings as an icon); a slim one-line Balance Check when the statement balances (the full box stays when it does not); plain Excel buttons with a green icon; a compact empty page card ("Upload the first office's statement").
 
 - [x] **Upload review (Region VI app, 2026-12-21):** under each violet-marked amount, the amount saved now shows in grey ("was …"); the note says saving replaces them.

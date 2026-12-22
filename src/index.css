@@ -1661,3 +1661,49 @@ html:not([data-app='funds']) button.bg-th-excel svg {
 html.dark:not([data-app='funds']) button.bg-th-excel svg {
   color: #6fcf97;
 }
+
+/* Region VI app, 2026-12-22: the top bar gets a little smaller as the window gets narrower, like
+   CSS clamp(), so it stays on one row on most laptop screens. Spacing shrinks first; the text only a
+   little and never below about 13px (it still follows the A- / A / A+ / A++ setting, being in rem);
+   buttons stay at least 40px high. Only when it still does not fit do the buttons drop to a second row. */
+@media screen and (min-width: 1024px) {
+  html:not([data-app='funds']) .app-topbar > div {
+    padding-left: clamp(0.75rem, 2.2vw - 0.95rem, 2rem);
+    padding-right: clamp(0.75rem, 2.2vw - 0.95rem, 2rem);
+    column-gap: clamp(0.5rem, 1vw, 0.75rem);
+  }
+  html:not([data-app='funds']) .app-topbar > div > div {
+    column-gap: clamp(0.375rem, 0.7vw, 1rem);
+  }
+  html:not([data-app='funds']) .app-topbar .text-sm {
+    font-size: clamp(0.8125rem, 0.5rem + 0.45vw, 0.875rem);
+  }
+  html:not([data-app='funds']) .app-topbar select {
+    font-size: clamp(0.8438rem, 0.5rem + 0.5vw, 0.95rem);
+    padding-left: clamp(0.4rem, 0.7vw, 0.75rem);
+    padding-right: clamp(0.25rem, 0.5vw, 0.75rem);
+  }
+  html:not([data-app='funds']) .app-topbar .w-10 {
+    width: clamp(2rem, 2.6vw, 2.5rem);
+  }
+  html:not([data-app='funds']) .app-topbar .h-\[42px\] {
+    height: clamp(40px, 2.9vw, 42px);
+  }
+  html:not([data-app='funds']) .app-topbar .min-h-\[42px\] {
+    min-height: clamp(40px, 2.9vw, 42px);
+  }
+  html:not([data-app='funds']) .app-topbar .min-h-\[42px\].px-4,
+  html:not([data-app='funds']) .app-topbar .min-h-\[42px\].px-3 {
+    padding-left: clamp(0.5rem, 0.85vw, 1rem);
+    padding-right: clamp(0.5rem, 0.85vw, 1rem);
+  }
+  html:not([data-app='funds']) .app-topbar .min-h-\[42px\].gap-2 {
+    gap: clamp(0.3rem, 0.5vw, 0.5rem);
+  }
+}
+/* On narrower windows "Saved · Backup due" becomes "Saved"; the orange "Back up now" stays beside it. */
+@media screen and (min-width: 1024px) and (max-width: 1499px) {
+  html:not([data-app='funds']) .app-topbar .save-extra {
+    display: none;
+  }
+}

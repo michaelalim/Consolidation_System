@@ -634,7 +634,7 @@ export const ConsolidatedFSView: React.FC<ConsolidatedFSViewProps> = ({
         <div className="fs-review-label">Review copy – not for submission</div>
         {/* Document Header */}
         <div className="text-center mb-8">
-          {consolidatedHeaderLines(selectedStatement, isCondensed, selectedYear).map((line) => (
+          {consolidatedHeaderLines(selectedStatement, isCondensed, selectedYear, priorYear, showComparative).map((line) => (
             <div key={line} className="text-base font-bold">
               {line}
             </div>
