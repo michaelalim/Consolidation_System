@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { FinancialStatementType } from '../components/FinancialStatementSidebar';
-import { singleOfficeHeaderLines, consolidatedHeaderLines } from './statementHeader';
+import { singleOfficeHeaderLines, consolidatedHeaderLines, comparativeFiguresLine } from './statementHeader';
 import { IS_FUNDS_APP } from '../appVariant';
 import { AGGREGATED_ACCUMULATED_DEPRECIATION_ID } from '../data/defaultLineItems';
 import { Division, LineItemDefinition } from '../types/fs';
@@ -431,7 +431,8 @@ export const buildStatementSheetSpec = (
           stmtTitle,
           'All Funds',
           dateLabel,
-        ];
+          comparativeFiguresLine(selectedStatement, priorYear, showComparative),
+        ].filter(Boolean);
 
   // Title lines: one per row, bold, centred across every column (merged, so it centres in any Excel).
   headerLines.forEach((line) => {

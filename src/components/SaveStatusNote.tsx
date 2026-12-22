@@ -64,7 +64,7 @@ export const SaveStatusNote: React.FC = () => {
           }`}
         >
           <DatabaseBackup className="w-4 h-4 shrink-0" />
-          <span>Saved · Backup due</span>
+          <span>Saved<span className="save-extra"> · Backup due</span></span>
           <span className="ml-1 px-2 py-0.5 rounded-md bg-amber-600 text-white text-xs">Back up now</span>
         </button>
       );

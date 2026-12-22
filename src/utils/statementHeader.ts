@@ -8,6 +8,7 @@ import { IS_FUNDS_APP } from '../appVariant';
  *   Regional Office No. VI
  *   Detailed Statement of Financial Position
  *   As at December 31, 2025
+ *   (With Comparative Figures of 2024)   <- Region VI app, when the earlier year is shown
  */
 export function singleOfficeHeaderLines(params: {
   officeName: string;
@@ -17,13 +18,23 @@ export function singleOfficeHeaderLines(params: {
   priorYear: string;
   showComparative: boolean;
 }): string[] {
-  const { officeName, statement, isCondensed, year } = params;
+  const { officeName, statement, isCondensed, year, priorYear, showComparative } = params;
   const title = statementTitle(statement, isCondensed);
   const date = statementDateLine(statement, year);
   // Funds app: always the Regional Office, with the fund named where "All Funds" goes.
   if (IS_FUNDS_APP) return ['Department of Education', 'Regional Office No. VI', title, fundLine(officeName), date];
   const office = officeName.trim() === 'Regional Office VI' ? 'Regional Office No. VI' : officeName.trim();
-  return ['Department of Education', office, title, date].filter(Boolean);
+  return ['Department of Education', office, title, date, comparativeFiguresLine(statement, priorYear, showComparative)].filter(Boolean);
+}
+
+/**
+ * Region VI app: the last heading line, naming the earlier year whose figures are shown beside
+ * this year's. Empty when no earlier-year column is shown, for Budget vs. Actual (which has no
+ * earlier-year column), and in the funds app.
+ */
+export function comparativeFiguresLine(statement: FinancialStatementType, priorYear: string, showComparative: boolean): string {
+  if (IS_FUNDS_APP || !showComparative || !priorYear || statement === 'budget_comparison') return '';
+  return `(With Comparative Figures of ${priorYear})`;
 }
 
 /** "Regular" -> "Regular Fund"; a name that already says Fund is kept as it is. */
@@ -54,7 +65,13 @@ export function statementTitle(statement: FinancialStatementType, isCondensed: b
  * Heading lines of the consolidated report. Region app: "Consolidated …" statements of
  * Regional Office No. VI. Funds app: the Regional Office's own heading (all its funds).
  */
-export function consolidatedHeaderLines(statement: FinancialStatementType, isCondensed: boolean, year: string): string[] {
+export function consolidatedHeaderLines(
+  statement: FinancialStatementType,
+  isCondensed: boolean,
+  year: string,
+  priorYear = '',
+  showComparative = false
+): string[] {
   const title = statementTitle(statement, isCondensed);
   return [
     'Department of Education',
@@ -62,6 +79,7 @@ export function consolidatedHeaderLines(statement: FinancialStatementType, isCon
     IS_FUNDS_APP ? title : `Consolidated ${title}`,
     IS_FUNDS_APP ? 'All Funds' : '',
     statementDateLine(statement, year),
+    comparativeFiguresLine(statement, priorYear, showComparative),
   ].filter(Boolean);
 }
 
